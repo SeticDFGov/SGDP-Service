@@ -43,13 +43,6 @@ public interface IPeRegistroService
     Task<Dictionary<long, (long CicloId, string Rotulo)>> CiclosDosRegistrosAsync(IReadOnlyCollection<long> registroIds);
 
     /// <summary>
-    /// Linhas sugeridas pelo sistema numa tabela vazia (o cronograma que vem dos fluxos, E6), só
-    /// com os textos e as ligações dados; os obrigatórios que faltam o órgão completa depois.
-    /// Tabela com linhas: 409 PeCronogramaPreenchido.
-    /// </summary>
-    Task<List<PeRegistroResponse>> CriarSugeridosAsync(PeDono dono, string secaoChave, IReadOnlyList<PeRegistroSugerido> linhas, PeUserContext ctx);
-
-    /// <summary>
     /// Os princípios do art. 4º do Decreto nº 48.900/2026 como sugestão na seção dos princípios e
     /// diretrizes (passo 1.8) do PDTIC que acabou de abrir (F2): registros comuns, que o órgão muda
     /// e apaga, com a origem "art. 4º". Quem chama já conferiu a permissão (é a abertura do PDTIC) e

@@ -8,7 +8,8 @@ namespace Controllers.Pgia;
 /// <summary>
 /// Filtro de exceção ESCOPADO aos controllers do PGIA (todos os de
 /// <c>Controllers/Pgia</c>, inclusive o público): o <see cref="ApiException"/> lançado
-/// numa action vira <b>400 com <c>{ Code, Message }</c></b>, em vez do 500 sem corpo
+/// numa action vira <b>400 com <c>{ Code, Message }</c></b> (409 só no
+/// <c>PgiaNecessidadePdticIndisponivel</c>), em vez do 500 sem corpo
 /// herdado do sistema (não há middleware global). Os outros módulos não usam este
 /// filtro e continuam como estavam. Sucessos e os <c>NotFound()</c>/<c>Forbid()</c>
 /// explícitos das actions não passam por aqui. Exceção que não é
@@ -21,7 +22,11 @@ public sealed class PgiaErrosAttribute : ExceptionFilterAttribute
     {
         if (context.Exception is not ApiException ex) return;
 
-        context.Result = new BadRequestObjectResult(Corpo(ex));
+        // As necessidades do PDTIC indisponíveis (tabelas da Governança ausentes no intervalo do
+        // deploy) é 409, como as rotas da Governança respondem nesse intervalo; o resto, 400
+        context.Result = ex.Error.Code == (int)ErrorCode.PgiaNecessidadePdticIndisponivel
+            ? new ConflictObjectResult(Corpo(ex))
+            : new BadRequestObjectResult(Corpo(ex));
         context.ExceptionHandled = true;
     }
 
@@ -93,6 +98,8 @@ public sealed class PgiaErrosAttribute : ExceptionFilterAttribute
         ErrorCode.PgiaSolicitacaoNaoEncontrada => "Solicitação não encontrada.",
         ErrorCode.PgiaSolicitacaoInvalida => "Solicitação inválida.",
         ErrorCode.PgiaSistemaNaoPublicado => "O sistema não está no Registro Público.",
+        ErrorCode.PgiaNecessidadePdticInvalida => "A necessidade do PDTIC escolhida não vale para este cadastro.",
+        ErrorCode.PgiaNecessidadePdticIndisponivel => "As necessidades do PDTIC estão indisponíveis no momento.",
         _ => null
     };
 }

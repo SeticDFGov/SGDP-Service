@@ -64,7 +64,8 @@ public class PeFluxoSeedTest : PeFluxoTestBase
     [Fact]
     public void Numeracao_ADoGuia()
     {
-        Assert.Equal(Enumerable.Range(1, 8).Select(i => $"1.{i}"), Numeros(DefinicaoDoModelo("preparacao")));
+        // Desde 2026-12-03, a preparação sem o plano de trabalho (eram 1.1 a 1.8)
+        Assert.Equal(Enumerable.Range(1, 6).Select(i => $"1.{i}"), Numeros(DefinicaoDoModelo("preparacao")));
         Assert.Equal(Enumerable.Range(1, 14).Select(i => $"2.{i}"), Numeros(DefinicaoDoModelo("diagnostico")));
         Assert.Equal(Enumerable.Range(1, 10).Select(i => $"3.{i}"), Numeros(DefinicaoDoModelo("planejamento")));
         Assert.Equal(Enumerable.Range(1, 6).Select(i => $"4.{i}"), Numeros(DefinicaoDoModelo("planejamento_acompanhamento")));
@@ -111,7 +112,8 @@ public class PeFluxoSeedTest : PeFluxoTestBase
         Assert.Equal(new[] { "d1 -> 3.8 (Não)" }, Retornos(DefinicaoDoModelo("planejamento")));
         Assert.Equal(new[] { "s5 -> s1 ()" }, Retornos(DefinicaoDoModelo("acompanhamento")));
         // Só no texto do guia: reprovação volta para quem elaborou
-        Assert.Equal(new[] { "d1 -> 1.7 (Não)" }, Retornos(DefinicaoDoModelo("preparacao")));
+        // A preparação sem o plano de trabalho (2026-12-03): sem decisão nem retorno
+        Assert.Empty(Retornos(DefinicaoDoModelo("preparacao")));
         Assert.Equal(new[] { "d1 -> 2.12 (Não)" }, Retornos(DefinicaoDoModelo("diagnostico")));
         Assert.Equal(new[] { "d1 -> 4.5 (Não)" }, Retornos(DefinicaoDoModelo("planejamento_acompanhamento")));
         Assert.Equal(new[] { "d2 -> 5.2 (Não)" }, Retornos(DefinicaoDoModelo("monitoramento")));
@@ -255,7 +257,7 @@ public class PeFluxoSeedTest : PeFluxoTestBase
         });
         Assert.Equal((1, 5, 5), contagem["macroprocesso"]);
         Assert.Equal((1, 5, 4), contagem["elaboracao"]);
-        Assert.Equal((2, 11, 11), contagem["preparacao"]);
+        Assert.Equal((2, 8, 7), contagem["preparacao"]);
         Assert.Equal((2, 20, 22), contagem["diagnostico"]);
         Assert.Equal((3, 13, 13), contagem["planejamento"]);
         Assert.Equal((1, 10, 11), contagem["acompanhamento"]);

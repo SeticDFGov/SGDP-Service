@@ -63,7 +63,9 @@ public sealed class PeReguaNivel
 /// do Básico). O comentário aberto da SGDI não muda a régua: o passo conta pelo que os dados
 /// dele têm, com ou sem comentário (a situação do passo continua "atencao" no passo a passo e no
 /// próximo passo; só a régua mede o conteúdo). O "não se aplica" não vale num passo obrigatório;
-/// o PDTIC registrado fora do sistema não é calculado.</item>
+/// o PDTIC registrado fora do sistema não é calculado. Desde 2026-12-03, a seção e o campo marcados
+/// "não se aplica" no PDTIC (<see cref="PeNaoSeAplicaItens"/>) contam como atendidos em todos os
+/// níveis, também onde o item é obrigatório (o órgão declara; a SGDI vê).</item>
 /// <item>O PDTIC atende a um nível quando todo passo que conta e é obrigatório nele atende a ele; o
 /// nível alcançado é o mais alto que o PDTIC atende. Com a substituição, atender a um nível já
 /// cobre os de baixo nos passos em comum: exigir também os de baixo só mudaria o resultado num
@@ -71,10 +73,10 @@ public sealed class PeReguaNivel
 /// só baixaria o nível de um PDTIC que tem tudo o que o nível mais alto pede.</item>
 /// <item>O próximo é o nível seguinte ao alcançado (sem nível alcançado, o primeiro), com o que
 /// falta: cada passo que conta, obrigatório nele e que não o atende, com o número no passo a passo
-/// do órgão (nulo quando o órgão não vê o passo), o título e o motivo (o mesmo texto do envio). O
-/// motivo sai da forma em uso no órgão quando ela é igual ou mais completa que a do próximo nível
-/// (é a forma que a equipe vê); senão, da forma do próximo nível, e, no modo livre, com "Use a
-/// forma do nível X neste passo.".</item>
+/// do órgão (nulo quando o órgão não vê o passo), o título e o motivo (o mesmo texto do envio). No
+/// modo definido, o motivo sai da forma do nível do órgão quando ela é igual ou mais completa que a
+/// do próximo nível (é a forma que a equipe vê); senão (e sempre no modo livre, em que o passo
+/// mostra os campos de todos os níveis), da forma do próximo nível.</item>
 /// </list>
 /// Não lê o banco: tudo sai da <see cref="PeLeituraDaSituacao"/> e do modelo (a régua é montada uma
 /// vez por leitura do modelo). O painel, a conformidade e a lista dos PDTICs calculam aqui o nível
@@ -89,7 +91,8 @@ public static class PeNivelAlcancado
         PeEdicaoPdtic.GrupoDe(etapaChave, passo.Tipo) == PeEdicaoPdtic.Grupo.Elaboracao
         && passo.Tipo is PeDominios.TipoPasso.Dados or PeDominios.TipoPasso.ConferenciaTemas or PeDominios.TipoPasso.Aprovacao;
 
-    public static PeNivelDoPdticResponse Calcular(PePdtic pdtic, PeTrilhaOrgao trilhaDoOrgao, PeLeituraDaSituacao leitura)
+    public static PeNivelDoPdticResponse Calcular(PePdtic pdtic, PeTrilhaOrgao trilhaDoOrgao, PeLeituraDaSituacao leitura,
+        PeMarcasNaoSeAplica? naoSeAplica = null)
     {
         var dados = trilhaDoOrgao.Dados;
         var resposta = new PeNivelDoPdticResponse { Modo = dados.ModoNiveis.Vigente };
@@ -101,7 +104,8 @@ public static class PeNivelAlcancado
 
         var regua = dados.Regua(leitura.SemPeticVigente);
         if (regua.Count == 0) return resposta;
-        var formas = new FormasNaRegua(pdtic.Id, regua, leitura);
+        var formas = new FormasNaRegua(pdtic.Id, regua, leitura,
+            naoSeAplica ?? PeNaoSeAplicaItens.Validas(leitura.NaoSeAplicaItens(pdtic.Id), trilhaDoOrgao));
         var alcancado = IndiceAlcancado(regua, formas);
 
         if (alcancado >= 0)
@@ -136,13 +140,15 @@ public static class PeNivelAlcancado
     /// Só o nível que o PDTIC alcançou, pela mesma régua (sem o próximo nem o que falta): nulo sem
     /// nível alcançado e no PDTIC registrado fora do sistema. Não precisa da trilha do órgão (a
     /// régua é a mesma para todos os órgãos): a lista dos PDTICs usa com uma leitura da situação
-    /// para a página inteira.
+    /// para a página inteira. As marcas de "não se aplica" de seção e de campo são conferidas na
+    /// trilha de referência (a de um órgão sem ajustes).
     /// </summary>
     public static PeNivel? Alcancado(PePdtic pdtic, PeModeloDados dados, PeLeituraDaSituacao leitura)
     {
         if (pdtic.RegistradoExternamente) return null;
         var regua = dados.Regua(leitura.SemPeticVigente);
-        var indice = IndiceAlcancado(regua, new FormasNaRegua(pdtic.Id, regua, leitura));
+        var marcas = PeNaoSeAplicaItens.Validas(leitura.NaoSeAplicaItens(pdtic.Id), dados.TrilhaDeReferencia(leitura.SemPeticVigente));
+        var indice = IndiceAlcancado(regua, new FormasNaRegua(pdtic.Id, regua, leitura, marcas));
         return indice < 0 ? null : regua[indice].Nivel;
     }
 
@@ -155,68 +161,53 @@ public static class PeNivelAlcancado
     }
 
     /// <summary>
-    /// O motivo de um passo que não atende ao próximo nível: o que falta na forma em uso no órgão,
-    /// quando ela é igual ou mais completa que a do próximo nível; senão o que falta na forma do
-    /// próximo nível, com a nota da forma (<see cref="NotaDaForma"/>). O comentário aberto não é
-    /// motivo: a régua mede o conteúdo.
+    /// O motivo de um passo que não atende ao próximo nível: no modo definido, o que falta na forma do
+    /// nível do órgão, quando ela é igual ou mais completa que a do próximo nível; senão (e sempre no
+    /// modo livre, em que o passo mostra os campos de todos os níveis), o que falta na forma do próximo
+    /// nível. O comentário aberto não é motivo (saiu em 2026-12-03; já antes, a régua media só o conteúdo).
     /// </summary>
     private static string Motivo(PeTrilhaOrgao trilha, IReadOnlyList<PeReguaNivel> regua, FormasNaRegua formas, int proximo, long passoId,
         PeTrilhaPasso? doOrgao)
     {
-        var emUso = NivelDaFormaEmUso(trilha, regua, doOrgao);
+        var emUso = NivelDoOrgao(trilha, regua, doOrgao);
         if (emUso >= proximo && regua[emUso].Ligados.ContainsKey(passoId) && formas.Falta(emUso, passoId) is { } daFormaEmUso)
             return daFormaEmUso;
-        return (formas.Falta(proximo, passoId) ?? string.Empty) + NotaDaForma(trilha, doOrgao, regua[proximo].Nivel);
+        return formas.Falta(proximo, passoId) ?? string.Empty;
     }
 
     /// <summary>
-    /// A posição na régua do nível da forma em uso no órgão (no modo livre, o Detalhe do passo; no
-    /// definido, o nível do órgão), ou -1 quando o órgão não vê o passo ou o nível não está na régua.
+    /// No modo definido, a posição na régua do nível do órgão, ou -1 (no modo livre, quando o órgão
+    /// não vê o passo ou o nível não está na régua).
     /// </summary>
-    private static int NivelDaFormaEmUso(PeTrilhaOrgao trilha, IReadOnlyList<PeReguaNivel> regua, PeTrilhaPasso? doOrgao)
+    private static int NivelDoOrgao(PeTrilhaOrgao trilha, IReadOnlyList<PeReguaNivel> regua, PeTrilhaPasso? doOrgao)
     {
-        if (doOrgao == null) return -1;
-        var nivelId = trilha.Livre ? doOrgao.Detalhe?.NivelId : trilha.Nivel.Id;
-        for (var i = 0; nivelId != null && i < regua.Count; i++)
-            if (regua[i].Nivel.Id == nivelId)
+        if (doOrgao == null || trilha.Livre) return -1;
+        for (var i = 0; i < regua.Count; i++)
+            if (regua[i].Nivel.Id == trilha.Nivel.Id)
                 return i;
         return -1;
     }
 
     /// <summary>
-    /// No modo livre, quando o passo está numa forma mais simples que a do próximo nível (a forma
-    /// que o próximo nível dá ao passo é outra, de um nível acima da forma em uso): " Use a forma
-    /// do nível X neste passo."; senão, vazio.
-    /// </summary>
-    private static string NotaDaForma(PeTrilhaOrgao trilha, PeTrilhaPasso? passo, PeNivel proximo)
-    {
-        if (!trilha.Livre || passo?.Detalhe == null) return string.Empty;
-        if (!passo.FormaPorNivel.TryGetValue(proximo.Id, out var forma) || forma == passo.Detalhe.NivelId) return string.Empty;
-        var niveis = trilha.Dados.Niveis;
-        var alvo = niveis.FirstOrDefault(n => n.Id == forma);
-        var emUso = niveis.FirstOrDefault(n => n.Id == passo.Detalhe.NivelId);
-        if (alvo == null || emUso == null || niveis.IndexOf(emUso) > niveis.IndexOf(alvo)) return string.Empty;
-        return $" Use a forma do nível {alvo.Nome} neste passo.";
-    }
-
-    /// <summary>
     /// As formas dos passos na régua, para um PDTIC: a análise dos registros na forma de cada nível
-    /// (feita uma vez, quando o nível é usado) e o que falta em cada passo em cada forma. Os
-    /// comentários abertos não entram (a régua mede o conteúdo).
+    /// (feita uma vez, quando o nível é usado), com as marcas de "não se aplica" de seção e de campo
+    /// aplicadas, e o que falta em cada passo em cada forma.
     /// </summary>
     private sealed class FormasNaRegua
     {
         private readonly long _pdticId;
         private readonly IReadOnlyList<PeReguaNivel> _regua;
         private readonly PeLeituraDaSituacao _leitura;
+        private readonly PeMarcasNaoSeAplica _naoSeAplica;
         private readonly PeAnaliseDono?[] _analises;
         private readonly Dictionary<long, PeSecaoAnalisada>?[] _porSecao;
         private readonly List<PeTemaResponse>?[] _temas;
         private readonly Dictionary<(int Nivel, long Passo), string?> _faltas = new();
 
-        public FormasNaRegua(long pdticId, IReadOnlyList<PeReguaNivel> regua, PeLeituraDaSituacao leitura)
+        public FormasNaRegua(long pdticId, IReadOnlyList<PeReguaNivel> regua, PeLeituraDaSituacao leitura, PeMarcasNaoSeAplica naoSeAplica)
         {
             _pdticId = pdticId;
+            _naoSeAplica = naoSeAplica;
             _regua = regua;
             _leitura = leitura;
             _analises = new PeAnaliseDono?[regua.Count];
@@ -260,7 +251,7 @@ public static class PeNivelAlcancado
         private Dictionary<long, PeSecaoAnalisada> PorSecao(int nivel)
         {
             if (_porSecao[nivel] is { } pronto) return pronto;
-            var analise = _leitura.Analisar(_pdticId, _regua[nivel].Secoes);
+            var analise = _leitura.Analisar(_pdticId, PeNaoSeAplicaItens.Aplicar(_regua[nivel].Secoes, _naoSeAplica));
             _analises[nivel] = analise;
             return _porSecao[nivel] = analise.Secoes.ToDictionary(s => s.Secao.Secao.Id);
         }

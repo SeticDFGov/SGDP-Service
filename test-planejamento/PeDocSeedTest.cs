@@ -58,10 +58,11 @@ public class PeDocSeedTest : PeDocumentoTestBase
         Assert.Equal(new[] { "diagnostico_organizacao", "diagnostico_pdtic_anterior", "diagnostico_referencial", "diagnostico_swot", "diagnostico_capacidade" },
             Filhos("diagnostico"));
         Assert.Equal(new[] { "necessidades_levantamento", "necessidades_criterios", "necessidades_priorizadas" }, Filhos("necessidades"));
-        Assert.Equal(new[] { "anexo_nao_priorizadas", "anexo_plano_trabalho", "anexo_outros" }, Filhos("anexos"));
+        // Desde 2026-12-03, sem o anexo do plano de trabalho e do cronograma
+        Assert.Equal(new[] { "anexo_nao_priorizadas", "anexo_outros" }, Filhos("anexos"));
 
         // Sem número: as páginas especiais, a apresentação e os anexos
-        Assert.Equal(new[] { "capa", "folha_rosto", "historico_versoes", "sumario", "apresentacao", "anexos", "anexo_nao_priorizadas", "anexo_plano_trabalho", "anexo_outros" },
+        Assert.Equal(new[] { "capa", "folha_rosto", "historico_versoes", "sumario", "apresentacao", "anexos", "anexo_nao_priorizadas", "anexo_outros" },
             capitulos.Where(c => !c.Numerado).OrderBy(c => c.Id).Select(c => c.Chave));
     }
 

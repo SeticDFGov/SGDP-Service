@@ -66,20 +66,20 @@ public class PePlanilhaDoPassoTest : PePaineisTestBase
     [Fact]
     public async Task UmaSecao_OCsvDaSecao_EOXlsxComALeiaMe()
     {
-        // Desde a versão 9, o passo dos princípios (1.5) é um dos que têm uma seção só (o PDTIC nasce com os do art. 4º)
+        // Desde a versão 10, o passo dos princípios (1.4) é um dos que têm uma seção só (o PDTIC nasce com os do art. 4º)
         var id = (await AbrirSesAsync()).Id;
 
         var csv = await PassoAsync(id, "preparacao.principios", "csv");
-        Assert.Equal((PePlanilhaService.MimeCsv, $"PDTIC_SES_passo-1.5_{Iso(HojeData())}.csv"), (csv.TipoMime, csv.NomeArquivo));
+        Assert.Equal((PePlanilhaService.MimeCsv, $"PDTIC_SES_passo-1.4_{Iso(HojeData())}.csv"), (csv.TipoMime, csv.NomeArquivo));
         var daSecao = await Planilhas.PdticSecaoAsync(id, "principios_diretrizes", "csv", await Orgao());
         Assert.Equal(TextoCsv(daSecao.Conteudo), TextoCsv(csv.Conteudo));
 
         var xlsx = await PassoAsync(id, "preparacao.principios", null, user: UserConsultaSes);
-        Assert.Equal((PePlanilhaService.MimeXlsx, $"PDTIC_SES_passo-1.5_{Iso(HojeData())}.xlsx"), (xlsx.TipoMime, xlsx.NomeArquivo));
+        Assert.Equal((PePlanilhaService.MimeXlsx, $"PDTIC_SES_passo-1.4_{Iso(HojeData())}.xlsx"), (xlsx.TipoMime, xlsx.NomeArquivo));
         // A aba oculta Listas guarda os valores das listas (validação de dados), como na planilha da seção
         Assert.Equal(new[] { Secao("principios_diretrizes").Titulo, "Leia-me", "Listas" }, Abas(xlsx.Conteudo));
         var leiaMe = Linhas(xlsx.Conteudo, "Leia-me");
-        Assert.Contains(leiaMe, l => l.Count >= 2 && l[0] == "Passo" && l[1] == "1.5 · " + Passo("preparacao.principios").Titulo);
+        Assert.Contains(leiaMe, l => l.Count >= 2 && l[0] == "Passo" && l[1] == "1.4 · " + Passo("preparacao.principios").Titulo);
         Assert.Contains(leiaMe, l => l.Count >= 2 && l[0] == "Órgão" && l[1] == "SES · Secretaria de Estado de Saúde");
         Assert.DoesNotContain(leiaMe, l => l.Count >= 1 && l[0] == "Ciclo");
         // A ajuda de cada coluna também vai para a Leia-me
@@ -94,22 +94,23 @@ public class PePlanilhaDoPassoTest : PePaineisTestBase
         await IncluirNoPdticAsync(id, "sgtic_membros", new { nome = "=Maria da Silva", papel = "presidente" });
         await IncluirNoPdticAsync(id, "sgtic_membros", new { nome = "João Souza", papel = "membro" });
 
-        // Desde a versão 9, o SGTIC e a equipe de elaboração estão no passo 1.2
-        var xlsx = await PassoAsync(id, "preparacao.equipe", "xlsx");
-        var esperadas = PeXlsx.NomesUnicos(new[] { Secao("sgtic").Titulo, Secao("sgtic_membros").Titulo, Secao("equipe_elaboracao").Titulo,
-            PeXlsx.NomeLeiaMe, PeXlsx.NomeListas }).Take(4);
-        Assert.Equal(esperadas, Abas(xlsx.Conteudo).Take(4));
-        Assert.Equal(3, Linhas(xlsx.Conteudo, Abas(xlsx.Conteudo)[1]).Count);
+        // Desde a versão 10, o SGTIC e a equipe de elaboração estão no passo 1.1, depois da abrangência e das nomenclaturas
+        var xlsx = await PassoAsync(id, "preparacao.abrangencia", "xlsx");
+        var esperadas = PeXlsx.NomesUnicos(new[] { Secao("abrangencia").Titulo, Secao("nomes").Titulo, Secao("sgtic").Titulo,
+            Secao("sgtic_membros").Titulo, Secao("equipe_elaboracao").Titulo, PeXlsx.NomeLeiaMe, PeXlsx.NomeListas }).Take(6);
+        Assert.Equal(esperadas, Abas(xlsx.Conteudo).Take(6));
+        Assert.Equal(3, Linhas(xlsx.Conteudo, Abas(xlsx.Conteudo)[3]).Count);
 
-        var zip = await PassoAsync(id, "preparacao.equipe", "csv");
-        Assert.Equal((PePlanilhaService.MimeZip, $"PDTIC_SES_passo-1.2_{Iso(HojeData())}.zip"), (zip.TipoMime, zip.NomeArquivo));
+        var zip = await PassoAsync(id, "preparacao.abrangencia", "csv");
+        Assert.Equal((PePlanilhaService.MimeZip, $"PDTIC_SES_passo-1.1_{Iso(HojeData())}.zip"), (zip.TipoMime, zip.NomeArquivo));
         var arquivos = Zip(zip.Conteudo);
-        Assert.Equal(new[] { "1.2-equipe_elaboracao.csv", "1.2-sgtic.csv", "1.2-sgtic_membros.csv" }, arquivos.Keys.OrderBy(k => k, StringComparer.Ordinal));
-        var membros = TextoCsv(arquivos["1.2-sgtic_membros.csv"]).Split("\r\n", StringSplitOptions.RemoveEmptyEntries);
+        Assert.Equal(new[] { "1.1-abrangencia.csv", "1.1-equipe_elaboracao.csv", "1.1-nomes.csv", "1.1-sgtic.csv", "1.1-sgtic_membros.csv" },
+            arquivos.Keys.OrderBy(k => k, StringComparer.Ordinal));
+        var membros = TextoCsv(arquivos["1.1-sgtic_membros.csv"]).Split("\r\n", StringSplitOptions.RemoveEmptyEntries);
         Assert.Equal(3, membros.Length);
         // A proteção contra fórmula vale no CSV de dentro do ZIP
         Assert.StartsWith("'=Maria da Silva", membros[1]);
-        Assert.Equal(TextoCsv((await Planilhas.PdticSecaoAsync(id, "sgtic", "csv", await Orgao())).Conteudo), TextoCsv(arquivos["1.2-sgtic.csv"]));
+        Assert.Equal(TextoCsv((await Planilhas.PdticSecaoAsync(id, "sgtic", "csv", await Orgao())).Conteudo), TextoCsv(arquivos["1.1-sgtic.csv"]));
     }
 
     [Fact]
@@ -118,19 +119,21 @@ public class PePlanilhaDoPassoTest : PePaineisTestBase
         var id = (await AbrirSesAsync()).Id;
         await IncluirNoPdticAsync(id, "equipe_elaboracao", new { nome = "Ana Souza" });
 
-        // No Básico, o ato de designação da equipe está desligado: sobram o SGTIC, os membros e a equipe
-        var basico = await PassoAsync(id, "preparacao.equipe", "csv");
+        // No Básico, o ato de designação da equipe está desligado: sobram as outras cinco seções do 1.1
+        var basico = await PassoAsync(id, "preparacao.abrangencia", "csv");
         Assert.Equal(PePlanilhaService.MimeZip, basico.TipoMime);
         var doBasico = Zip(basico.Conteudo);
-        Assert.Equal(new[] { "1.2-equipe_elaboracao.csv", "1.2-sgtic.csv", "1.2-sgtic_membros.csv" }, doBasico.Keys.OrderBy(k => k, StringComparer.Ordinal));
-        Assert.StartsWith("Nome", TextoCsv(doBasico["1.2-equipe_elaboracao.csv"]));
-        Assert.Contains("\r\nAna Souza", TextoCsv(doBasico["1.2-equipe_elaboracao.csv"]));
+        Assert.Equal(new[] { "1.1-abrangencia.csv", "1.1-equipe_elaboracao.csv", "1.1-nomes.csv", "1.1-sgtic.csv", "1.1-sgtic_membros.csv" },
+            doBasico.Keys.OrderBy(k => k, StringComparer.Ordinal));
+        Assert.StartsWith("Nome", TextoCsv(doBasico["1.1-equipe_elaboracao.csv"]));
+        Assert.Contains("\r\nAna Souza", TextoCsv(doBasico["1.1-equipe_elaboracao.csv"]));
 
-        // No Avançado, as quatro
+        // No Avançado, as seis
         await DefinirNivelDoOrgaoAsync(OrgaoSes, "avancado");
-        var avancado = await PassoAsync(id, "preparacao.equipe", "csv");
+        var avancado = await PassoAsync(id, "preparacao.abrangencia", "csv");
         Assert.Equal(PePlanilhaService.MimeZip, avancado.TipoMime);
-        Assert.Equal(new[] { "1.2-equipe_designacao.csv", "1.2-equipe_elaboracao.csv", "1.2-sgtic.csv", "1.2-sgtic_membros.csv" },
+        Assert.Equal(new[] { "1.1-abrangencia.csv", "1.1-equipe_designacao.csv", "1.1-equipe_elaboracao.csv", "1.1-nomes.csv", "1.1-sgtic.csv",
+                "1.1-sgtic_membros.csv" },
             Zip(avancado.Conteudo).Keys.OrderBy(k => k, StringComparer.Ordinal));
 
         // Seção que o administrador deixou fora da planilha também fica de fora
@@ -138,9 +141,9 @@ public class PePlanilhaDoPassoTest : PePaineisTestBase
         designacao.NaPlanilha = false;
         Context.SaveChanges();
         Context.ChangeTracker.Clear();
-        Assert.Equal(3, Zip((await PassoAsync(id, "preparacao.equipe", "csv")).Conteudo).Count);
+        Assert.Equal(5, Zip((await PassoAsync(id, "preparacao.abrangencia", "csv")).Conteudo).Count);
         Assert.Equal(new[] { Secao("sgtic").Titulo, Secao("sgtic_membros").Titulo, Secao("equipe_elaboracao").Titulo, PeXlsx.NomeLeiaMe },
-            Abas((await PassoAsync(id, "preparacao.equipe", "xlsx")).Conteudo).Take(4));
+            Abas((await PassoAsync(id, "preparacao.abrangencia", "xlsx")).Conteudo).Skip(2).Take(4));
     }
 
     [Fact]
@@ -181,7 +184,7 @@ public class PePlanilhaDoPassoTest : PePaineisTestBase
 
         // Passo sem seção por ciclo: o cicloId é ignorado (e o nome fica sem o ciclo)
         var semCiclo = await PassoAsync(id, "preparacao.principios", "csv", t1.Id);
-        Assert.Equal($"PDTIC_SES_passo-1.5_{Iso(HojeData())}.csv", semCiclo.NomeArquivo);
+        Assert.Equal($"PDTIC_SES_passo-1.4_{Iso(HojeData())}.csv", semCiclo.NomeArquivo);
     }
 
     [Fact]
@@ -220,12 +223,12 @@ public class PePlanilhaDoPassoTest : PePaineisTestBase
         await IncluirNoPdticAsync(id, "sgtic", new { forma = "subcomite", ato_tipo = "portaria", ato_numero = "12/2026", ato_data = "2026-01-10" });
         var controlador = ControladorPdtic(UserConsultaSes);
 
-        var arquivo = Assert.IsType<FileContentResult>(await controlador.PlanilhaDoPasso(id, "preparacao.equipe", "csv", null));
-        Assert.Equal((PePlanilhaService.MimeZip, $"PDTIC_SES_passo-1.2_{Iso(HojeData())}.zip"), (arquivo.ContentType, arquivo.FileDownloadName));
+        var arquivo = Assert.IsType<FileContentResult>(await controlador.PlanilhaDoPasso(id, "preparacao.abrangencia", "csv", null));
+        Assert.Equal((PePlanilhaService.MimeZip, $"PDTIC_SES_passo-1.1_{Iso(HojeData())}.zip"), (arquivo.ContentType, arquivo.FileDownloadName));
 
         var (status, corpo) = Resultado(await controlador.PlanilhaDoPasso(id, "planejamento.documento", null, null));
         Assert.Equal((StatusCodes.Status404NotFound, Codigo(ErrorCode.PePassoSemPlanilha)), (status, CodigoDe(corpo)));
-        (status, corpo) = Resultado(await ControladorPdtic(UserOrgaoSeec).PlanilhaDoPasso(id, "preparacao.equipe", "csv", null));
+        (status, corpo) = Resultado(await ControladorPdtic(UserOrgaoSeec).PlanilhaDoPasso(id, "preparacao.abrangencia", "csv", null));
         Assert.Equal((StatusCodes.Status403Forbidden, Codigo(ErrorCode.PeSemPermissao)), (status, CodigoDe(corpo)));
     }
 }

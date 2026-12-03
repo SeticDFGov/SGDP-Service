@@ -42,7 +42,7 @@ public class PeFluxoGeometriaTest : PeFluxoTestBase
     {
         ["macroprocesso"] = "e054a305d4074393c1b822fa64a69bf21fdc05fc18b594164b7885dc78a3d11e",
         ["elaboracao"] = "4b33549006c4011ac348942ae4dfd3458dd20f1f6b0788ccc347a08375d13267",
-        ["preparacao"] = "7eb726647d16f05dc02705a198fd3aa9d95a3897394f7d5054754ee2f239f4d6",
+        ["preparacao"] = "c2986d1de7297f97cf5961e583abb1f64cadc7f9c6cfc58cb364480210015fc2", // 2026-12-03: sem o plano de trabalho (as tarefas 1.7 e 1.8 e a decisão)
         ["diagnostico"] = "8c81c22e13fce875d9d85d5413a79b0f2acb37e42f2e656adf7d3461f7a206ed",
         ["planejamento"] = "08317d03dab32950f728dcd814abcc272c1ab4a110752d97ecd13dccd05d0d47",
         ["acompanhamento"] = "e9b34a4b02e8886ab2f669868f91b5fe04df94681a618b68f626e25427a89b27",

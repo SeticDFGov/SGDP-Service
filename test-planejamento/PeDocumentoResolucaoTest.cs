@@ -36,7 +36,7 @@ public class PeDocumentoResolucaoTest : PeDocumentoTestBase
         // Passo desligado no Básico: o capítulo (e o subcapítulo) não vem
         foreach (var fora in new[] { "documentos_referencia", "diagnostico_pdtic_anterior", "diagnostico_referencial", "diagnostico_swot",
                      "diagnostico_capacidade", "necessidades_levantamento", "necessidades_criterios", "pessoas", "orcamento", "riscos",
-                     "fatores_criticos", "anexo_nao_priorizadas", "anexo_plano_trabalho" })
+                     "fatores_criticos", "anexo_nao_priorizadas" })
             Assert.Null(CapOuNulo(documento, fora));
 
         Assert.All(Numeros(documento, "capa", "folha_rosto", "historico_versoes", "sumario", "apresentacao"), Assert.Null);
@@ -70,8 +70,8 @@ public class PeDocumentoResolucaoTest : PeDocumentoTestBase
                 "diagnostico_swot", "diagnostico_capacidade", "necessidades", "necessidades_levantamento", "necessidades_criterios",
                 "necessidades_priorizadas", "sistemas_ia", "conclusao"));
         Assert.Equal("2.4", Cap(documento, "ativos").PassoNumero);
-        Assert.NotNull(CapOuNulo(documento, "anexo_plano_trabalho"));
-        Assert.Null(Cap(documento, "anexo_plano_trabalho").Numero);
+        // Desde 2026-12-03, o anexo do plano de trabalho e do cronograma saiu do modelo
+        Assert.Null(CapOuNulo(documento, "anexo_plano_trabalho"));
     }
 
     // ── Oculto, obrigatório e título próprio ──────────────────────────────────

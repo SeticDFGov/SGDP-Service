@@ -899,19 +899,24 @@ public class PePainelService : IPePainelService
                     MarcadoPorNome = p.NaoSeAplica.MarcadoPorNome
                 })
                 .ToList();
-            resposta.ComentariosAbertos = (await _context.PeComentarios.AsNoTracking()
-                    .Where(c => c.PdticId == pdtic.Id && c.PaiId == null && c.ResolvidoEm == null)
-                    .OrderBy(c => c.CriadoEm).ThenBy(c => c.Id)
-                    .ToListAsync())
-                .Select(c => new PeOrgaoComentarioAbertoResponse
+            // Desde 2026-12-03: as seções e os campos marcados "não se aplica" (os comentários saíram)
+            resposta.NaoSeAplicaItens = situacao.Resposta.Passos
+                .SelectMany(p => p.NaoSeAplicaItens.Select(item =>
                 {
-                    Id = c.Id,
-                    PassoId = c.PassoId,
-                    PassoNumero = trilha.Passo(c.PassoId)?.Numero,
-                    Texto = c.Texto,
-                    AutorNome = c.AutorNome,
-                    CriadoEm = c.CriadoEm
-                })
+                    var secao = trilha.Passo(p.PassoId)?.Secoes.FirstOrDefault(s => s.Id == item.SecaoId);
+                    return new PeOrgaoNaoSeAplicaItemResponse
+                    {
+                        PassoNumero = p.Numero,
+                        PassoTitulo = trilha.Passo(p.PassoId)?.Titulo ?? string.Empty,
+                        SecaoChave = item.SecaoChave,
+                        SecaoTitulo = secao?.Titulo ?? string.Empty,
+                        CampoChave = item.CampoChave,
+                        CampoRotulo = item.CampoId == null ? null : secao?.Campos.FirstOrDefault(c => c.Id == item.CampoId)?.Rotulo,
+                        MarcadoEm = item.MarcadoEm,
+                        MarcadoPor = item.MarcadoPor,
+                        MarcadoPorNome = item.MarcadoPorNome
+                    };
+                }))
                 .ToList();
             resposta.Aprovacoes = Aprovacoes(base_.Dados, pdtic, trilha, leitura);
         }

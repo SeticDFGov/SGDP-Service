@@ -9,7 +9,7 @@ namespace test.planejamento;
 
 /// <summary>
 /// As rotas da E6 como o front chama (PeFluxosController): 200 nas leituras e gravações, o
-/// desenho como image/svg+xml, 201 no cronograma sugerido, a validação da definição como 400
+/// desenho como image/svg+xml, a validação da definição como 400
 /// { Code, Message, Erros } e os outros erros como { Code, Message } com 403, 404 ou 409.
 /// </summary>
 public class PeFluxoControllerTest : PeFluxoTestBase
@@ -118,23 +118,6 @@ public class PeFluxoControllerTest : PeFluxoTestBase
         (status, corpo) = Resultado(await orgao.Nomes(pdtic.Id));
         Assert.Equal(StatusCodes.Status200OK, status);
         Assert.Contains(Assert.IsType<List<PeFluxoNomeResponse>>(corpo), n => n.Marcador == "{nomes.comite}");
-    }
-
-    [Fact]
-    public async Task Cronograma_201_E409NaSegunda()
-    {
-        await DefinirNivelDoOrgaoAsync(OrgaoSes, "avancado");
-        var pdtic = await AbrirSesAsync();
-        var orgao = ControladorFluxos(UserOrgaoSes);
-
-        var (status, corpo) = Resultado(await orgao.SugerirCronograma(pdtic.Id));
-        Assert.Equal(StatusCodes.Status201Created, status);
-        Assert.Equal(32, Assert.IsType<List<PeRegistroResponse>>(corpo).Count);
-
-        (status, corpo) = Resultado(await orgao.SugerirCronograma(pdtic.Id));
-        Assert.Equal((StatusCodes.Status409Conflict, (int)ErrorCode.PeCronogramaPreenchido), (status, CodigoDe(corpo)));
-        (status, corpo) = Resultado(await ControladorFluxos(UserConsultaSes).SugerirCronograma(pdtic.Id));
-        Assert.Equal((StatusCodes.Status403Forbidden, (int)ErrorCode.PeSemPermissao), (status, CodigoDe(corpo)));
     }
 
     [Fact]

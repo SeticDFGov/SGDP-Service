@@ -92,6 +92,7 @@ namespace Models
         // PDTIC dos órgãos (E4): o PDTIC, o "não se aplica" de cada passo e os comentários
         public DbSet<PePdtic> PePdtics { get; set; }
         public DbSet<PePdticPasso> PePdticPassos { get; set; }
+        // Os comentários saíram em 2026-12-03 (considerações da SBGP): a tabela fica no banco, sem uso
         public DbSet<PeComentario> PeComentarios { get; set; }
         // Documento do PDTIC (E5): modelo da SGDI, cópia do órgão e versões geradas em PDF
         public DbSet<PeDocModelo> PeDocModelos { get; set; }
@@ -113,10 +114,11 @@ namespace Models
         public DbSet<PeDocVersaoDocumento> PeDocVersoesDocumento { get; set; }
         // Painéis da SGDI (E8): a inadimplência do art. 11 do Decreto nº 48.899/2026
         public DbSet<PeInadimplencia> PeInadimplencias { get; set; }
-        // Retorno do dono do produto (F3): a forma de cada passo no modo livre e a validação da equipe
-        // (colunas novas de pe_pdtic_passo, table splitting)
-        public DbSet<PeOrgaoPassoDetalhe> PeOrgaosPassoDetalhe { get; set; }
+        // Retorno do dono do produto (F3): a validação da equipe (colunas novas de pe_pdtic_passo,
+        // table splitting). A forma de cada passo (pe_orgao_passo_detalhe) saiu em 2026-12-03
         public DbSet<PePdticPassoValidacao> PePdticPassosValidacao { get; set; }
+        // Considerações da SBGP (2026-12-03): o "não se aplica" de cada seção e de cada campo do PDTIC
+        public DbSet<PePdticNaoSeAplica> PePdticNaoSeAplica { get; set; }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {

@@ -251,7 +251,8 @@ public class PePassoSituacaoResponse
 
     public string Numero { get; set; } = string.Empty;
 
-    // feito, pendente, atencao, nao_se_aplica, continuo, aguardando, atrasado, externo ou (F3) opcional
+    // feito, pendente, atencao (devolvido pelo CGTIC; desde 2026-12-03 não há atenção por comentário),
+    // nao_se_aplica, continuo, aguardando, atrasado, externo ou (F3) opcional
     public string Situacao { get; set; } = string.Empty;
 
     // F3: a situação do passo no passo a passo do órgão é "obrigatorio"
@@ -272,7 +273,9 @@ public class PePassoSituacaoResponse
 
     public PeNaoSeAplicaResponse? NaoSeAplica { get; set; }
 
-    public int ComentariosAbertos { get; set; }
+    // Desde 2026-12-03: as seções e os campos do passo marcados "não se aplica" neste PDTIC (só as
+    // marcas que valem: o item que passou a ser obrigatório não aparece); o ComentariosAbertos saiu
+    public List<PeNaoSeAplicaItemResponse> NaoSeAplicaItens { get; set; } = new();
 
     // Avisos do guia e do caminho da aprovação, em linguagem simples (não bloqueiam)
     public List<string> Avisos { get; set; } = new();
@@ -286,6 +289,28 @@ public class PeNaoSeAplicaResponse
 
     public string MarcadoPor { get; set; } = string.Empty;
     // F1 (C19): o nome da pessoa (o do cadastro do usuário; sem nome, o e-mail)
+    public string MarcadoPorNome { get; set; } = string.Empty;
+}
+
+/// <summary>
+/// Uma seção (CampoId e CampoChave nulos) ou um campo marcado "não se aplica" num PDTIC (desde
+/// 2026-12-03): PUT e DELETE pdtic/{id}/secoes/{secaoChave}/nao-se-aplica e
+/// pdtic/{id}/secoes/{secaoChave}/campos/{campoChave}/nao-se-aplica.
+/// </summary>
+public class PeNaoSeAplicaItemResponse
+{
+    public long SecaoId { get; set; }
+
+    public string SecaoChave { get; set; } = string.Empty;
+
+    public long? CampoId { get; set; }
+
+    public string? CampoChave { get; set; }
+
+    public DateTime MarcadoEm { get; set; }
+
+    public string MarcadoPor { get; set; } = string.Empty;
+
     public string MarcadoPorNome { get; set; } = string.Empty;
 }
 
@@ -367,53 +392,4 @@ public class PeSistemaIaPgiaResponse
 
     // Fase do ciclo de vida ("Implantado (em uso)", "Em aquisição"...)
     public string Situacao { get; set; } = string.Empty;
-}
-
-// ── Comentários ──────────────────────────────────────────────────────────────
-
-/// <summary>Comentário principal de um passo, com as respostas em ordem.</summary>
-public class PeComentarioResponse
-{
-    public long Id { get; set; }
-
-    public long PassoId { get; set; }
-
-    public string Texto { get; set; } = string.Empty;
-
-    public string AutorNome { get; set; } = string.Empty;
-
-    public string AutorEmail { get; set; } = string.Empty;
-
-    public DateTime CriadoEm { get; set; }
-
-    public DateTime? ResolvidoEm { get; set; }
-
-    public string? ResolvidoPor { get; set; }
-    // F1 (C19): o nome da pessoa (o do cadastro do usuário; sem nome, o e-mail); nulo com o ResolvidoPor
-    public string? ResolvidoPorNome { get; set; }
-
-    public List<PeComentarioRespostaResponse> Respostas { get; set; } = new();
-}
-
-public class PeComentarioRespostaResponse
-{
-    public long Id { get; set; }
-
-    public string Texto { get; set; } = string.Empty;
-
-    public string AutorNome { get; set; } = string.Empty;
-
-    public string AutorEmail { get; set; } = string.Empty;
-
-    public DateTime CriadoEm { get; set; }
-}
-
-/// <summary>POST pdtic/{id}/comentarios: { PassoId, PaiId (nulo = comentário principal), Texto }.</summary>
-public class PeComentarioCriarDTO
-{
-    public long? PassoId { get; set; }
-
-    public long? PaiId { get; set; }
-
-    public string? Texto { get; set; }
 }

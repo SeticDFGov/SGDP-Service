@@ -27,9 +27,6 @@ namespace service.Planejamento;
 /// a tela e o PDF não divergem. A geometria de uma definição ainda não gravada não recusa a
 /// definição incompleta: desenha o que dá e devolve os problemas em Erros (400 só quando a
 /// definição é ilegível).</item>
-/// <item>Cronograma sugerido: as tarefas dos fluxos de preparação, diagnóstico e planejamento
-/// viram as linhas do cronograma do plano de trabalho (atividade, responsável pela raia e
-/// predecessora), só no cronograma vazio.</item>
 /// </list>
 /// Nada aqui está no caminho de cada requisição: só as actions dos fluxos e do documento leem
 /// as tabelas pe_fluxo_modelo e pe_fluxo.
@@ -288,111 +285,6 @@ public class PeFluxoService : IPeFluxoService
         }
         var doModelo = await CamposDoDicionarioAsync(_context);
         return PeFluxoNomes.Resposta(PeFluxoNomes.Mapa(null, doModelo), doModelo);
-    }
-
-    // ── Cronograma sugerido ─────────────────────────────────────────────────
-
-    public async Task<List<PeRegistroResponse>> SugerirCronogramaAsync(long pdticId, PeUserContext ctx)
-    {
-        var pdtic = await PePdticService.LerAsync(_context, _permissoes, pdticId, ctx);
-        if (!_permissoes.PodeEditarPdtic(ctx, pdtic.OrgaoId))
-            throw new ApiException(ErrorCode.PeSemPermissao, "Só a equipe do PDTIC monta o cronograma do plano de trabalho.");
-        if (!PeEdicaoPdtic.ElaboracaoAberta(pdtic)) throw PePdticService.Fechado(pdtic);
-
-        var (mapa, _) = await NomesDoOrgaoAsync(pdtic);
-        var modelos = await _context.PeFluxosModelo.AsNoTracking()
-            .Where(m => PeDominios.FluxoGuia.DoCronograma.Contains(m.Chave))
-            .ToListAsync();
-        if (modelos.Count == 0 && await AindaNaoCarregadosAsync(_context)) throw Indisponivel();
-        var ids = modelos.Select(m => m.Id).ToList();
-        var copias = await _context.PeFluxos.AsNoTracking().Where(f => f.PdticId == pdtic.Id && ids.Contains(f.ModeloId)).ToDictionaryAsync(f => f.ModeloId);
-
-        var linhas = new List<PeRegistroSugerido>();
-        var ultimasDoAnterior = new List<int>();
-        foreach (var chave in PeDominios.FluxoGuia.DoCronograma)
-        {
-            var modelo = modelos.FirstOrDefault(m => m.Chave == chave);
-            if (modelo == null) continue;
-            copias.TryGetValue(modelo.Id, out var copia);
-            var definicao = PeFluxoDefinicaoLeitor.DoBanco(copia?.Definicao ?? modelo.Definicao);
-            var ultimas = LinhasDoCronograma(definicao, mapa, linhas, ultimasDoAnterior);
-            if (ultimas.Count > 0) ultimasDoAnterior = ultimas;
-        }
-        if (linhas.Count == 0)
-            throw new ApiException(ErrorCode.PeCronogramaSemTarefas,
-                "Os fluxos da elaboração (preparação, diagnóstico e planejamento) não têm tarefas para sugerir.");
-        return await _registros.CriarSugeridosAsync(PeDono.DoPdtic(pdtic.Id), PeDominios.FluxoGuia.SecaoCronograma, linhas, ctx);
-    }
-
-    /// <summary>
-    /// Acrescenta as tarefas de um fluxo (na ordem de leitura) às linhas do cronograma: a
-    /// atividade ("1.3 Descrever a metodologia"), o responsável (o nome da raia) e as
-    /// predecessoras (as tarefas imediatamente antes, atravessando decisões, paralelos e
-    /// eventos; a primeira tarefa do fluxo depende das últimas do fluxo anterior). Devolve as
-    /// posições das últimas tarefas deste fluxo (as que levam ao fim).
-    /// </summary>
-    public static List<int> LinhasDoCronograma(PeFluxoDefinicao definicao, IReadOnlyDictionary<string, string?> mapa,
-        List<PeRegistroSugerido> linhas, IReadOnlyList<int> ultimasDoAnterior)
-    {
-        var analise = PeFluxoAnalise.Analisar(definicao);
-        var tarefas = analise.OrdemDeLeitura.Where(e => PeDominios.TipoElementoFluxo.EhAtividade(e.Tipo)).ToList();
-        var posicao = new Dictionary<string, int>();
-        foreach (var t in tarefas)
-        {
-            var raia = analise.Raias.Count > 0 ? analise.Raias[analise.RaiaDe(t)].Nome : string.Empty;
-            var nome = PeFluxoDefinicaoLeitor.Limpar(PeFluxoDesenho.ResolverNome(t.Nome, mapa));
-            var atividade = t.Numero != null ? $"{t.Numero} {nome}" : nome;
-
-            // As tarefas anteriores: volta pelas ligações de avanço, atravessando o que não é tarefa
-            var anteriores = new List<int>();
-            var comecoDoFluxo = false;
-            var vistos = new HashSet<string> { t.Id };
-            var fila = new Queue<string>(analise.EntradasDeAvanco(t.Id).Select(l => l.De));
-            while (fila.Count > 0)
-            {
-                var id = fila.Dequeue();
-                if (!vistos.Add(id)) continue;
-                var e = analise.PorId[id];
-                if (PeDominios.TipoElementoFluxo.EhAtividade(e.Tipo))
-                {
-                    if (posicao.TryGetValue(id, out var p)) anteriores.Add(p);
-                    continue;
-                }
-                var entradas = analise.EntradasDeAvanco(id).ToList();
-                if (entradas.Count == 0) comecoDoFluxo = true;
-                foreach (var l in entradas) fila.Enqueue(l.De);
-            }
-            if (comecoDoFluxo || anteriores.Count == 0) anteriores.AddRange(ultimasDoAnterior);
-
-            var linha = new PeRegistroSugerido();
-            linha.Textos[PeDominios.FluxoGuia.CampoAtividade] = atividade;
-            if (raia.Length > 0) linha.Textos[PeDominios.FluxoGuia.CampoResponsavel] = PeFluxoDefinicaoLeitor.Limpar(PeFluxoDesenho.ResolverNome(raia, mapa));
-            var ligadas = anteriores.Distinct().OrderBy(i => i).ToList();
-            if (ligadas.Count > 0) linha.Ligacoes[PeDominios.FluxoGuia.CampoPredecessoras] = ligadas;
-            posicao[t.Id] = linhas.Count;
-            linhas.Add(linha);
-        }
-
-        // As últimas: as tarefas de onde se chega ao fim sem passar por outra tarefa
-        var ultimas = new List<int>();
-        foreach (var t in tarefas)
-        {
-            var vistos = new HashSet<string> { t.Id };
-            var fila = new Queue<string>(analise.SaidasDeAvanco(t.Id).Select(l => l.Para));
-            var chega = false;
-            while (fila.Count > 0 && !chega)
-            {
-                var id = fila.Dequeue();
-                if (!vistos.Add(id)) continue;
-                var e = analise.PorId[id];
-                if (PeDominios.TipoElementoFluxo.EhAtividade(e.Tipo)) continue;
-                var saidas = analise.SaidasDeAvanco(id).ToList();
-                if (e.Tipo == PeDominios.TipoElementoFluxo.Fim || saidas.Count == 0) chega = true;
-                foreach (var l in saidas) fila.Enqueue(l.Para);
-            }
-            if (chega) ultimas.Add(posicao[t.Id]);
-        }
-        return ultimas;
     }
 
     // ── Documento (E5): o desenho do bloco de fluxo ─────────────────────────

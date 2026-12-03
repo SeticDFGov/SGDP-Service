@@ -9,7 +9,8 @@ namespace service.Planejamento;
 /// conformidade da SGDI passam por todos os órgãos, e ler PDTIC por PDTIC seria uma dezena de
 /// consultas para cada um. Aqui são poucas consultas no total, qualquer que seja o número de
 /// PDTICs: os registros (todas as seções, também as por ciclo), o ciclo de cada registro, as
-/// ligações que saem deles, as marcas de "não se aplica", os comentários abertos, os ciclos
+/// ligações que saem deles, as marcas de "não se aplica" (do passo e, desde 2026-12-03, de seção e de
+/// campo; os comentários saíram nessa data), os ciclos
 /// gravados, as versões do documento do PDTIC e as deliberações do CGTIC. A situação de um PDTIC
 /// só (GET pdtic/{id}/situacao) passa pelo mesmo caminho, com uma lista de um.
 /// <para>
@@ -28,25 +29,25 @@ public sealed class PeLeituraDaSituacao
     private readonly Dictionary<long, long> _cicloDoRegistro;
     private readonly ILookup<long, PeVinculo> _vinculos;
     private readonly Dictionary<long, Dictionary<long, PePdticPasso>> _marcas;
-    private readonly Dictionary<long, Dictionary<long, int>> _abertos;
     private readonly ILookup<long, PeCiclo> _ciclos;
     private readonly HashSet<long> _comDocumento;
     private readonly ILookup<long, PeDeliberacao> _deliberacoes;
     private readonly HashSet<long> _ciclosComRegistro;
     private readonly Dictionary<long, Dictionary<long, PePdticPassoValidacao>> _validacoes;
+    private readonly ILookup<long, PePdticNaoSeAplica> _naoSeAplica;
 
     private PeLeituraDaSituacao(ILookup<long, PeRegistro> registros, Dictionary<long, long> cicloDoRegistro, ILookup<long, PeVinculo> vinculos,
-        Dictionary<long, Dictionary<long, PePdticPasso>> marcas, Dictionary<long, Dictionary<long, int>> abertos, ILookup<long, PeCiclo> ciclos,
+        Dictionary<long, Dictionary<long, PePdticPasso>> marcas, ILookup<long, PeCiclo> ciclos,
         HashSet<long> comDocumento, ILookup<long, PeDeliberacao> deliberacoes, bool semPeticVigente, PeNomes nomes,
-        Dictionary<long, Dictionary<long, PePdticPassoValidacao>> validacoes)
+        Dictionary<long, Dictionary<long, PePdticPassoValidacao>> validacoes, ILookup<long, PePdticNaoSeAplica> naoSeAplica)
     {
         Nomes = nomes;
+        _naoSeAplica = naoSeAplica;
         _validacoes = validacoes;
         _registros = registros;
         _cicloDoRegistro = cicloDoRegistro;
         _vinculos = vinculos;
         _marcas = marcas;
-        _abertos = abertos;
         _ciclos = ciclos;
         _comDocumento = comDocumento;
         _deliberacoes = deliberacoes;
@@ -66,18 +67,19 @@ public sealed class PeLeituraDaSituacao
     /// inicial carregada), também o ciclo de cada registro, os ciclos gravados e o documento de
     /// cada versão (sem ele, nenhum ciclo e toda versão conta como do PDTIC, como na rodada A).
     /// Com validacaoAtiva (a versão 8, F3), também a validação da equipe em cada passo (as colunas
-    /// novas de pe_pdtic_passo; sem ela, nenhuma validação).
+    /// novas de pe_pdtic_passo; sem ela, nenhuma validação). Com naoSeAplicaAtivo (a versão 10,
+    /// considerações da SBGP), também as marcas de "não se aplica" de seção e de campo.
     /// </summary>
     public static async Task<PeLeituraDaSituacao> CarregarAsync(AppDbContext context, IReadOnlyCollection<long> pdticIds, bool acompanhamentoAtivo,
-        bool validacaoAtiva = false)
+        bool validacaoAtiva = false, bool naoSeAplicaAtivo = false)
     {
         var ids = pdticIds.Distinct().ToList();
         if (ids.Count == 0)
             return new PeLeituraDaSituacao(Array.Empty<PeRegistro>().ToLookup(r => 0L), new Dictionary<long, long>(),
                 Array.Empty<PeVinculo>().ToLookup(v => 0L), new Dictionary<long, Dictionary<long, PePdticPasso>>(),
-                new Dictionary<long, Dictionary<long, int>>(), Array.Empty<PeCiclo>().ToLookup(c => 0L), new HashSet<long>(),
+                Array.Empty<PeCiclo>().ToLookup(c => 0L), new HashSet<long>(),
                 Array.Empty<PeDeliberacao>().ToLookup(d => 0L), !await context.PePetics.AnyAsync(p => p.Situacao == PeDominios.SituacaoPetic.Aprovado),
-                PeNomes.Vazio, new Dictionary<long, Dictionary<long, PePdticPassoValidacao>>());
+                PeNomes.Vazio, new Dictionary<long, Dictionary<long, PePdticPassoValidacao>>(), Array.Empty<PePdticNaoSeAplica>().ToLookup(n => 0L));
 
         // Os registros de todas as seções (na ordem da seção) e as ligações que saem deles
         var registros = await context.PeRegistros.AsNoTracking()
@@ -114,14 +116,13 @@ public sealed class PeLeituraDaSituacao
                 .GroupBy(v => v.PdticId)
                 .ToDictionary(g => g.Key, g => g.ToDictionary(v => v.PassoId))
             : new Dictionary<long, Dictionary<long, PePdticPassoValidacao>>();
+        // O "não se aplica" de seção e de campo (considerações da SBGP): só com a versão 10 carregada
+        var naoSeAplica = naoSeAplicaAtivo
+            ? await context.PePdticNaoSeAplica.AsNoTracking().Where(n => ids.Contains(n.PdticId)).OrderBy(n => n.Id).ToListAsync()
+            : new List<PePdticNaoSeAplica>();
         var nomes = await PeNomes.CarregarAsync(context, marcas.Values.SelectMany(m => m.Values).Select(p => p.MarcadoPor)
-            .Concat(validacoes.Values.SelectMany(v => v.Values).Select(v => v.ValidadoPor)));
-        var abertos = (await context.PeComentarios.AsNoTracking()
-                .Where(c => ids.Contains(c.PdticId) && c.PaiId == null && c.ResolvidoEm == null)
-                .Select(c => new { c.PdticId, c.PassoId })
-                .ToListAsync())
-            .GroupBy(c => c.PdticId)
-            .ToDictionary(g => g.Key, g => g.GroupBy(c => c.PassoId).ToDictionary(p => p.Key, p => p.Count()));
+            .Concat(validacoes.Values.SelectMany(v => v.Values).Select(v => v.ValidadoPor))
+            .Concat(naoSeAplica.Select(n => n.MarcadoPor)));
 
         // As versões do documento do PDTIC (as do RA e do RR não contam para o passo do documento)
         var versoes = context.PeDocVersoes.AsNoTracking().Where(v => ids.Contains(v.PdticId));
@@ -135,8 +136,8 @@ public sealed class PeLeituraDaSituacao
         var semPeticVigente = !await context.PePetics.AnyAsync(p => p.Situacao == PeDominios.SituacaoPetic.Aprovado);
 
         return new PeLeituraDaSituacao(registros.ToLookup(r => r.PdticId!.Value), cicloDoRegistro, vinculos.ToLookup(v => v.RegistroOrigemId),
-            marcas, abertos, ciclos.ToLookup(c => c.PdticId), comDocumento,
-            deliberacoes.OrderByDescending(d => d.Id).ToLookup(d => d.ObjetoId), semPeticVigente, nomes, validacoes);
+            marcas, ciclos.ToLookup(c => c.PdticId), comDocumento,
+            deliberacoes.OrderByDescending(d => d.Id).ToLookup(d => d.ObjetoId), semPeticVigente, nomes, validacoes, naoSeAplica.ToLookup(n => n.PdticId));
     }
 
     /// <summary>A validação da equipe em cada passo do PDTIC (F3), pelo passo.</summary>
@@ -160,9 +161,8 @@ public sealed class PeLeituraDaSituacao
     public IReadOnlyDictionary<long, PePdticPasso> Marcas(long pdticId) =>
         _marcas.TryGetValue(pdticId, out var marcas) ? marcas : new Dictionary<long, PePdticPasso>();
 
-    /// <summary>Quantos comentários principais abertos há em cada passo do PDTIC.</summary>
-    public IReadOnlyDictionary<long, int> Abertos(long pdticId) =>
-        _abertos.TryGetValue(pdticId, out var abertos) ? abertos : new Dictionary<long, int>();
+    /// <summary>As marcas de "não se aplica" de seção e de campo do PDTIC (todas as gravadas; quais valem, a trilha diz).</summary>
+    public IEnumerable<PePdticNaoSeAplica> NaoSeAplicaItens(long pdticId) => _naoSeAplica[pdticId];
 
     /// <summary>Os ciclos gravados do PDTIC.</summary>
     public IReadOnlyList<PeCiclo> CiclosGravados(long pdticId) => _ciclos[pdticId].ToList();

@@ -98,13 +98,6 @@ public class PeConformidadeTest : PePaineisTestBase
         var preenchido = await LinhaAsync(OrgaoSes);
         Assert.Equal((true, "Os passos dos nove conteúdos estão feitos"), (Item(preenchido, "nove_conteudos").Atende, Item(preenchido, "nove_conteudos").Detalhe));
         Assert.Equal((1, 5, 20, "baixa"), (preenchido.Atendidos, preenchido.Aplicaveis, preenchido.Percentual, preenchido.Grupo));
-
-        // Comentário aberto num passo travado: o passo fica em atenção e o item deixa de atender
-        var ativos = Passo("diagnostico.ativos").Id;
-        await Comentarios.CriarAsync(id, new PeComentarioCriarDTO { PassoId = ativos, Texto = "Faltou o contrato do datacenter." }, await Sgdi());
-        var comComentario = await LinhaAsync(OrgaoSes);
-        Assert.Equal((false, "Falta concluir o passo 2.2 (inciso II, com comentário aberto)"),
-            (Item(comComentario, "nove_conteudos").Atende, Item(comComentario, "nove_conteudos").Detalhe));
     }
 
     [Fact]

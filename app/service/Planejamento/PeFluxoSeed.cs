@@ -24,6 +24,10 @@ public sealed class PeSeedFluxo
     public string? FiguraGuia { get; set; }
 
     public JsonElement Definicao { get; set; }
+
+    // Desde a versão 10 do modelo inicial: as definições que o carregador gravou antes (o fluxo do
+    // sistema que ainda é uma delas passa à definição de hoje; o que o administrador mudou fica)
+    public List<JsonElement>? Antes { get; set; }
 }
 
 /// <summary>Leitura e conferência dos fluxos do guia (antes de gravar qualquer coisa).</summary>

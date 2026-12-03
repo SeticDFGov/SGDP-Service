@@ -69,10 +69,10 @@ public class PePdticControllerTest : PePdticTestBase
     }
 
     [Fact]
-    public async Task NaoSeAplica_409ComCorpo_EComentarios201()
+    public async Task NaoSeAplica_409ComCorpo_ERotasDasSecoesEDosCampos()
     {
         var pdtic = await AbrirSesAsync();
-        var passo = Passo("preparacao.equipe").Id;
+        var passo = Passo("preparacao.abrangencia").Id;
 
         var (status, corpo) = Resultado(await ControladorPdtic(UserOrgaoSes).MarcarNaoSeAplica(pdtic.Id, passo, Json(new { Justificativa = "Não há" })));
         Assert.Equal(StatusCodes.Status409Conflict, status);
@@ -81,62 +81,23 @@ public class PePdticControllerTest : PePdticTestBase
         Assert.Equal(StatusCodes.Status404NotFound, status);
         Assert.Equal(Codigo(ErrorCode.PePassoIndisponivel), CodigoDe(corpo));
 
-        (status, corpo) = Resultado(await ControladorPdtic(UserPeSgdi).Comentar(pdtic.Id,
-            Json(new { PassoId = Passo("preparacao.abrangencia").Id, PaiId = (long?)null, Texto = "Confira." })));
-        Assert.Equal(StatusCodes.Status201Created, status);
-        var conversa = Assert.IsType<PeComentarioResponse>(corpo);
-        Assert.Single(Assert.IsType<List<PeComentarioResponse>>(Resultado(await ControladorPdtic(UserConsultaSes).Comentarios(pdtic.Id, null)).Valor));
-
-        (status, corpo) = Resultado(await ControladorPdtic(UserOrgaoSes).Resolver(conversa.Id));
+        // Desde 2026-12-03: o "não se aplica" de seção e de campo (corpo vazio), com a situação do passo
+        (status, corpo) = Resultado(await ControladorPdtic(UserOrgaoSes).MarcarCampoNaoSeAplica(pdtic.Id, "abrangencia", "unidades"));
         Assert.Equal(StatusCodes.Status200OK, status);
-        Assert.NotNull(Assert.IsType<PeComentarioResponse>(corpo).ResolvidoEm);
-        (status, corpo) = Resultado(await ControladorPdtic(UserOrgaoSes).Comentar(pdtic.Id, Json(new { PaiId = conversa.Id, Texto = "Mais" })));
-        Assert.Equal(StatusCodes.Status409Conflict, status);
-        Assert.Equal(Codigo(ErrorCode.PeComentarioResolvido), CodigoDe(corpo));
+        var marcado = Assert.IsType<PePassoSituacaoResponse>(corpo);
+        Assert.Equal(("abrangencia", "unidades"), (Assert.Single(marcado.NaoSeAplicaItens).SecaoChave, marcado.NaoSeAplicaItens[0].CampoChave));
+        (status, corpo) = Resultado(await ControladorPdtic(UserOrgaoSes).DesmarcarCampoNaoSeAplica(pdtic.Id, "abrangencia", "unidades"));
+        Assert.Equal(StatusCodes.Status200OK, status);
+        Assert.Empty(Assert.IsType<PePassoSituacaoResponse>(corpo).NaoSeAplicaItens);
+        (status, corpo) = Resultado(await ControladorPdtic(UserOrgaoSes).MarcarSecaoNaoSeAplica(pdtic.Id, "abrangencia"));
+        Assert.Equal((StatusCodes.Status409Conflict, Codigo(ErrorCode.PeNaoSeAplicaRecusado)), (status, CodigoDe(corpo)));
+        (status, corpo) = Resultado(await ControladorPdtic(UserOrgaoSes).MarcarCampoNaoSeAplica(pdtic.Id, "abrangencia", "nao_existe"));
+        Assert.Equal((StatusCodes.Status404NotFound, Codigo(ErrorCode.PeCampoIndisponivel)), (status, CodigoDe(corpo)));
+        (status, corpo) = Resultado(await ControladorPdtic(UserOrgaoSes).DesmarcarSecaoNaoSeAplica(pdtic.Id, "nao_existe"));
+        Assert.Equal((StatusCodes.Status404NotFound, Codigo(ErrorCode.PeSecaoIndisponivel)), (status, CodigoDe(corpo)));
+        (status, corpo) = Resultado(await ControladorPdtic(UserConsultaSes).MarcarCampoNaoSeAplica(pdtic.Id, "abrangencia", "unidades"));
+        Assert.Equal((StatusCodes.Status403Forbidden, Codigo(ErrorCode.PeSemPermissao)), (status, CodigoDe(corpo)));
 
-        // A Secretaria do CGTIC lê, mas não comenta
-        (status, corpo) = Resultado(await ControladorPdtic(UserPeCgtic).Comentar(pdtic.Id,
-            Json(new { PassoId = Passo("preparacao.abrangencia").Id, Texto = "Oi" })));
-        Assert.Equal(StatusCodes.Status403Forbidden, status);
-        Assert.Equal(Codigo(ErrorCode.PeSemPermissao), CodigoDe(corpo));
-    }
-
-    [Fact]
-    public async Task Registros_DoPdtic_PelasRotasDoMotor_EPlanilhas()
-    {
-        var pdtic = await AbrirSesAsync();
-        var registros = ControladorRegistros(UserOrgaoSes);
-
-        var (status, corpo) = Resultado(await registros.CriarNoPdtic(pdtic.Id, "ativos", Json(new { Dados = new { nome = "Rede", tipo = "rede", situacao = "em_operacao" } })));
-        Assert.Equal(StatusCodes.Status201Created, status);
-        var ativo = Assert.IsType<PeRegistroResponse>(corpo);
-        Assert.Equal("AT01", ativo.Codigo);
-
-        // Validação com Campos
-        (status, corpo) = Resultado(await registros.CriarNoPdtic(pdtic.Id, "ativos", Json(new { Dados = new { nome = "Sem tipo" } })));
-        Assert.Equal(StatusCodes.Status400BadRequest, status);
-        var campos = (IReadOnlyDictionary<string, string>)corpo!.GetType().GetProperty("Campos")!.GetValue(corpo)!;
-        Assert.Contains("tipo", campos.Keys);
-
-        Assert.Equal(StatusCodes.Status200OK, Resultado(await registros.ListarDoPdtic(pdtic.Id, "ativos")).Status);
-        Assert.Equal(StatusCodes.Status200OK, Resultado(await registros.AtualizarNoPdtic(pdtic.Id, "ativos", ativo.Id,
-            Json(new { Dados = new { nome = "Rede nova", tipo = "rede", situacao = "em_operacao" } }))).Status);
-        Assert.Equal(StatusCodes.Status200OK, Resultado(await registros.OrdenarNoPdtic(pdtic.Id, "ativos", new PeOrdemDTO { Ids = new List<long> { ativo.Id } })).Status);
-        (status, corpo) = Resultado(await ControladorRegistros(UserConsultaSes).ExcluirDoPdtic(pdtic.Id, "ativos", ativo.Id));
-        Assert.Equal(StatusCodes.Status403Forbidden, status);
-        Assert.Equal(StatusCodes.Status204NoContent, Resultado(await registros.ExcluirDoPdtic(pdtic.Id, "ativos", ativo.Id)).Status);
-
-        // Catálogo do PGIA pelo PDTIC; sem ele, 400
-        SistemaPgia(OrgaoSes, "Triagem");
-        Assert.Single(Assert.IsType<List<PeCatalogoItemResponse>>(Resultado(await registros.Catalogo("pgia_sistema", pdtic.Id)).Valor));
-        Assert.Equal(StatusCodes.Status400BadRequest, Resultado(await registros.Catalogo("pgia_sistema", null)).Status);
-
-        // Planilhas: o arquivo com o nome; o consolidado só para os globais
-        var arquivo = Assert.IsType<FileContentResult>(await ControladorPdtic(UserOrgaoSes).PlanilhaDaSecao(pdtic.Id, "necessidades", "csv"));
-        Assert.StartsWith("PDTIC_SES_necessidades_", arquivo.FileDownloadName);
-        Assert.IsType<FileContentResult>(await ControladorPdtic(UserOrgaoSes).PlanilhaCompleta(pdtic.Id, null));
-        Assert.IsType<FileContentResult>(await ControladorPdtic(UserPeSgdi).ConsolidadoDaSecao("necessidades", "xlsx"));
-        Assert.IsType<FileContentResult>(await ControladorPdtic(UserPeSgdi).ConsolidadoCompleto(null));
         (status, corpo) = Resultado(await ControladorPdtic(UserOrgaoSes).ConsolidadoDaSecao("necessidades", "xlsx"));
         Assert.Equal(StatusCodes.Status403Forbidden, status);
         Assert.Equal(Codigo(ErrorCode.PeSemPermissao), CodigoDe(corpo));
@@ -146,7 +107,7 @@ public class PePdticControllerTest : PePdticTestBase
     public async Task SemCadastro_404_ComCorpo()
     {
         var principal = PrincipalDe("kc-ninguem", "ninguem@df.gov.br", app.Auth.Perfis.Basico);
-        var controlador = new Controllers.Planejamento.PePdticController(Pdtics, Comentarios, Planilhas, Permissoes, Aprovacao)
+        var controlador = new Controllers.Planejamento.PePdticController(Pdtics, Planilhas, Permissoes, Aprovacao)
         {
             ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext { User = principal } }
         };

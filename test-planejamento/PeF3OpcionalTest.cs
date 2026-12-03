@@ -47,20 +47,6 @@ public class PeF3OpcionalTest : PePaineisTestBase
     }
 
     [Fact]
-    public async Task Opcional_EmAtencao_EOProximoPasso()
-    {
-        Livre();
-        var pdtic = await AbrirSesAsync();
-        var swot = Passo("diagnostico.swot").Id;
-        await Comentarios.CriarAsync(pdtic.Id, new PeComentarioCriarDTO { PassoId = swot, Texto = "Vale fazer a SWOT." }, await Sgdi());
-
-        var situacao = await SituacaoAsync(pdtic.Id);
-        var passo = situacao.Passos.Single(p => p.PassoId == swot);
-        Assert.Equal(PeDominios.SituacaoPasso.Atencao, passo.Situacao);
-        Assert.Equal(passo.Numero, situacao.ProximoPasso);
-    }
-
-    [Fact]
     public async Task Opcional_NoDocumento_SemPdfGerado_ENoModoDefinidoTambem()
     {
         // Modo definido: o passo do documento opcional para o órgão (ajuste)

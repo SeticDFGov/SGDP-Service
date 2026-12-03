@@ -194,7 +194,7 @@ public class PeF1ModeloTest : PeReferenciaisTestBase
     {
         foreach (var secao in new[]
                  {
-                     "aprovacao_plano_trabalho", "aprovacao_inventario", "aprovacao_sgtic", "aprovacao_plano_acompanhamento",
+                     "aprovacao_inventario", "aprovacao_sgtic", "aprovacao_plano_acompanhamento",
                      "avaliacao_comite", "aprovacao_resultados_comite", "aprovacao_resultados_autoridade"
                  })
         {
@@ -214,11 +214,11 @@ public class PeF1ModeloTest : PeReferenciaisTestBase
     [Fact]
     public void Seed_AjudaDeQuemDecidiu_CertaParaCadaAprovacao()
     {
-        // Desde a revisão de 2026-10-20, a ajuda não repete o nome da seção: o SGTIC decide em quatro das
-        // cinco aprovações do PDTIC e a autoridade máxima, na do fechamento
+        // Desde a revisão de 2026-10-20, a ajuda não repete o nome da seção: o SGTIC decide em três das
+        // quatro aprovações do PDTIC (a do plano de trabalho saiu em 2026-12-03) e a autoridade máxima, na do fechamento
         const string doSgtic = "Em geral, o SGTIC. Mude se outra instância decidiu.";
         Assert.Equal(doSgtic, Campo("aprovacao_sgtic", "instancia").Ajuda);
-        foreach (var secao in new[] { "aprovacao_plano_trabalho", "aprovacao_inventario", "aprovacao_plano_acompanhamento", "aprovacao_resultados_comite" })
+        foreach (var secao in new[] { "aprovacao_inventario", "aprovacao_plano_acompanhamento", "aprovacao_resultados_comite" })
             Assert.Equal(doSgtic, Campo(secao, "instancia").Ajuda);
         Assert.Equal("Em geral, a autoridade máxima do órgão. Mude se outra instância decidiu.",
             Campo("aprovacao_resultados_autoridade", "instancia").Ajuda);
@@ -230,7 +230,7 @@ public class PeF1ModeloTest : PeReferenciaisTestBase
         var passo = Passo("monitoramento.ciclo-monitoramento");
         // O título serve a todos os níveis (o Básico não registra medições nem riscos) e, desde a revisão de
         // 2026-10-20, o "o que fazer" fica vazio: o mínimo do decreto (a situação de cada ação) está na ajuda da seção
-        Assert.Equal("Registre o andamento do ciclo", passo.Titulo);
+        Assert.Equal("Registrar o andamento do ciclo", passo.Titulo);
         Assert.Equal("", passo.OQueFazer);
         Assert.Equal("Registre todas as ações, inclusive as que estão em dia. O mínimo do decreto é a situação de cada uma.",
             Secao("monitoramento_acoes").Ajuda);
