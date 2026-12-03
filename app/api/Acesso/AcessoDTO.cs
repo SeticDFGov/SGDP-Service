@@ -76,6 +76,10 @@ public class AcessoUsuarioUpdateDTO
     // PapeisPlanejamento.Todos ou nulo (nulo = manter o papel atual); exige Planejamento = true
     [StringLength(30)]
     public string? PapelPlanejamento { get; set; }
+
+    // Decisões e orientações de TIC, opcional (sem papel: a concessão é o acesso). Ausente
+    // ou nulo não muda nada (o front antigo nunca tira o acesso de ninguém); false tira
+    public bool? Decisoes { get; set; }
 }
 
 /// <summary>

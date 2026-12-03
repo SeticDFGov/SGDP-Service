@@ -12,7 +12,7 @@ namespace app.Auth;
 /// 1. Keycloak: role admin (todos os módulos), role gestor (Demandas) e role "pgia"
 ///    do grupo/órgão (PGIA, como agente do art. 13);
 /// 2. o próprio sistema: concessões da tela de gestão de acessos (tabela
-///    acesso_modulo: Demandas, PGIA e Governança Estratégica) e os papéis de módulo
+///    acesso_modulo: Demandas, PGIA, Governança Estratégica e Decisões de TIC) e os papéis de módulo
 ///    já existentes (Users.PapelPgia dá acesso ao PGIA; Users.PapelContratacoes dá
 ///    acesso à Supervisão Contínua). Na Governança Estratégica o acesso é só a linha
 ///    de acesso_modulo, gravada junto com o papel do módulo (pe_papel_usuario); o
@@ -32,10 +32,13 @@ public static class ModulosSgdp
     // cada órgão; rota /planejamento no front). Acesso por concessão em acesso_modulo,
     // sempre gravada junto com o papel do módulo (PapeisPlanejamento)
     public const string Planejamento = "planejamento";
+    // Decisões, orientações e boas práticas de contratações de TIC (rota /decisoes no front).
+    // Acesso só por concessão em acesso_modulo (um papel só: quem tem o módulo faz tudo)
+    public const string Decisoes = "decisoes";
     // Administração do SGDP: só a role admin do Keycloak
     public const string Administracao = "administracao";
 
-    public static readonly string[] Todos = { Demandas, Pgia, Contratacoes, Planejamento, Administracao };
+    public static readonly string[] Todos = { Demandas, Pgia, Contratacoes, Planejamento, Decisoes, Administracao };
 
     /// <summary>
     /// Módulos que a tela de gestão de acessos concede por linha em acesso_modulo.
@@ -44,14 +47,14 @@ public static class ModulosSgdp
     /// concessão anda junto com o papel do módulo (pe_papel_usuario): quem grava uma
     /// grava a outra, e quem tira uma tira a outra. Administração só vem do Keycloak.
     /// </summary>
-    public static readonly string[] Concedidos = { Demandas, Pgia, Planejamento };
+    public static readonly string[] Concedidos = { Demandas, Pgia, Planejamento, Decisoes };
 
     /// <summary>
     /// Módulos que o próprio sistema libera: pela tela de gestão de acessos e pelos
     /// pedidos de acesso. Administração fica de fora porque vem só do perfil admin
     /// do Keycloak.
     /// </summary>
-    public static readonly string[] Liberaveis = { Demandas, Pgia, Contratacoes, Planejamento };
+    public static readonly string[] Liberaveis = { Demandas, Pgia, Contratacoes, Planejamento, Decisoes };
 
     /// <summary>Role do Keycloak (atribuída ao grupo do órgão) que abre o PGIA.</summary>
     public const string RolePgia = "pgia";
@@ -63,6 +66,7 @@ public static class ModulosSgdp
     public const string PoliticaPgia = "modulo:" + Pgia;
     public const string PoliticaContratacoes = "modulo:" + Contratacoes;
     public const string PoliticaPlanejamento = "modulo:" + Planejamento;
+    public const string PoliticaDecisoes = "modulo:" + Decisoes;
     public const string PoliticaAdministracao = "modulo:" + Administracao;
 
     public static string Politica(string modulo) => "modulo:" + modulo;

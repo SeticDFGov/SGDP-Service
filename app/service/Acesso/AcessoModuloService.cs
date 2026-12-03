@@ -74,6 +74,10 @@ public class AcessoModuloService : IAcessoModuloService
         if (concessoes.Contains(ModulosSgdp.Planejamento))
             modulos.Add(ModulosSgdp.Planejamento);
 
+        // Decisões de TIC: só a concessão (nenhuma role do Keycloak abre o módulo)
+        if (concessoes.Contains(ModulosSgdp.Decisoes))
+            modulos.Add(ModulosSgdp.Decisoes);
+
         return modulos;
     }
 
@@ -281,6 +285,12 @@ public class AcessoModuloService : IAcessoModuloService
                     && ((a.Modulo == ModulosSgdp.Planejamento && a.Origem == sistema)
                         || (a.Modulo == admin && a.Origem == keycloak)))),
 
+            // Decisões de TIC: a concessão ou o admin do Keycloak
+            ModulosSgdp.Decisoes => query.Where(u =>
+                acessos.Any(a => a.UserId == u.Id
+                    && ((a.Modulo == ModulosSgdp.Decisoes && a.Origem == sistema)
+                        || (a.Modulo == admin && a.Origem == keycloak)))),
+
             FiltroSemAcesso => query.Where(u =>
                 u.PapelPgia == null
                 && (u.PapelContratacoes == null || u.PapelContratacoes != analise)
@@ -338,6 +348,9 @@ public class AcessoModuloService : IAcessoModuloService
 
         AplicarConcessao(userId, ModulosSgdp.Demandas, dto.Demandas, autorEmail, concedidos);
         AplicarConcessao(userId, ModulosSgdp.Pgia, dto.Pgia, autorEmail, concedidos);
+        // Decisões de TIC, opcional: nulo (front antigo, que não conhece o módulo) não muda nada
+        if (dto.Decisoes != null)
+            AplicarConcessao(userId, ModulosSgdp.Decisoes, dto.Decisoes.Value, autorEmail, concedidos);
 
         // Tirar o PGIA tira também o papel dentro dele; o Perfil do SGDP nunca muda
         user.PapelPgia = dto.Pgia ? dto.PapelPgia : null;
@@ -354,6 +367,7 @@ public class AcessoModuloService : IAcessoModuloService
         if (dto.Pgia) liberados.Add(ModulosSgdp.Pgia);
         if (dto.Contratacoes) liberados.Add(ModulosSgdp.Contratacoes);
         if (dto.Planejamento == true) liberados.Add(ModulosSgdp.Planejamento);
+        if (dto.Decisoes == true) liberados.Add(ModulosSgdp.Decisoes);
         await MarcarPedidosAtendidosAsync(userId, liberados, autorEmail, user.PapelPgia);
 
         await SalvarAceitandoPedidoJaDecididoAsync();

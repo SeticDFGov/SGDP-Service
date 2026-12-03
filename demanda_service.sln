@@ -7,6 +7,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "demanda_service", "app\dema
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "test", "test\test.csproj", "{640725BC-0FC1-4835-B801-CA7D07A700E3}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "test-decisoes", "test-decisoes\test-decisoes.csproj", "{3CC21A2D-BCAE-4224-BE04-AE1A5BA0E3B8}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -24,5 +26,9 @@ Global
 		{640725BC-0FC1-4835-B801-CA7D07A700E3}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{640725BC-0FC1-4835-B801-CA7D07A700E3}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{640725BC-0FC1-4835-B801-CA7D07A700E3}.Release|Any CPU.Build.0 = Release|Any CPU
+		{3CC21A2D-BCAE-4224-BE04-AE1A5BA0E3B8}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{3CC21A2D-BCAE-4224-BE04-AE1A5BA0E3B8}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{3CC21A2D-BCAE-4224-BE04-AE1A5BA0E3B8}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{3CC21A2D-BCAE-4224-BE04-AE1A5BA0E3B8}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 EndGlobal

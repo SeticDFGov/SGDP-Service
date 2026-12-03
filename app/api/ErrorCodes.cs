@@ -185,4 +185,18 @@ public enum ErrorCode
     // Retorno do dono do produto (F3)
     PeValidacaoRecusada = 1145,             // 409: validar um passo que não está feito ou de um tipo que não recebe a validação da equipe
     PeDetalheRecusado = 1146,               // 409: trocar a forma de um passo no modo definido ou com o passo fechado no PDTIC atual
+
+    // Módulo Decisões e orientações de TIC (faixa 1200 a 1219), sempre com { Code, Message }
+    DecNaoEncontrado = 1200,            // 404: documento, processo ou item do vocabulário inexistente
+    DecDadosInvalidos = 1201,           // 400: campo obrigatório, tamanho, valor fora da lista
+    DecSituacaoInvalida = 1202,         // 409: a operação não vale na situação do documento
+    DecNomeRepetido = 1203,             // 400: nome repetido na lista do vocabulário, número de processo repetido
+    DecEmUso = 1204,                    // 400: item do vocabulário ou processo em uso
+    DecIndisponivel = 1205,             // 503: as tabelas do módulo ainda não existem (intervalo do deploy)
+    DecConflito = 1206,                 // 409: duas gravações ao mesmo tempo
+    DecArquivoInvalido = 1207,          // 400: não é PDF, passou de 25 MB, envio vazio
+    DecConfirmacoesFaltando = 1208,     // 400: envio sem as três confirmações de sigilo
+    DecPublicacaoIncompleta = 1209,     // 400: publicar sem processo, tipo, data ou resumo, ou sem conferir o indício de sigilo
+    DecMuitosDownloads = 1210,          // 429: downloads simultâneos de PDF na página pública acima do limite
+    DecErroInesperado = 1211,           // 500: erro de banco fora dos casos conhecidos (com corpo)
 }

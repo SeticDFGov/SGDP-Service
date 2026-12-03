@@ -5,6 +5,7 @@ using Models.Pgia;
 using Models.Contratacoes;
 using Models.Acesso;
 using Models.Planejamento;
+using Models.Decisoes;
 
 namespace Models
 {
@@ -118,6 +119,17 @@ namespace Models
         public DbSet<PeOrgaoPassoDetalhe> PeOrgaosPassoDetalhe { get; set; }
         public DbSet<PePdticPassoValidacao> PePdticPassosValidacao { get; set; }
 
+        // Módulo Decisões e orientações de TIC: tabelas com prefixo dec_. Nada no caminho de
+        // cada requisição lê estas tabelas (regra do deploy)
+        public DbSet<DecVocabulario> DecVocabulario { get; set; }
+        public DbSet<DecProcesso> DecProcessos { get; set; }
+        public DbSet<DecProcessoTermo> DecProcessoTermos { get; set; }
+        public DbSet<DecDocumento> DecDocumentos { get; set; }
+        public DbSet<DecDocumentoDesfecho> DecDocumentoDesfechos { get; set; }
+        public DbSet<DecDocumentoArquivo> DecDocumentoArquivos { get; set; }
+        public DbSet<DecDocumentoTexto> DecDocumentoTextos { get; set; }
+        public DbSet<DecEnvioDiario> DecEnviosDiarios { get; set; }
+
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             base.OnModelCreating(modelBuilder);
@@ -156,6 +168,9 @@ namespace Models
 
             // Módulo Governança Estratégica: mapeamento isolado em PeModelConfiguration
             modelBuilder.ApplyPeConfiguration();
+
+            // Módulo Decisões e orientações de TIC: mapeamento isolado em DecModelConfiguration
+            modelBuilder.ApplyDecConfiguration();
         }
     }
 
