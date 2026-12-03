@@ -640,7 +640,9 @@ public class CtrProcessoService : ICtrProcessoService
         return CtrCsv.Escrever(linhas);
     }
 
-    private static IQueryable<CtrProcesso> AplicarFiltros(IQueryable<CtrProcesso> query, CtrProcessoFiltro filtro)
+    /// <param name="incluirConcluidosSempre">O relatório de tempos traz sempre os de contrato assinado.</param>
+    private static IQueryable<CtrProcesso> AplicarFiltros(IQueryable<CtrProcesso> query, CtrProcessoFiltro filtro,
+        bool incluirConcluidosSempre = false)
     {
         if (!string.IsNullOrWhiteSpace(filtro.Filtro))
         {
@@ -689,7 +691,7 @@ public class CtrProcessoService : ICtrProcessoService
         // Os de contrato assinado ficam FORA da lista e do export por padrão: entram só quando
         // pedidos (IncluirConcluidos), quando a situação filtrada é a deles ou na lista dos
         // registros históricos (origem "Anterior ao regime"), que têm todos o contrato assinado
-        if (!filtro.IncluirConcluidos && string.IsNullOrWhiteSpace(filtro.Situacao)
+        if (!incluirConcluidosSempre && !filtro.IncluirConcluidos && string.IsNullOrWhiteSpace(filtro.Situacao)
             && filtro.Origem?.Trim() != CtrDominios.Origem.AnteriorAoRegime)
             query = query.Where(p => p.DataAssinaturaContrato == null);
 
@@ -1286,14 +1288,20 @@ public class CtrProcessoService : ICtrProcessoService
                 .Select(g => new CtrContagem { Chave = g.Key, Quantidade = g.Count() })
                 .OrderByDescending(c => c.Quantidade).ThenBy(c => c.Chave)
                 .ToList(),
+            // Fonte única dos tempos (CtrTemposTramitacao), a mesma do relatório de tempos: os
+            // números do painel e os do relatório sem filtro batem
             TemposMedios = new CtrTemposMedios
             {
-                SgdiParaSubgd = Media(resumos, r => r.ChegadaSgdi, r => r.ChegadaSubgd),
-                SubgdParaUgtic = Media(resumos, r => r.ChegadaSubgd, r => r.ChegadaUgtic),
-                UgticParaRetornoGab = Media(resumos, r => r.ChegadaUgtic, r => r.RetornoGabSgdi),
-                RetornoGabParaOrgao = Media(resumos, r => r.RetornoGabSgdi, r => r.RetornoOrgao),
-                ChegadaParaConclusao = Media(resumos, r => r.ChegadaSgdi, r => r.RetornoOrgao),
-                ChegadaParaAssinatura = Media(resumos, r => r.ChegadaSgdi, r => r.DataAssinaturaContrato)
+                SgdiParaSubgd = MediaDoTrecho(resumos, CtrTemposTramitacao.SgdiParaSubgd),
+                SubgdParaUgtic = MediaDoTrecho(resumos, CtrTemposTramitacao.SubgdParaUgtic),
+                UgticParaRetornoGab = MediaDoTrecho(resumos, CtrTemposTramitacao.UgticParaRetornoGab),
+                RetornoGabParaOrgao = MediaDoTrecho(resumos, CtrTemposTramitacao.RetornoGabParaOrgao),
+                // Desde 2026-12-03: da chegada até o fato que encerrou a análise (retorno ao órgão,
+                // nota informativa, restituição, devolução dispensada ou assinatura). Antes era só
+                // até o retorno ao órgão e deixava de fora as análises encerradas de outro jeito
+                ChegadaParaConclusao = CtrTemposTramitacao.Media(resumos.Select(CtrTemposTramitacao.TempoTotalEncerrado)),
+                ChegadaParaAssinatura = CtrTemposTramitacao.Media(
+                    resumos.Select(r => CtrTemposTramitacao.Dias(r.ChegadaSgdi, r.DataAssinaturaContrato)))
             },
             Historicos = new CtrPainelHistoricos
             {
@@ -1356,15 +1364,78 @@ public class CtrProcessoService : ICtrProcessoService
         return painel;
     }
 
-    private static double? Media(List<CtrProcesso> resumos,
-        Func<CtrProcesso, DateOnly?> de, Func<CtrProcesso, DateOnly?> ate)
-    {
-        var amostra = resumos
-            .Where(r => de(r) != null && ate(r) != null)
-            .Select(r => ate(r)!.Value.DayNumber - de(r)!.Value.DayNumber)
-            .ToList();
+    private static double? MediaDoTrecho(List<CtrProcesso> resumos, string codigo) =>
+        CtrTemposTramitacao.Media(resumos.Select(r => CtrTemposTramitacao.DiasDoTrecho(r, codigo)));
 
-        return amostra.Count == 0 ? null : Math.Round(amostra.Average(), 1);
+    // ── Relatório de tempos de tramitação ─────────────────────────────────────
+
+    public async Task<CtrRelatorioTemposResponse> MontarRelatorioTemposAsync(CtrProcessoFiltro filtro)
+    {
+        var hoje = HojeBrasilia();
+
+        // Os mesmos filtros da lista, com duas diferenças: os de contrato assinado entram sempre
+        // (o tempo que passaram na SGDI conta e é o que o painel mede) e, sem origem escolhida,
+        // os registros históricos ficam de fora, como nas estatísticas do painel
+        var query = AplicarFiltros(_repositorio.QueryAtivos(), filtro, incluirConcluidosSempre: true);
+        if (string.IsNullOrWhiteSpace(filtro.Origem))
+            query = query.Where(p => p.Origem != CtrDominios.Origem.AnteriorAoRegime);
+
+        var total = await query.CountAsync();
+        var processos = await query
+            .OrderBy(p => p.ChegadaSgdi == null).ThenByDescending(p => p.ChegadaSgdi).ThenByDescending(p => p.Id)
+            .Take(LimiteExportacao)
+            .ToListAsync();
+
+        var tempos = processos.Select(p => CtrTemposTramitacao.Calcular(p, hoje)).ToList();
+
+        return new CtrRelatorioTemposResponse
+        {
+            GeradoEm = DateTime.UtcNow,
+            Hoje = hoje,
+            Filtros = DescreverFiltros(filtro),
+            TotalProcessos = total,
+            Limitado = total > tempos.Count,
+            TotalEmAndamento = tempos.Count(t => t.EmAndamento),
+            Processos = tempos,
+            Resumo = CtrTemposTramitacao.ResumoDe(tempos),
+            PorCategoria = CtrTemposTramitacao.PorCategoriaDe(tempos)
+        };
+    }
+
+    /// <summary>
+    /// Os filtros aplicados em texto, para o cabeçalho do PDF, a Leia-me da planilha e a tela.
+    /// Sem filtro nenhum, uma linha dizendo o que entra.
+    /// </summary>
+    public static List<CtrFiltroAplicado> DescreverFiltros(CtrProcessoFiltro f)
+    {
+        var filtros = new List<CtrFiltroAplicado>();
+        void Acrescentar(string rotulo, string? valor)
+        {
+            if (!string.IsNullOrWhiteSpace(valor))
+                filtros.Add(new CtrFiltroAplicado { Rotulo = rotulo, Valor = valor.Trim() });
+        }
+
+        Acrescentar("Busca", f.Filtro);
+        Acrescentar("Situação", f.Situacao);
+        Acrescentar("Categoria do objeto", f.Categoria);
+        Acrescentar("Órgão (sigla)", f.Sigla?.ToUpperInvariant());
+        Acrescentar("Criticidade", f.Criticidade);
+        Acrescentar("Origem", string.IsNullOrWhiteSpace(f.Origem)
+            ? $"{CtrDominios.Origem.OrgaoComunicante} e {CtrDominios.Origem.Tcdf} (sem as contratações anteriores ao regime)"
+            : f.Origem);
+        Acrescentar("Tipo da contratação", f.TipoContratacao);
+        Acrescentar("Etapa do planejamento", f.EtapaPlanejamento);
+        Acrescentar("Maior risco da contratação", f.NivelRiscoDeclarado);
+        if (f.EsclarecimentoPendente != null)
+            Acrescentar("Esclarecimento pendente", f.EsclarecimentoPendente.Value ? "Sim" : "Não");
+        if (f.Restituidos != null)
+            Acrescentar("Restituídos", f.Restituidos.Value ? "Sim" : "Não");
+        if (f.De != null || f.Ate != null)
+            Acrescentar("Chegada à SGDI", f.De != null && f.Ate != null
+                ? $"de {f.De:dd/MM/yyyy} a {f.Ate:dd/MM/yyyy}"
+                : f.De != null ? $"a partir de {f.De:dd/MM/yyyy}" : $"até {f.Ate:dd/MM/yyyy}");
+
+        return filtros;
     }
 
     /// <summary>

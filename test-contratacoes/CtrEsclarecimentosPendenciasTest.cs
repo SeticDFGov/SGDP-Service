@@ -289,8 +289,8 @@ public class CtrEsclarecimentosPendenciasTest : CtrTestBase
     {
         // 22 colunas até a rodada dos esclarecimentos; as 7 dos critérios de criticidade
         // vieram depois delas (CtrCriticidadeConclusaoTest) e, no fim, as 3 dos dados da
-        // contratação (CtrValorHospedagemGdfnetTest) e as 4 de 2026-10-13
-        Assert.Equal(36, CtrCsv.Cabecalho.Length);
+        // contratação (CtrValorHospedagemGdfnetTest) as 4 de 2026-10-13 e as 3 da análise técnica
+        Assert.Equal(39, CtrCsv.Cabecalho.Length);
         Assert.Equal(
             new[] { "Pedido de esclarecimento em", "Esclarecimento solicitado", "Esclarecimento respondido em" },
             CtrCsv.Cabecalho[19..22]);

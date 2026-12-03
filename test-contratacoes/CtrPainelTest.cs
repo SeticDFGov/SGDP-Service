@@ -125,8 +125,9 @@ public class CtrPainelTest : CtrTestBase
         Assert.Equal(6d, medias.UgticParaRetornoGab);
         // Gab -> órgão: 1 e 3
         Assert.Equal(2d, medias.RetornoGabParaOrgao);
-        // Chegada -> conclusão: 10 e 20
-        Assert.Equal(15d, medias.ChegadaParaConclusao);
+        // Chegada -> saída da SGDI (desde 2026-12-03, todo fato que encerra a análise, a mesma
+        // conta do relatório de tempos): 10, 20 e o restituído em 10 dias
+        Assert.Equal(13.3d, medias.ChegadaParaConclusao);
     }
 
     [Fact]

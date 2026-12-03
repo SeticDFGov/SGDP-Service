@@ -340,8 +340,8 @@ public class CtrCriticidadeConclusaoTest : CtrTestBase
     public void Csv_Cabecalho_TrazAsSeteColunasDosCriteriosDepoisDoEsclarecimento()
     {
         // Eram as últimas até chegarem os 3 dados da contratação, que vêm depois delas
-        // (CtrValorHospedagemGdfnetTest), e depois deles as 4 de 2026-10-13
-        Assert.Equal(36, CtrCsv.Cabecalho.Length);
+        // (CtrValorHospedagemGdfnetTest), depois deles as 4 de 2026-10-13 e as 3 da análise técnica
+        Assert.Equal(39, CtrCsv.Cabecalho.Length);
         Assert.Equal(7, CtrCsv.ColunasCriterios.Length);
         Assert.Equal(CtrCsv.ColunasCriterios, CtrCsv.Cabecalho[22..29]);
         Assert.StartsWith("Critério I - ", CtrCsv.ColunasCriterios[0]);
@@ -463,7 +463,7 @@ public class CtrCriticidadeConclusaoTest : CtrTestBase
         var bytes = await _processos.ExportarCsvAsync(new CtrProcessoFiltro());
         var texto = System.Text.Encoding.UTF8.GetString(bytes, 3, bytes.Length - 3);
         var celulas = texto.Split("\r\n", StringSplitOptions.RemoveEmptyEntries)[1].Split(';');
-        Assert.Equal(36, celulas.Length);
+        Assert.Equal(39, celulas.Length);
         Assert.Equal("Alta", celulas[17]);
         Assert.Equal(new[] { "Não", "Desconhecido", "Sim", "Médio", "Não", "Alto", "Não" }, celulas[22..29]);
         // Os dados da contratação, não informados neste processo, saem vazios
