@@ -65,7 +65,6 @@ public class DecPublicoService
                     Licitacao = p.Licitacao,
                     Modalidade = p.Modalidade,
                     Objeto = p.Objeto,
-                    ValorEstimado = p.ValorEstimado,
                     Relator = p.Relator,
                     Tecnologias = termos.Where(t => t.Termo!.Lista == DecDominios.Lista.Tecnologias).Select(t => t.Termo!.Nome).ToList(),
                     Temas = termos.Where(t => t.Termo!.Lista == DecDominios.Lista.Temas).Select(t => t.Termo!.Nome).ToList(),
