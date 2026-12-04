@@ -50,6 +50,8 @@ public class CtrBindingQueryTest
         }
 
         // Garante que o teste está realmente olhando para as actions de listagem/export
-        Assert.Equal(3, analisadas);
+        // (Listar, Exportar, a lista de manifestações e, desde 2026-12-03, as quatro saídas do
+        // relatório de tempos)
+        Assert.Equal(7, analisadas);
     }
 }

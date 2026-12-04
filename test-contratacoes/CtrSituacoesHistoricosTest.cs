@@ -1066,12 +1066,13 @@ public class CtrSituacoesHistoricosTest : CtrTestBase
     [Fact]
     public void Csv_Cabecalho_TemAsQuatroColunasNovasNoFim()
     {
-        Assert.Equal(36, CtrCsv.Cabecalho.Length);
+        // Eram as últimas até chegarem as 3 da análise técnica (CtrCsvAnaliseTecnicaTest)
+        Assert.Equal(39, CtrCsv.Cabecalho.Length);
         Assert.Equal(new[]
         {
             "Nota informativa enviada em", "Documento SEI da nota informativa", "Número do contrato",
             "Documento SEI da autorização"
-        }, CtrCsv.Cabecalho[32..]);
+        }, CtrCsv.Cabecalho[32..36]);
 
         Assert.True(CtrCsvColunasOpcionais.Todas.NotaInformativaEnviadaEm);
         Assert.True(CtrCsvColunasOpcionais.Todas.NotaInformativaDocumentoSei);
@@ -1098,13 +1099,13 @@ public class CtrSituacoesHistoricosTest : CtrTestBase
 
         var bytes = await _processos.ExportarCsvAsync(new CtrProcessoFiltro { IncluirConcluidos = true });
         var celulas = Enumerable.Range(1, 2).Select(l => Celulas(bytes, l)).ToList();
-        Assert.All(celulas, c => Assert.Equal(36, c.Length));
+        Assert.All(celulas, c => Assert.Equal(39, c.Length));
         var linhaHistorico = celulas.Single(c => c[0] == NumeroHistorico);
         Assert.Equal(CtrDominios.Origem.AnteriorAoRegime, linhaHistorico[18]);
-        Assert.Equal(new[] { "", "", Contrato, "45678901" }, linhaHistorico[32..]);
+        Assert.Equal(new[] { "", "", Contrato, "45678901" }, linhaHistorico[32..36]);
         var linhaSupervisao = celulas.Single(c => c[0] == Numero);
         Assert.Equal(new[] { DiasAtras(3).ToString("dd/MM/yyyy"), "'=213807905", "Contrato nº 5/2026", "" },
-            linhaSupervisao[32..]);
+            linhaSupervisao[32..36]);
 
         // Prévia: as duas linhas atualizam o que já existe, sem recusa
         var previa = await NovoImportacaoService().PreviaAsync(bytes);

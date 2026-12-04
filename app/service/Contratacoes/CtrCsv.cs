@@ -57,6 +57,16 @@ public class CtrCsvColunasOpcionais
 
     public bool AutorizacaoDocumentoSei { get; init; }
 
+    /// <summary>
+    /// As TRÊS colunas da análise técnica (pedido de 2026-12-03: encaminhamento, área e retorno),
+    /// tratadas como bloco, como o esclarecimento: a validação amarra as três (a área é exigida
+    /// com o encaminhamento e o retorno exige o encaminhamento), e herdar só parte delas
+    /// produziria estado que ela recusa. Presente só quando as três estão no cabeçalho. O resumo
+    /// do retorno não tem coluna: a importação o preserva (e a validação o anula quando a data do
+    /// retorno é limpa).
+    /// </summary>
+    public bool AnaliseTecnica { get; init; }
+
     /// <summary>Nenhuma delas (planilha legada de 12 colunas) — o default conservador.</summary>
     public static readonly CtrCsvColunasOpcionais Nenhuma = new();
 
@@ -75,7 +85,8 @@ public class CtrCsvColunasOpcionais
         NotaInformativaEnviadaEm = true,
         NotaInformativaDocumentoSei = true,
         NumeroContrato = true,
-        AutorizacaoDocumentoSei = true
+        AutorizacaoDocumentoSei = true,
+        AnaliseTecnica = true
     };
 }
 
@@ -127,12 +138,13 @@ public class CtrCsvLinha
 public static class CtrCsv
 {
     /// <summary>
-    /// Cabeçalho do export (36 colunas): os 12 nomes originais da planilha, os 3 da
+    /// Cabeçalho do export (39 colunas): os 12 nomes originais da planilha, os 3 da
     /// restituição e, AO FINAL (a ordem já existente é preservada), os 4 da rodada de
     /// planejamento e status no TCDF, os 3 do esclarecimento, os 7 dos critérios de
-    /// criticidade, os 3 dos dados da contratação (valor, hospedagem e GDFNet) e os 4 de
+    /// criticidade, os 3 dos dados da contratação (valor, hospedagem e GDFNet), os 4 de
     /// 2026-10-13 (data e documento da nota informativa, número do contrato e documento da
-    /// autorização). Na importação, da 16ª em diante são opcionais.
+    /// autorização) e os 3 da análise técnica de 2026-12-03 (encaminhamento, área e retorno).
+    /// Na importação, da 16ª em diante são opcionais.
     /// </summary>
     public static readonly string[] Cabecalho =
     {
@@ -152,7 +164,8 @@ public static class CtrCsv
         "Critério VII - Valor estimado no limite do inciso VII",
         "Valor estimado (R$)", "Hospedagem no CeTIC-DF", "Usa a rede GDFNet",
         "Nota informativa enviada em", "Documento SEI da nota informativa", "Número do contrato",
-        "Documento SEI da autorização"
+        "Documento SEI da autorização",
+        "Encaminhamento à área técnica em", "Área técnica (SUBSIS ou SUBINFRA)", "Retorno da área técnica em"
     };
 
     // As sete colunas dos critérios de criticidade, na ordem dos incisos (bloco: as sete ou nenhuma)
@@ -181,6 +194,11 @@ public static class CtrCsv
     private const int ColunaNotaInformativaDocumentoSei = 33;
     private const int ColunaNumeroContrato = 34;
     private const int ColunaAutorizacaoDocumentoSei = 35;
+
+    // A análise técnica (2026-12-03), no fim, como bloco
+    private const int ColunaAnaliseTecnicaEncaminhadaEm = 36;
+    private const int ColunaAnaliseTecnicaArea = 37;
+    private const int ColunaAnaliseTecnicaRetornoEm = 38;
 
     private static readonly string[] FormatosData = { "dd/MM/yyyy", "d/M/yyyy", "dd/M/yyyy", "d/MM/yyyy" };
 
@@ -272,7 +290,11 @@ public static class CtrCsv
                         NotaInformativaEnviadaEm = TemColuna(campos, ColunaNotaInformativaEnviadaEm),
                         NotaInformativaDocumentoSei = TemColuna(campos, ColunaNotaInformativaDocumentoSei),
                         NumeroContrato = TemColuna(campos, ColunaNumeroContrato),
-                        AutorizacaoDocumentoSei = TemColuna(campos, ColunaAutorizacaoDocumentoSei)
+                        AutorizacaoDocumentoSei = TemColuna(campos, ColunaAutorizacaoDocumentoSei),
+                        // Bloco: as três juntas ou nenhuma (a validação amarra os campos)
+                        AnaliseTecnica = TemColuna(campos, ColunaAnaliseTecnicaEncaminhadaEm)
+                            && TemColuna(campos, ColunaAnaliseTecnicaArea)
+                            && TemColuna(campos, ColunaAnaliseTecnicaRetornoEm)
                     };
                 }
                 continue; // o título (linha 1) e o próprio cabeçalho não viram dados
@@ -471,6 +493,36 @@ public static class CtrCsv
         if (!TentarData(notaBruta, out var notaEnviadaEm, out var notaNaoSeAplica) || notaNaoSeAplica)
             return Rejeitar(linha, $"data inválida em {Cabecalho[ColunaNotaInformativaEnviadaEm]}: {notaBruta}");
 
+        // ── Colunas 37-39 (bloco da análise técnica) ──────────────────────────
+        // Mesma regra do bloco do esclarecimento: ausente nem é lido (a importação preserva o
+        // gravado), presente e vazio limpa, data ou área que não se entende rejeita nomeando a
+        // coluna. As regras que amarram as três (área com o encaminhamento, retorno só com
+        // encaminhamento, retorno não anterior a ele, nada futuro) ficam com o ValidarProcesso,
+        // a fonte única, como na tela
+        DateOnly? analiseTecnicaEncaminhadaEm = null;
+        string? analiseTecnicaArea = null;
+        DateOnly? analiseTecnicaRetornoEm = null;
+        if (colunas.AnaliseTecnica)
+        {
+            if (!TentarData(Campo(ColunaAnaliseTecnicaEncaminhadaEm), out analiseTecnicaEncaminhadaEm, out var naoAplicaEnc)
+                || naoAplicaEnc)
+                return Rejeitar(linha,
+                    $"data inválida em {Cabecalho[ColunaAnaliseTecnicaEncaminhadaEm]}: {Campo(ColunaAnaliseTecnicaEncaminhadaEm)}");
+
+            var areaBruta = Campo(ColunaAnaliseTecnicaArea);
+            if (!string.IsNullOrWhiteSpace(areaBruta))
+            {
+                analiseTecnicaArea = CtrDominios.AreaTecnica.Todos.FirstOrDefault(a => Normalizar(a) == Normalizar(areaBruta));
+                if (analiseTecnicaArea == null)
+                    return Rejeitar(linha, $"valor inválido em {Cabecalho[ColunaAnaliseTecnicaArea]}: {areaBruta}");
+            }
+
+            if (!TentarData(Campo(ColunaAnaliseTecnicaRetornoEm), out analiseTecnicaRetornoEm, out var naoAplicaRet)
+                || naoAplicaRet)
+                return Rejeitar(linha,
+                    $"data inválida em {Cabecalho[ColunaAnaliseTecnicaRetornoEm]}: {Campo(ColunaAnaliseTecnicaRetornoEm)}");
+        }
+
         string? TextoOpcional(bool presente, int indice)
         {
             if (!presente) return null;
@@ -508,7 +560,10 @@ public static class CtrCsv
             AutorizacaoDocumentoSei = TextoOpcional(colunas.AutorizacaoDocumentoSei, ColunaAutorizacaoDocumentoSei),
             EsclarecimentoSolicitadoEm = esclarecimentoSolicitadoEm,
             EsclarecimentoDescricao = esclarecimentoDescricao,
-            EsclarecimentoRespondidoEm = esclarecimentoRespondidoEm
+            EsclarecimentoRespondidoEm = esclarecimentoRespondidoEm,
+            AnaliseTecnicaEncaminhadaEm = analiseTecnicaEncaminhadaEm,
+            AnaliseTecnicaArea = analiseTecnicaArea,
+            AnaliseTecnicaRetornoEm = analiseTecnicaRetornoEm
         };
 
         var restituido = Campo(12);
@@ -942,7 +997,12 @@ public static class CtrCsv
                 (Data(p.NotaInformativaEnviadaEm), false),
                 (p.NotaInformativaDocumentoSei ?? string.Empty, true),
                 (p.NumeroContrato ?? string.Empty, true),
-                (p.AutorizacaoDocumentoSei ?? string.Empty, true)
+                (p.AutorizacaoDocumentoSei ?? string.Empty, true),
+                // A análise técnica (2026-12-03): a área é do domínio, não é texto livre; o resumo
+                // do retorno não sai (a importação o preserva)
+                (Data(p.AnaliseTecnicaEncaminhadaEm), false),
+                (p.AnaliseTecnicaArea ?? string.Empty, false),
+                (Data(p.AnaliseTecnicaRetornoEm), false)
             };
 
             csv.Linha(celulas);

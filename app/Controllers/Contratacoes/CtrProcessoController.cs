@@ -110,6 +110,65 @@ public class CtrProcessoController : ControllerBase
     }
 
     /// <summary>
+    /// Relatório de tempos de tramitação dentro da SGDI (JSON para a tela), com os filtros da lista
+    /// </summary>
+    // Mesmo cuidado do Listar: o parâmetro não pode se chamar "filtro" (ver ARMADILHA acima)
+    [HttpGet("~/api/contratacoes/painel/tempos")]
+    public async Task<IActionResult> RelatorioTempos([FromQuery] CtrProcessoFiltro consulta)
+    {
+        var ctx = await GetContextAsync();
+        if (ctx == null) return Unauthorized();
+        if (!_permissionService.CanView(ctx, CtrResources.Painel)) return Forbid();
+
+        return Ok(await _service.MontarRelatorioTemposAsync(consulta));
+    }
+
+    /// <summary>
+    /// O relatório de tempos em PDF (A4 paisagem, para juntar ao processo SEI)
+    /// </summary>
+    [HttpGet("~/api/contratacoes/painel/tempos/pdf")]
+    public async Task<IActionResult> RelatorioTemposPdf([FromQuery] CtrProcessoFiltro consulta)
+    {
+        var ctx = await GetContextAsync();
+        if (ctx == null) return Unauthorized();
+        if (!_permissionService.CanView(ctx, CtrResources.Painel)) return Forbid();
+
+        var relatorio = await _service.MontarRelatorioTemposAsync(consulta);
+        return File(CtrRelatorioTemposPdf.Gerar(relatorio), CtrRelatorioTemposArquivos.MimePdf,
+            CtrRelatorioTemposArquivos.NomeArquivo(relatorio.Hoje, "pdf"));
+    }
+
+    /// <summary>
+    /// O relatório de tempos em planilha XLSX (processos, resumo dos trechos, por categoria e Leia-me)
+    /// </summary>
+    [HttpGet("~/api/contratacoes/painel/tempos/planilha")]
+    public async Task<IActionResult> RelatorioTemposPlanilha([FromQuery] CtrProcessoFiltro consulta)
+    {
+        var ctx = await GetContextAsync();
+        if (ctx == null) return Unauthorized();
+        if (!_permissionService.CanView(ctx, CtrResources.Painel)) return Forbid();
+
+        var relatorio = await _service.MontarRelatorioTemposAsync(consulta);
+        return File(CtrRelatorioTemposArquivos.Planilha(relatorio), CtrRelatorioTemposArquivos.MimeXlsx,
+            CtrRelatorioTemposArquivos.NomeArquivo(relatorio.Hoje, "xlsx"));
+    }
+
+    /// <summary>
+    /// Os tempos por processo do relatório em CSV (UTF-8 com BOM, ";")
+    /// </summary>
+    [HttpGet("~/api/contratacoes/painel/tempos/csv")]
+    public async Task<IActionResult> RelatorioTemposCsv([FromQuery] CtrProcessoFiltro consulta)
+    {
+        var ctx = await GetContextAsync();
+        if (ctx == null) return Unauthorized();
+        if (!_permissionService.CanView(ctx, CtrResources.Painel)) return Forbid();
+
+        var relatorio = await _service.MontarRelatorioTemposAsync(consulta);
+        return File(CtrRelatorioTemposArquivos.Csv(relatorio), CtrRelatorioTemposArquivos.MimeCsv,
+            CtrRelatorioTemposArquivos.NomeArquivo(relatorio.Hoje, "csv"));
+    }
+
+    /// <summary>
     /// Detalha um processo ativo
     /// </summary>
     [HttpGet("{id:long}")]

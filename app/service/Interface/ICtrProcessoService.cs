@@ -38,6 +38,13 @@ public interface ICtrProcessoService
     Task<CtrPainelResponse> MontarPainelAsync(int diasSemMovimento);
 
     /// <summary>
+    /// Relatório de tempos de tramitação dentro da SGDI: os processos que passam nos filtros da
+    /// lista (com os de contrato assinado; sem origem escolhida, sem os registros históricos), os
+    /// tempos de cada um, o resumo de cada trecho e o resumo por categoria (até 5.000 processos).
+    /// </summary>
+    Task<CtrRelatorioTemposResponse> MontarRelatorioTemposAsync(CtrProcessoFiltro filtro);
+
+    /// <summary>
     /// Painel público (anônimo): os processos de supervisão contínua, em análise e assinados,
     /// só com os campos abertos (sem o valor).
     /// </summary>
