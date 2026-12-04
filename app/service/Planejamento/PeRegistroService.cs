@@ -73,18 +73,6 @@ public sealed class PeSecaoAnalisada
     public bool Completa => !FaltaRegistro && Incompletos.Count == 0;
 }
 
-/// <summary>
-/// Uma linha sugerida pelo sistema (o cronograma que vem dos fluxos): os textos pela chave do
-/// campo e, por campo de ligação com a própria seção, as posições (na lista da sugestão) das
-/// linhas anteriores ligadas.
-/// </summary>
-public sealed class PeRegistroSugerido
-{
-    public Dictionary<string, string> Textos { get; init; } = new();
-
-    public Dictionary<string, List<int>> Ligacoes { get; init; } = new();
-}
-
 /// <summary>A análise de um dono: as seções e as ligações que saem dos registros delas.</summary>
 public sealed class PeAnaliseDono
 {
@@ -662,77 +650,6 @@ public class PeRegistroService : IPeRegistroService
         }
         if (transacao != null) await transacao.CommitAsync();
         await MudouDepoisDaValidacaoAsync(aberto, secao, agora);
-    }
-
-    /// <summary>
-    /// Linhas sugeridas pelo sistema numa tabela vazia (o cronograma que vem dos fluxos, E6): só
-    /// os textos dados (nos campos de texto visíveis) e as ligações com linhas anteriores da
-    /// mesma sugestão (nos campos de ligação visíveis com a própria seção). Os obrigatórios que
-    /// ficam vazios (as datas) o órgão completa depois; até lá o passo fica pendente. Tabela com
-    /// linhas: 409 PeCronogramaPreenchido. Tudo numa gravação só.
-    /// </summary>
-    public async Task<List<PeRegistroResponse>> CriarSugeridosAsync(PeDono dono, string secaoChave, IReadOnlyList<PeRegistroSugerido> linhas,
-        PeUserContext ctx)
-    {
-        var aberto = await AbrirAsync(dono, ctx, escrita: true);
-        var secao = await SecaoParaEscritaAsync(aberto, secaoChave);
-        if (secao.EhFormulario)
-            throw new ApiException(ErrorCode.PeDadosInvalidos, "A sugestão só entra numa tabela.");
-        var doDono = RegistrosDo(dono).Where(r => r.SecaoId == secao.Secao.Id);
-        if (await doDono.AnyAsync())
-            throw new ApiException(ErrorCode.PeCronogramaPreenchido,
-                "O cronograma já tem linhas. Apague-as para receber a sugestão de novo.");
-
-        var visiveis = secao.Visiveis.ToDictionary(v => v.Campo.Chave, v => v.Campo);
-        var agora = DateTime.UtcNow;
-        var sequencia = await SequenciaAsync(secao.Secao.Id, dono);
-        var criados = new List<PeRegistro>();
-        foreach (var linha in linhas)
-        {
-            var dados = new JsonObject();
-            foreach (var (chave, texto) in linha.Textos)
-            {
-                if (!visiveis.TryGetValue(chave, out var campo) || campo.Tipo is not (PeDominios.TipoCampo.TextoCurto or PeDominios.TipoCampo.TextoLongo))
-                    continue;
-                var maximo = PeValores.Inteiro(campo.Config, "max") ?? (campo.Tipo == PeDominios.TipoCampo.TextoCurto ? 1000 : 50000);
-                var valor = (texto ?? string.Empty).Trim();
-                if (valor.Length > maximo) valor = valor[..maximo].TrimEnd();
-                if (valor.Length > 0) dados[chave] = valor;
-            }
-            sequencia.Ultimo++;
-            var registro = new PeRegistro
-            {
-                SecaoId = secao.Secao.Id,
-                PeticId = dono.PeticId,
-                PdticId = dono.PdticId,
-                Codigo = CodigoDe(secao, sequencia.Ultimo),
-                Ordem = criados.Count + 1,
-                Dados = dados.ToJsonString(PeModeloService.JsonHistorico),
-                Sistema = false,
-                CriadoEm = agora,
-                CriadoPor = ctx.Email
-            };
-            _context.PeRegistros.Add(registro);
-
-            // Ligações com as linhas anteriores da sugestão (a própria seção, sem ligar a si mesma)
-            foreach (var (chave, indices) in linha.Ligacoes)
-            {
-                if (!visiveis.TryGetValue(chave, out var campo) || campo.Tipo != PeDominios.TipoCampo.LigacaoSecao
-                    || PeConfigCampo.SecaoDaLigacao(campo.Config) != secao.Secao.Chave)
-                    continue;
-                var multipla = PeValores.Booleano(campo.Config, "multipla") == true;
-                foreach (var i in indices.Where(i => i >= 0 && i < criados.Count).Distinct().Take(multipla ? int.MaxValue : 1))
-                    _context.PeVinculos.Add(new PeVinculo { RegistroOrigem = registro, CampoId = campo.Id, RegistroDestino = criados[i] });
-            }
-            criados.Add(registro);
-        }
-        Tocar(aberto, ctx, agora);
-        await _context.SaveChangesAsync();
-        await MudouDepoisDaValidacaoAsync(aberto, secao, agora);
-
-        var ids = criados.Select(r => r.Id).ToList();
-        var gravados = await _context.PeRegistros.AsNoTracking().Where(r => ids.Contains(r.Id)).OrderBy(r => r.Ordem).ToListAsync();
-        return await ResponderAsync(secao, gravados);
     }
 
     /// <summary>
@@ -1549,6 +1466,12 @@ public class PeRegistroService : IPeRegistroService
             .OrderBy(r => r.Ordem).ThenBy(r => r.Id)
             .ToListAsync();
         var semVigente = await SemVigenteAsync(secao);
+        // Desde 2026-12-03, no PDTIC: as marcas de "não se aplica" da seção e dos campos (com a versão 10 carregada)
+        var marcas = aberto.Pdtic != null && aberto.Trilha is { Dados.NaoSeAplicaItensAtivo: true } trilha
+            ? PeNaoSeAplicaItens.Validas(await _context.PePdticNaoSeAplica.AsNoTracking()
+                .Where(n => n.PdticId == aberto.Pdtic.Id && n.SecaoId == secao.Secao.Id).ToListAsync(), trilha)
+            : PeMarcasNaoSeAplica.Nenhuma;
+        var doPdtic = aberto.Pdtic != null;
 
         return new PeRegistrosResponse
         {
@@ -1561,6 +1484,8 @@ public class PeRegistroService : IPeRegistroService
                 Tipo = secao.Secao.Tipo,
                 PrefixoCodigo = secao.Secao.PrefixoCodigo,
                 PorCiclo = secao.PorCiclo,
+                AceitaNaoSeAplica = doPdtic && !secao.Obrigatoria && !secao.Secao.Travada,
+                NaoSeAplica = marcas.Secoes.Contains(secao.Secao.Id),
                 Campos = secao.Visiveis.Select(v => new PeTrilhaCampo
                 {
                     Id = v.Campo.Id,
@@ -1571,6 +1496,9 @@ public class PeRegistroService : IPeRegistroService
                     Config = PeModeloDados.Json(v.Campo.Config),
                     Obrigatorio = ObrigatorioEfetivo(v, semVigente),
                     Principal = v.Campo.Principal,
+                    Travado = v.Campo.Travado || (v.Campo.Principal && secao.Secao.Travada),
+                    DoPdtic = doPdtic,
+                    NaoSeAplica = marcas.Campos.Contains(v.Campo.Id),
                     Largura = v.Campo.Largura,
                     Opcoes = secao.OpcoesDe(v.Campo).Where(o => o.Ativa)
                         .Select(o => new PeTrilhaOpcao { Valor = o.Valor, Rotulo = o.Rotulo, Cor = o.Cor })

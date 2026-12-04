@@ -203,16 +203,23 @@ public class CtrImportacaoService : ICtrImportacaoService
             : existente.CriteriosCriticidade;
 
         // Campos que a planilha NÃO tem coluna nenhuma (pedido de 2026-09-24: Nº SEI do
-        // Formulário, documento SEI do pedido de esclarecimentos e a análise técnica): o que
-        // está gravado fica sempre. O documento do pedido ainda passa pela validação, que o
-        // anula quando o arquivo limpou a data do pedido (é parte do pedido)
+        // Formulário e documento SEI do pedido de esclarecimentos): o que está gravado fica
+        // sempre. O documento do pedido ainda passa pela validação, que o anula quando o arquivo
+        // limpou a data do pedido (é parte do pedido)
         candidato.NumeroSeiFormulario = existente.NumeroSeiFormulario;
         // O tipo da contratação (pedido de 2026-10-07) também não tem coluna na planilha
         candidato.TipoContratacao = existente.TipoContratacao;
         candidato.EsclarecimentoDocumentoSei = existente.EsclarecimentoDocumentoSei;
-        candidato.AnaliseTecnicaEncaminhadaEm = existente.AnaliseTecnicaEncaminhadaEm;
-        candidato.AnaliseTecnicaArea = existente.AnaliseTecnicaArea;
-        candidato.AnaliseTecnicaRetornoEm = existente.AnaliseTecnicaRetornoEm;
+
+        // Análise técnica (colunas desde 2026-12-03, em bloco): ausente, as três ficam como estão;
+        // presente, valem as do arquivo. O resumo do retorno não tem coluna e fica sempre; a
+        // validação o anula quando o arquivo limpou a data do retorno, como faz na tela
+        if (!colunas.AnaliseTecnica)
+        {
+            candidato.AnaliseTecnicaEncaminhadaEm = existente.AnaliseTecnicaEncaminhadaEm;
+            candidato.AnaliseTecnicaArea = existente.AnaliseTecnicaArea;
+            candidato.AnaliseTecnicaRetornoEm = existente.AnaliseTecnicaRetornoEm;
+        }
         candidato.AnaliseTecnicaRetornoResumo = existente.AnaliseTecnicaRetornoResumo;
         // Os dados da contratação, cada um pela sua coluna (arquivo de 29 colunas ou a planilha
         // legada não os conhecem e não podem apagá-los)

@@ -19,7 +19,7 @@ public class PeOrgaoResumoTest : PePaineisTestBase
         await Paineis.ResumoAsync(orgao.Id, await ContextoDe(user ?? UserPeSgdi));
 
     [Fact]
-    public async Task EmElaboracao_OAndamentoOsComentariosONaoSeAplicaEOsDocumentos()
+    public async Task EmElaboracao_OAndamentoONaoSeAplicaEOsDocumentos()
     {
         await DefinirNivelDoOrgaoAsync(OrgaoSes, "basico");
         var pdtic = await ProntoParaEnviarAsync();
@@ -28,7 +28,6 @@ public class PeOrgaoResumoTest : PePaineisTestBase
         await AjustarPassosAsync(OrgaoSes, ("preparacao.metodologia", "opcional"));
         await Pdtics.MarcarNaoSeAplicaAsync(pdtic.Id, Passo("preparacao.metodologia").Id,
             new PeNaoSeAplicaDTO { Justificativa = "A metodologia é a do SGTIC." }, await Orgao());
-        await Comentarios.CriarAsync(pdtic.Id, new PeComentarioCriarDTO { PassoId = Passo("diagnostico.ativos").Id, Texto = "Faltou o datacenter." }, await Sgdi());
         InadimplenciaNoBanco(OrgaoSes, "notificado");
 
         var resumo = await ResumoAsync(OrgaoSes);
@@ -41,25 +40,25 @@ public class PeOrgaoResumoTest : PePaineisTestBase
         Assert.Equal((pdtic.Id, "em_elaboracao"), (resumo.Pdtic!.Id, resumo.Pdtic.Situacao));
         Assert.Single(resumo.Versoes);
 
-        // Básico: 6 etapas; a etapa 1 com os 4 obrigatórios feitos (F3: a metodologia, opcional pelo ajuste e
+        // Básico: 6 etapas; a etapa 1 com os 3 obrigatórios feitos (F3: a metodologia, opcional pelo ajuste e
         // marcada como "não se aplica", fica fora da conta dos obrigatórios e dos opcionais feitos); a
-        // 2 com os ativos em atenção
+        // 2 completa (desde 2026-12-03, sem a atenção por comentário)
         Assert.Equal(new[] { 1, 2, 3, 4, 5, 6 }, resumo.Andamento.Select(e => e.Etapa));
-        Assert.Equal(("Prepare o PDTIC", 4, 4, 0), (resumo.Andamento[0].Titulo, resumo.Andamento[0].Feitos, resumo.Andamento[0].Total,
+        Assert.Equal(("Preparar o PDTIC", 3, 3, 0), (resumo.Andamento[0].Titulo, resumo.Andamento[0].Feitos, resumo.Andamento[0].Total,
             resumo.Andamento[0].OpcionaisFeitos));
-        Assert.Equal((3, 4), (resumo.Andamento[1].Feitos, resumo.Andamento[1].Total));
+        Assert.Equal((4, 4), (resumo.Andamento[1].Feitos, resumo.Andamento[1].Total));
         // Etapa 3: o envio e a deliberação pendentes; a publicação aguardando a aprovação
         Assert.Equal((5, 8, 0, 1), (resumo.Andamento[2].Feitos, resumo.Andamento[2].Total, resumo.Andamento[2].Atrasados, resumo.Andamento[2].Aguardando));
         Assert.All(resumo.Andamento.Skip(3), e => Assert.Equal(e.Total, e.Aguardando));
-        Assert.Equal("2.2", resumo.ProximoPasso);
+        // Sem a atenção por comentário (2026-12-03), o próximo é o envio (3.6 no Básico)
+        Assert.Equal("3.6", resumo.ProximoPasso);
 
         Assert.Equal((pdtic.Id, "em_elaboracao"), (resumo.Conformidade.PdticId!.Value, resumo.Conformidade.PdticSituacao));
         var naoSeAplica = Assert.Single(resumo.NaoSeAplica);
-        Assert.Equal(("1.3", Passo("preparacao.metodologia").Titulo, "A metodologia é a do SGTIC.", UserOrgaoSes.Email),
+        Assert.Equal(("1.2", Passo("preparacao.metodologia").Titulo, "A metodologia é a do SGTIC.", UserOrgaoSes.Email),
             (naoSeAplica.PassoNumero, naoSeAplica.PassoTitulo, naoSeAplica.Justificativa, naoSeAplica.MarcadoPor));
-        var comentario = Assert.Single(resumo.ComentariosAbertos);
-        Assert.Equal((Passo("diagnostico.ativos").Id, "2.2", "Faltou o datacenter.", "Sérgio da SGDI"),
-            (comentario.PassoId, comentario.PassoNumero, comentario.Texto, comentario.AutorNome));
+        // Desde 2026-12-03, sem os comentários abertos; as seções e os campos "não se aplica" (nenhum aqui)
+        Assert.Empty(resumo.NaoSeAplicaItens);
 
         // A aprovação do SGTIC, no passo do envio (3.6 no Básico)
         var aprovacao = Assert.Single(resumo.Aprovacoes);
@@ -96,7 +95,7 @@ public class PeOrgaoResumoTest : PePaineisTestBase
         Assert.Equal(1, primeiro.Relatorio!.Numero);
         // O 2º trimestre venceu sem fechar: atrasado no ciclo, na etapa 5 e na conformidade
         Assert.Equal("atrasado", resumo.Ciclos[1].Situacao);
-        Assert.True(resumo.Andamento.Single(e => e.Titulo == "Monitore").Atrasados > 0);
+        Assert.True(resumo.Andamento.Single(e => e.Titulo == "Monitorar").Atrasados > 0);
         Assert.False(resumo.Conformidade.Itens["acompanhamento_em_dia"].Atende);
 
         var ra = resumo.Documentos.Single(d => d.Tipo == "ra");

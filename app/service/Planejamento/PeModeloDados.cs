@@ -35,12 +35,18 @@ public sealed class PeModeloDados
     // As configurações do acompanhamento e se ele já está ligado (versão 6 carregada)
     public PeAcompanhamentoAtivo Acompanhamento { get; private init; } = new(false, 0, 0, PeDominios.Periodicidade.Padrao);
 
-    // F3: o modo dos níveis (livre ou definido) e a marca da versão 8 (a forma de cada passo e a validação da equipe)
+    // F3: o modo dos níveis (livre ou definido) e a marca da versão 8 (a validação da equipe)
     public PeModoNiveis ModoNiveis { get; private init; } = PeModoNiveis.Anterior;
+
+    // Considerações da SBGP (2026-12-03): a versão 10 carregada liga o "não se aplica" de seção e de campo
+    public bool NaoSeAplicaItensAtivo { get; private init; }
 
     // A régua do nível alcançado (F3), montada uma vez por leitura do modelo: a trilha de cada nível
     // ativo sem os ajustes de órgão (com e sem PETIC-DF vigente)
     private readonly Dictionary<bool, List<PeReguaNivel>> _reguas = new();
+
+    // A trilha de referência (a de um órgão sem nível escolhido e sem ajustes), com e sem PETIC-DF vigente
+    private readonly Dictionary<bool, PeTrilhaOrgao> _referencia = new();
 
     public static async Task<PeModeloDados> CarregarAsync(AppDbContext context)
     {
@@ -64,6 +70,7 @@ public sealed class PeModeloDados
             PorCiclo = porCiclo,
             Acompanhamento = acompanhamento,
             ModoNiveis = PeModoNiveis.De(configuracoes),
+            NaoSeAplicaItensAtivo = PeNaoSeAplicaItens.Ativo(configuracoes),
             Niveis = await context.PeNiveis.AsNoTracking().OrderBy(n => n.Ordem).ThenBy(n => n.Id).ToListAsync(),
             Etapas = await context.PeEtapas.AsNoTracking().OrderBy(e => e.Ordem).ThenBy(e => e.Id).ToListAsync(),
             Passos = await context.PePassos.AsNoTracking().OrderBy(p => p.Ordem).ThenBy(p => p.Id).ToListAsync(),
@@ -116,6 +123,19 @@ public sealed class PeModeloDados
         var regua = Niveis.Where(n => n.Ativo).Select(n => PeReguaNivel.Montar(this, n, semPeticVigente)).ToList();
         _reguas[semPeticVigente] = regua;
         return regua;
+    }
+
+    /// <summary>
+    /// A trilha de referência no modo de hoje: a de um órgão sem nível escolhido e sem ajustes. É com
+    /// ela que a lista dos PDTICs confere as marcas de "não se aplica" na régua, sem ler a trilha de
+    /// cada órgão. Montada uma vez por leitura do modelo.
+    /// </summary>
+    public PeTrilhaOrgao TrilhaDeReferencia(bool semPeticVigente)
+    {
+        if (_referencia.TryGetValue(semPeticVigente, out var pronta)) return pronta;
+        var trilha = PeTrilhaOrgao.Resolver(this, new Models.Pgia.PgiaOrgao(), null, new Dictionary<(string, long), string>(), semPeticVigente);
+        _referencia[semPeticVigente] = trilha;
+        return trilha;
     }
 
     // ── Respostas do GET modelo ─────────────────────────────────────────────
@@ -251,30 +271,29 @@ public sealed class PeModeloDados
 
 /// <summary>
 /// Resolução da trilha efetiva de um órgão (a tela diz "passo a passo"). Para cada seção e
-/// campo: o ajuste do órgão, senão a situação no nível da forma do passo, senão desligado; item
-/// travado (e o campo principal de seção travada) nunca desliga: vira obrigatório. A etapa
-/// aparece se tiver passo visível; a seção, se o passo aparece; o campo, se a seção aparece (e o
-/// campo de ligação, se a seção que ele liga também aparece). Itens apagados não entram. A
-/// numeração é pela posição entre os visíveis: etapa N, passo N.M.
+/// campo: o ajuste do órgão, senão a situação pelo modo dos níveis, senão desligado; item travado
+/// (e o campo principal de seção travada) nunca desliga: vira obrigatório. A etapa aparece se tiver
+/// passo visível; a seção, se o passo aparece; o campo, se a seção aparece (e o campo de ligação, se
+/// a seção que ele liga também aparece). Itens apagados não entram. A numeração é pela posição
+/// entre os visíveis: etapa N, passo N.M.
 /// <list type="bullet">
-/// <item>Modo definido (<see cref="Resolver"/>): o passo pela situação no nível do órgão (o
-/// escolhido ou o padrão), com o ajuste por cima; a forma de todos os passos é esse nível.</item>
-/// <item>Modo livre (<see cref="ResolverLivre"/>, F3): o passo aparece e cobra pelo ajuste do
-/// órgão, senão pela situação no nível base (o padrão), senão fica opcional quando está ligado em
-/// algum nível ativo; a forma do passo (o nível cujas seções e campos valem) é a escolhida pelo
-/// órgão, quando é um nível ativo em que o passo está ligado, senão o nível base (quando ligado
-/// nele), senão o primeiro nível ativo em que está ligado. As formas oferecidas são os níveis
-/// ativos em que o passo está ligado, sem repetir forma (dois níveis que dão ao passo as mesmas
-/// seções e os mesmos campos, com a mesma obrigatoriedade, viram uma opção só, a do mais baixo).</item>
+/// <item>Modo definido (<see cref="Resolver"/>): o passo, as seções e os campos pela situação no
+/// nível do órgão (o escolhido ou o padrão), com o ajuste por cima.</item>
+/// <item>Modo livre (<see cref="ResolverLivre"/>; desde as considerações da SBGP de 2026-12-03,
+/// campo a campo, sem a forma do passo): o passo aparece e cobra pelo ajuste do órgão, senão pela
+/// situação no nível base (o padrão), senão fica opcional quando está ligado em algum nível ativo.
+/// Cada seção e cada campo do passo aparecem quando estão ligados em algum dos níveis ativos em que
+/// o passo está ligado (o passo mostra tudo o que o nível mais completo mostra) e são obrigatórios
+/// quando o são no nível mínimo do passo: o nível base, quando o passo está ligado nele, senão o
+/// primeiro nível ativo em que está (o mínimo do decreto continua obrigatório); o resto é opcional e
+/// aceita o "não se aplica" no PDTIC (<see cref="PeNaoSeAplicaItens"/>).</item>
 /// </list>
 /// </summary>
 public static class PeTrilhaResolver
 {
-    // A situação do passo e o nível da forma dele (no livre, também o que a escolha usa)
-    private sealed record PassoResolvido(string Situacao, long Forma, PeFormaLivre? Livre);
-
-    // Modo livre: a forma padrão, a escolhida (quando vale) e os níveis ativos em que o passo está ligado
-    private sealed record PeFormaLivre(long Padrao, long? Escolhida, List<PeNivel> LigadoEm);
+    // A situação do passo, o nível mínimo dele (no definido, o nível do órgão) e, no modo livre, os
+    // níveis ativos em que ele está ligado (as seções e os campos aparecem pela união deles)
+    private sealed record PassoResolvido(string Situacao, long Minimo, IReadOnlyList<long>? LigadoEm);
 
     /// <summary>Modo definido: a trilha do nível dado, com os ajustes do órgão.</summary>
     public static List<PeTrilhaEtapa> Resolver(PeModeloDados dados, long nivelId,
@@ -291,11 +310,10 @@ public static class PeTrilhaResolver
     }
 
     /// <summary>
-    /// Modo livre (F3): a trilha do órgão a partir do nível base (o primeiro ativo), com os ajustes
-    /// e a forma escolhida para cada passo (passo → nível).
+    /// Modo livre: a trilha do órgão a partir do nível base (o primeiro ativo), com os ajustes, campo
+    /// a campo (cada passo com as seções e os campos de todos os níveis ativos em que está ligado).
     /// </summary>
-    public static List<PeTrilhaEtapa> ResolverLivre(PeModeloDados dados, IReadOnlyDictionary<(string Tipo, long Id), string> ajustes,
-        IReadOnlyDictionary<long, long> escolhas)
+    public static List<PeTrilhaEtapa> ResolverLivre(PeModeloDados dados, IReadOnlyDictionary<(string Tipo, long Id), string> ajustes)
     {
         var ativos = dados.Niveis.Where(n => n.Ativo).ToList();
         var nivelBase = ativos.FirstOrDefault() ?? throw PeModeloService.ModeloIndisponivel();
@@ -305,8 +323,8 @@ public static class PeTrilhaResolver
         {
             var porNivel = dados.SituacaoPasso.GetValueOrDefault(passo.Id);
             string NoNivel(long nivelId) => Efetiva(Vazio, PeDominios.AlvoAjuste.Passo, passo.Id, porNivel, passo.Travado, nivelId);
-            var ligadoEm = ativos.Where(n => NoNivel(n.Id) != PeDominios.Situacao.Desligado).ToList();
-            var noBase = ligadoEm.Any(n => n.Id == nivelBase.Id);
+            var ligadoEm = ativos.Where(n => NoNivel(n.Id) != PeDominios.Situacao.Desligado).Select(n => n.Id).ToList();
+            var noBase = ligadoEm.Contains(nivelBase.Id);
 
             string situacao;
             if (ajustes.TryGetValue((PeDominios.AlvoAjuste.Passo, passo.Id), out var ajustada))
@@ -317,11 +335,9 @@ public static class PeTrilhaResolver
                 situacao = ligadoEm.Count > 0 ? PeDominios.Situacao.Opcional : PeDominios.Situacao.Desligado;
             if (situacao == PeDominios.Situacao.Desligado) continue;
 
-            var padrao = noBase ? nivelBase.Id : ligadoEm.FirstOrDefault()?.Id ?? nivelBase.Id;
-            long? escolhida = escolhas.TryGetValue(passo.Id, out var nivelEscolhido) && ligadoEm.Any(n => n.Id == nivelEscolhido)
-                ? nivelEscolhido
-                : null;
-            passos[passo.Id] = new PassoResolvido(situacao, escolhida ?? padrao, new PeFormaLivre(padrao, escolhida, ligadoEm));
+            // O passo ligado só por ajuste (desligado em todos os níveis) mostra o que o nível base dá a ele
+            var minimo = noBase || ligadoEm.Count == 0 ? nivelBase.Id : ligadoEm[0];
+            passos[passo.Id] = new PassoResolvido(situacao, minimo, ligadoEm.Count == 0 ? new List<long> { nivelBase.Id } : ligadoEm);
         }
         return Montar(dados, ajustes, passos);
     }
@@ -339,9 +355,31 @@ public static class PeTrilhaResolver
     }
 
     /// <summary>
-    /// As etapas visíveis, com os passos na forma resolvida: primeiro o que fica visível (as
-    /// seções de cada passo, no nível da forma dele; as ligações dependem delas), depois os
-    /// campos e, no modo livre, as formas oferecidas.
+    /// A situação de uma seção ou de um campo no passo: no definido, a do nível do órgão (com o
+    /// ajuste); no livre, o ajuste, senão desligado quando não está ligado em nenhum dos níveis do
+    /// passo, obrigatório quando o é no nível mínimo do passo e opcional no resto. O travado nunca
+    /// desliga (vira obrigatório), como no definido: a seção travada e opcional (as aquisições de IA)
+    /// continua opcional.
+    /// </summary>
+    private static string NoPasso(PassoResolvido passo, IReadOnlyDictionary<(string Tipo, long Id), string> ajustes, string tipo, long id,
+        Dictionary<long, string>? porNivel, bool travado)
+    {
+        if (passo.LigadoEm == null) return Efetiva(ajustes, tipo, id, porNivel, travado, passo.Minimo);
+        string situacao;
+        if (ajustes.TryGetValue((tipo, id), out var ajustada))
+            situacao = ajustada;
+        else if (passo.LigadoEm.All(n => Efetiva(Vazio, tipo, id, porNivel, false, n) == PeDominios.Situacao.Desligado))
+            situacao = PeDominios.Situacao.Desligado;
+        else
+            situacao = Efetiva(Vazio, tipo, id, porNivel, false, passo.Minimo) == PeDominios.Situacao.Obrigatorio
+                ? PeDominios.Situacao.Obrigatorio
+                : PeDominios.Situacao.Opcional;
+        return travado && situacao == PeDominios.Situacao.Desligado ? PeDominios.Situacao.Obrigatorio : situacao;
+    }
+
+    /// <summary>
+    /// As etapas visíveis, com os passos resolvidos: primeiro o que fica visível (as seções de cada
+    /// passo; as ligações dependem delas), depois os campos.
     /// </summary>
     private static List<PeTrilhaEtapa> Montar(PeModeloDados dados, IReadOnlyDictionary<(string Tipo, long Id), string> ajustes,
         IReadOnlyDictionary<long, PassoResolvido> passos)
@@ -350,7 +388,7 @@ public static class PeTrilhaResolver
         foreach (var (passoId, resolvido) in passos)
             foreach (var secao in SecoesDoPdtic(dados, passoId))
             {
-                var situacao = SituacaoDaSecao(dados, ajustes, secao, resolvido.Forma);
+                var situacao = SituacaoDaSecao(dados, ajustes, secao, resolvido);
                 if (situacao != PeDominios.Situacao.Desligado) secoesVisiveis[secao.Id] = situacao;
             }
         var chavesVisiveis = dados.Secoes.Where(s => secoesVisiveis.ContainsKey(s.Id)).Select(s => s.Chave).ToHashSet();
@@ -362,7 +400,7 @@ public static class PeTrilhaResolver
             foreach (var passo in dados.PassosDaEtapa(etapa.Id, false).Where(p => passos.ContainsKey(p.Id)))
             {
                 var resolvido = passos[passo.Id];
-                var item = new PeTrilhaPasso
+                lista.Add(new PeTrilhaPasso
                 {
                     Id = passo.Id,
                     Chave = passo.Chave,
@@ -378,11 +416,9 @@ public static class PeTrilhaResolver
                     AjustadoParaOrgao = ajustes.ContainsKey((PeDominios.AlvoAjuste.Passo, passo.Id)),
                     Secoes = SecoesDoPdtic(dados, passo.Id)
                         .Where(s => secoesVisiveis.ContainsKey(s.Id))
-                        .Select(s => Secao(dados, ajustes, s, secoesVisiveis[s.Id], chavesVisiveis, resolvido.Forma))
+                        .Select(s => Secao(dados, ajustes, s, secoesVisiveis[s.Id], chavesVisiveis, resolvido))
                         .ToList()
-                };
-                if (resolvido.Livre != null) Formas(dados, ajustes, passo, resolvido, chavesVisiveis, item);
-                lista.Add(item);
+                });
             }
             if (lista.Count == 0) continue;
 
@@ -406,13 +442,13 @@ public static class PeTrilhaResolver
         dados.SecoesDoPasso(passoId, false).Where(s => s.Escopo == PeDominios.Escopo.Pdtic);
 
     private static string SituacaoDaSecao(PeModeloDados dados, IReadOnlyDictionary<(string Tipo, long Id), string> ajustes, PeSecao secao,
-        long nivelId) =>
-        Efetiva(ajustes, PeDominios.AlvoAjuste.Secao, secao.Id, dados.SituacaoSecao.GetValueOrDefault(secao.Id), secao.Travada, nivelId);
+        PassoResolvido passo) =>
+        NoPasso(passo, ajustes, PeDominios.AlvoAjuste.Secao, secao.Id, dados.SituacaoSecao.GetValueOrDefault(secao.Id), secao.Travada);
 
     private static string SituacaoDoCampo(PeModeloDados dados, IReadOnlyDictionary<(string Tipo, long Id), string> ajustes, PeSecao secao,
-        PeCampo campo, long nivelId) =>
-        Efetiva(ajustes, PeDominios.AlvoAjuste.Campo, campo.Id, dados.SituacaoCampo.GetValueOrDefault(campo.Id),
-            campo.Travado || (campo.Principal && secao.Travada), nivelId);
+        PeCampo campo, PassoResolvido passo) =>
+        NoPasso(passo, ajustes, PeDominios.AlvoAjuste.Campo, campo.Id, dados.SituacaoCampo.GetValueOrDefault(campo.Id),
+            campo.Travado || (campo.Principal && secao.Travada));
 
     /// <summary>O campo de ligação com uma seção que o órgão não vê some (e o campo sem alvo também).</summary>
     private static bool LigacaoSemAlvo(PeCampo campo, ISet<string> chavesVisiveis)
@@ -423,12 +459,12 @@ public static class PeTrilhaResolver
     }
 
     private static PeTrilhaSecao Secao(PeModeloDados dados, IReadOnlyDictionary<(string Tipo, long Id), string> ajustes, PeSecao secao,
-        string situacao, ISet<string> chavesVisiveis, long nivelId)
+        string situacao, ISet<string> chavesVisiveis, PassoResolvido passo)
     {
         var campos = new List<PeTrilhaCampo>();
         foreach (var campo in dados.CamposDaSecao(secao.Id, false))
         {
-            var sit = SituacaoDoCampo(dados, ajustes, secao, campo, nivelId);
+            var sit = SituacaoDoCampo(dados, ajustes, secao, campo, passo);
             if (sit == PeDominios.Situacao.Desligado || LigacaoSemAlvo(campo, chavesVisiveis)) continue;
 
             campos.Add(new PeTrilhaCampo
@@ -441,6 +477,8 @@ public static class PeTrilhaResolver
                 Config = PeModeloDados.Json(campo.Config),
                 Obrigatorio = sit == PeDominios.Situacao.Obrigatorio,
                 Principal = campo.Principal,
+                Travado = campo.Travado || (campo.Principal && secao.Travada),
+                DoPdtic = true,
                 Largura = campo.Largura,
                 Opcoes = dados.OpcoesDoCampo(campo.Id).Where(o => o.Ativa)
                     .Select(o => new PeTrilhaOpcao { Valor = o.Valor, Rotulo = o.Rotulo, Cor = o.Cor })
@@ -462,72 +500,5 @@ public static class PeTrilhaResolver
             NaPlanilha = secao.NaPlanilha,
             Campos = campos
         };
-    }
-
-    /// <summary>
-    /// Modo livre: a forma em uso (Detalhe), se o órgão escolheu uma forma que não é a padrão
-    /// (DetalheEscolhido) e as formas oferecidas (OpcoesDetalhe, só com duas ou mais), com a
-    /// quantidade de seções e de campos visíveis em cada uma. Cada forma é comparada pelo que dá
-    /// ao passo (as seções e os campos visíveis, com a obrigatoriedade, e os ajustes do órgão por
-    /// cima): níveis com a mesma forma viram a opção do mais baixo.
-    /// </summary>
-    private static void Formas(PeModeloDados dados, IReadOnlyDictionary<(string Tipo, long Id), string> ajustes, PePasso passo,
-        PassoResolvido resolvido, ISet<string> chavesVisiveis, PeTrilhaPasso item)
-    {
-        var livre = resolvido.Livre!;
-        var proprias = SecoesDoPdtic(dados, passo.Id).ToList();
-        var deOutrosPassos = new HashSet<string>(chavesVisiveis);
-        foreach (var secao in proprias) deOutrosPassos.Remove(secao.Chave);
-
-        // A forma que o nível dá ao passo: a assinatura (para comparar) e as quantidades
-        (string Assinatura, int Secoes, int Campos) FormaNoNivel(long nivelId)
-        {
-            var visiveis = proprias.Select(s => (Secao: s, Situacao: SituacaoDaSecao(dados, ajustes, s, nivelId)))
-                .Where(x => x.Situacao != PeDominios.Situacao.Desligado)
-                .ToList();
-            var alvos = new HashSet<string>(deOutrosPassos);
-            foreach (var (secao, _) in visiveis) alvos.Add(secao.Chave);
-            var assinatura = new System.Text.StringBuilder();
-            var campos = 0;
-            foreach (var (secao, situacao) in visiveis)
-            {
-                assinatura.Append('s').Append(secao.Id).Append(':').Append(situacao).Append(';');
-                foreach (var campo in dados.CamposDaSecao(secao.Id, false))
-                {
-                    var sit = SituacaoDoCampo(dados, ajustes, secao, campo, nivelId);
-                    if (sit == PeDominios.Situacao.Desligado || LigacaoSemAlvo(campo, alvos)) continue;
-                    assinatura.Append('c').Append(campo.Id).Append(':').Append(sit == PeDominios.Situacao.Obrigatorio ? '1' : '0').Append(';');
-                    campos++;
-                }
-            }
-            return (assinatura.ToString(), visiveis.Count, campos);
-        }
-
-        // Cada nível em que o passo está ligado, com o representante da forma dele (o mais baixo com a mesma forma)
-        var representante = new Dictionary<long, long>();
-        var opcoes = new List<(PeNivel Nivel, int Secoes, int Campos)>();
-        var porAssinatura = new Dictionary<string, long>(StringComparer.Ordinal);
-        foreach (var nivel in livre.LigadoEm)
-        {
-            var forma = FormaNoNivel(nivel.Id);
-            if (porAssinatura.TryGetValue(forma.Assinatura, out var mesmo))
-            {
-                representante[nivel.Id] = mesmo;
-                continue;
-            }
-            porAssinatura[forma.Assinatura] = nivel.Id;
-            representante[nivel.Id] = nivel.Id;
-            opcoes.Add((nivel, forma.Secoes, forma.Campos));
-        }
-
-        long Representante(long nivelId) => representante.GetValueOrDefault(nivelId, nivelId);
-        var emUso = Representante(resolvido.Forma);
-        var nivelEmUso = dados.Niveis.FirstOrDefault(n => n.Id == emUso);
-        item.Detalhe = nivelEmUso == null ? null : new PeTrilhaDetalhe { NivelId = nivelEmUso.Id, NivelNome = nivelEmUso.Nome };
-        item.DetalheEscolhido = opcoes.Count >= 2 && livre.Escolhida is long escolhida && Representante(escolhida) != Representante(livre.Padrao);
-        item.OpcoesDetalhe = opcoes.Count >= 2
-            ? opcoes.Select(o => new PeTrilhaOpcaoDetalhe { NivelId = o.Nivel.Id, NivelNome = o.Nivel.Nome, Secoes = o.Secoes, Campos = o.Campos }).ToList()
-            : new List<PeTrilhaOpcaoDetalhe>();
-        item.FormaPorNivel = representante;
     }
 }

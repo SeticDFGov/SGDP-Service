@@ -31,16 +31,14 @@ namespace Controllers.Planejamento;
 public class PePdticController : ControllerBase
 {
     private readonly IPePdticService _pdtics;
-    private readonly IPeComentarioService _comentarios;
     private readonly IPePlanilhaService _planilhas;
     private readonly IPePermissionService _permissoes;
     private readonly IPePdticAprovacaoService _aprovacao;
 
-    public PePdticController(IPePdticService pdtics, IPeComentarioService comentarios, IPePlanilhaService planilhas,
+    public PePdticController(IPePdticService pdtics, IPePlanilhaService planilhas,
         IPePermissionService permissoes, IPePdticAprovacaoService aprovacao)
     {
         _pdtics = pdtics;
-        _comentarios = comentarios;
         _planilhas = planilhas;
         _permissoes = permissoes;
         _aprovacao = aprovacao;
@@ -162,6 +160,32 @@ public class PePdticController : ControllerBase
         Executar(async ctx => Ok(await _pdtics.DesmarcarNaoSeAplicaAsync(id, passoId, ctx)));
 
     /// <summary>
+    /// Desde 2026-12-03: marca a seção como "não se aplica" no PDTIC (corpo vazio; a equipe do PDTIC,
+    /// com o passo editável; só seção opcional e não travada); devolve a situação do passo da seção.
+    /// </summary>
+    [HttpPut("pdtic/{id:long}/secoes/{secaoChave}/nao-se-aplica")]
+    public Task<IActionResult> MarcarSecaoNaoSeAplica(long id, string secaoChave) =>
+        Executar(async ctx => Ok(await _pdtics.MarcarItemNaoSeAplicaAsync(id, secaoChave, null, ctx)));
+
+    /// <summary>Desde 2026-12-03: desfaz o "não se aplica" da seção (sem marca, não faz nada); devolve a situação do passo.</summary>
+    [HttpDelete("pdtic/{id:long}/secoes/{secaoChave}/nao-se-aplica")]
+    public Task<IActionResult> DesmarcarSecaoNaoSeAplica(long id, string secaoChave) =>
+        Executar(async ctx => Ok(await _pdtics.DesmarcarItemNaoSeAplicaAsync(id, secaoChave, null, ctx)));
+
+    /// <summary>
+    /// Desde 2026-12-03: marca o campo como "não se aplica" no PDTIC (corpo vazio; só campo opcional,
+    /// não travado, que não é o principal da seção nem calculado); devolve a situação do passo da seção.
+    /// </summary>
+    [HttpPut("pdtic/{id:long}/secoes/{secaoChave}/campos/{campoChave}/nao-se-aplica")]
+    public Task<IActionResult> MarcarCampoNaoSeAplica(long id, string secaoChave, string campoChave) =>
+        Executar(async ctx => Ok(await _pdtics.MarcarItemNaoSeAplicaAsync(id, secaoChave, campoChave, ctx)));
+
+    /// <summary>Desde 2026-12-03: desfaz o "não se aplica" do campo (sem marca, não faz nada); devolve a situação do passo.</summary>
+    [HttpDelete("pdtic/{id:long}/secoes/{secaoChave}/campos/{campoChave}/nao-se-aplica")]
+    public Task<IActionResult> DesmarcarCampoNaoSeAplica(long id, string secaoChave, string campoChave) =>
+        Executar(async ctx => Ok(await _pdtics.DesmarcarItemNaoSeAplicaAsync(id, secaoChave, campoChave, ctx)));
+
+    /// <summary>
     /// F3: marca o passo como validado pela equipe (a equipe do PDTIC do órgão e o admin geral, com
     /// o passo feito e editável agora); devolve a situação do passo. 409 PeValidacaoRecusada (1145)
     /// com o passo não feito ou de um tipo que não recebe a validação.
@@ -184,27 +208,6 @@ public class PePdticController : ControllerBase
     [HttpGet("pdtic/{id:long}/ia/pgia")]
     public Task<IActionResult> SistemasIa(long id) =>
         Executar(async ctx => Ok(await _pdtics.SistemasIaAsync(id, ctx)));
-
-    // ── Comentários ─────────────────────────────────────────────────────────
-
-    /// <summary>Os comentários principais (de um passo com ?passoId=, ou de todos), cada um com as respostas.</summary>
-    [HttpGet("pdtic/{id:long}/comentarios")]
-    public Task<IActionResult> Comentarios(long id, [FromQuery] long? passoId) =>
-        Executar(async ctx => Ok(await _comentarios.ListarAsync(id, passoId, ctx)));
-
-    /// <summary>
-    /// Comenta ({ PassoId, PaiId: null, Texto }: pe_admin, pe_sgdi e admin geral) ou responde
-    /// (PaiId: a equipe do órgão); devolve 201 com a conversa.
-    /// </summary>
-    [HttpPost("pdtic/{id:long}/comentarios")]
-    public Task<IActionResult> Comentar(long id, [FromBody] JsonElement corpo) =>
-        Executar(async ctx => StatusCode(StatusCodes.Status201Created,
-            await _comentarios.CriarAsync(id, PeCorpo.Ler<PeComentarioCriarDTO>(corpo), ctx)));
-
-    /// <summary>Marca o comentário principal como resolvido (a equipe do órgão ou quem comentou).</summary>
-    [HttpPost("comentarios/{id:long}/resolver")]
-    public Task<IActionResult> Resolver(long id) =>
-        Executar(async ctx => Ok(await _comentarios.ResolverAsync(id, ctx)));
 
     // ── Planilhas ───────────────────────────────────────────────────────────
 

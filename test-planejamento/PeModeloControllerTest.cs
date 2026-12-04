@@ -138,17 +138,17 @@ public class PeModeloControllerTest : PeModeloTestBase
     [InlineData("cecilia@saude.df.gov.br")]
     public async Task Trilha_PapelDeOrgao_SemOrgaoId_EhADoProprioOrgao(string email)
     {
-        var (status, valor) = Resultado(await ControladorModelo(UserPorEmail[email]).Trilha(null));
+        var (status, valor) = Resultado(await ControladorModelo(UserPorEmail[email]).Trilha(null, null));
 
         Assert.Equal(200, status);
         Assert.Equal(OrgaoSes.Id, Assert.IsType<PeTrilhaResponse>(valor).OrgaoId);
-        Assert.Equal(200, Resultado(await ControladorModelo(UserPorEmail[email]).Trilha(OrgaoSes.Id)).Status);
+        Assert.Equal(200, Resultado(await ControladorModelo(UserPorEmail[email]).Trilha(OrgaoSes.Id, null)).Status);
     }
 
     [Fact]
     public async Task Trilha_PapelDeOrgao_OutroOrgao_403()
     {
-        var (status, valor) = Resultado(await ControladorModelo(UserOrgaoSes).Trilha(OrgaoSeec.Id));
+        var (status, valor) = Resultado(await ControladorModelo(UserOrgaoSes).Trilha(OrgaoSeec.Id, null));
 
         Assert.Equal(403, status);
         Assert.Equal(Codigo(ErrorCode.PeSemPermissao), CodigoDe(valor));
@@ -162,12 +162,12 @@ public class PeModeloControllerTest : PeModeloTestBase
     public async Task Trilha_PapelGlobal_QualquerOrgao_ESemOrgaoId400(string email)
     {
         var user = UserPorEmail[email];
-        var (status, valor) = Resultado(await ControladorModelo(user).Trilha(OrgaoSeec.Id));
+        var (status, valor) = Resultado(await ControladorModelo(user).Trilha(OrgaoSeec.Id, null));
         Assert.Equal(200, status);
         Assert.Equal("SEEC", Assert.IsType<PeTrilhaResponse>(valor).OrgaoSigla);
 
         // A unidade central não tem órgão: sem orgaoId não há de quem mostrar
-        var (semOrgao, corpo) = Resultado(await ControladorModelo(user).Trilha(null));
+        var (semOrgao, corpo) = Resultado(await ControladorModelo(user).Trilha(null, null));
         Assert.Equal(400, semOrgao);
         Assert.Equal(Codigo(ErrorCode.PeOrgaoObrigatorio), CodigoDe(corpo));
     }
@@ -177,7 +177,7 @@ public class PeModeloControllerTest : PeModeloTestBase
     {
         DarPapel(UserSemUnidade, PapeisPlanejamento.Orgao);
 
-        var (status, valor) = Resultado(await ControladorModelo(UserSemUnidade).Trilha(null));
+        var (status, valor) = Resultado(await ControladorModelo(UserSemUnidade).Trilha(null, null));
 
         Assert.Equal(404, status);
         Assert.Equal(Codigo(ErrorCode.PeOrgaoNaoEncontrado), CodigoDe(valor));
@@ -232,7 +232,7 @@ public class PeModeloControllerTest : PeModeloTestBase
     public async Task Put_CorpoJson_AusenteNaoMuda_NuloLimpa()
     {
         var controller = ControladorModelo(UserPeAdmin);
-        var id = Passo("preparacao.equipe").Id;
+        var id = Passo("preparacao.abrangencia").Id;
 
         var soTitulo = (PePassoResponse)Resultado(await controller.AtualizarPasso(id, Corpo(new { Titulo = "Registre o SGTIC" }))).Valor!;
         Assert.Equal("art. 8º, §§ 1º e 2º", soTitulo.BaseLegal);

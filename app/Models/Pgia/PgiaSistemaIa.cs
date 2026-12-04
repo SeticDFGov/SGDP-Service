@@ -7,7 +7,7 @@ namespace Models.Pgia;
 /// (arts. 2º, XI, 8º, II, 9º, I, 14 a 20, 24 e 27). Tabela pgia_sistema_ia;
 /// mapeamento em PgiaModelConfiguration.
 /// </summary>
-public class PgiaSistemaIa
+public class PgiaSistemaIa : IPgiaLigacaoNecessidadePdtic
 {
     public long Id { get; set; }
 
@@ -124,6 +124,20 @@ public class PgiaSistemaIa
     public bool PublicadoRegistroPublico { get; set; }
 
     public DateOnly? DataPublicacaoRegistro { get; set; }
+
+    // ── Necessidade do PDTIC ligada (opcional; integração com a Governança Estratégica) ──
+
+    // Id do registro da necessidade em pe_registro, SEM FK entre módulos: o registro pode ser
+    // apagado ou a versão do PDTIC substituída, e a ligação continua valendo pelo retrato abaixo
+    public long? NecessidadePdticRegistroId { get; set; }
+
+    // Retrato gravado no momento da ligação (a tela não lê tabela pe_ para mostrar a ligação)
+    public string? NecessidadePdticCodigo { get; set; }
+
+    public string? NecessidadePdticDescricao { get; set; }
+
+    // Versão do PDTIC da necessidade ("1.0")
+    public string? NecessidadePdticVersao { get; set; }
 
     public DateTime CriadoEm { get; set; }
 

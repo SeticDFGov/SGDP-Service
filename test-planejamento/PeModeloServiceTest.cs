@@ -129,7 +129,7 @@ public class PeModeloServiceTest : PeModeloTestBase
     [Fact]
     public async Task Put_CampoAusenteNaoMuda_NuloLimpaOOpcional_VazioRecusaOObrigatorio()
     {
-        var id = Passo("preparacao.equipe").Id;
+        var id = Passo("preparacao.abrangencia").Id;
 
         var soTitulo = await Modelo.AtualizarPassoAsync(id,
             new PePassoAtualizarDTO { Titulo = "Registre o SGTIC", Informados = Inf("Titulo") }, EmailAdmin);
@@ -148,14 +148,14 @@ public class PeModeloServiceTest : PeModeloTestBase
     public async Task OQueFazer_PodeFicarVazio_NoPutENaCriacao_EVoltaComoTextoVazio()
     {
         // Desde a revisão de 2026-10-20: vazio ou nulo vira texto vazio (a coluna não aceita nulo)
-        var id = Passo("preparacao.equipe").Id;
+        var id = Passo("preparacao.abrangencia").Id;
         var vazio = await Modelo.AtualizarPassoAsync(id, new PePassoAtualizarDTO { OQueFazer = "  ", Informados = Inf("OQueFazer") }, EmailAdmin);
         Assert.Equal(string.Empty, vazio.OQueFazer);
         var nulo = await Modelo.AtualizarPassoAsync(id, new PePassoAtualizarDTO { OQueFazer = null, Informados = Inf("OQueFazer") }, EmailAdmin);
         Assert.Equal(string.Empty, nulo.OQueFazer);
-        Assert.Equal(string.Empty, Passo("preparacao.equipe").OQueFazer);
+        Assert.Equal(string.Empty, Passo("preparacao.abrangencia").OQueFazer);
 
-        var criado = await Modelo.CriarPassoAsync(new PePassoCriarDTO { EtapaId = Passo("preparacao.equipe").EtapaId, Titulo = "Liste os parceiros" },
+        var criado = await Modelo.CriarPassoAsync(new PePassoCriarDTO { EtapaId = Passo("preparacao.abrangencia").EtapaId, Titulo = "Liste os parceiros" },
             EmailAdmin);
         Assert.Equal(string.Empty, criado.OQueFazer);
         Assert.Equal(string.Empty, Assert.Single((await TrilhaAsync(OrgaoSes)).Etapas.SelectMany(e => e.Passos), p => p.Id == id).OQueFazer);
@@ -164,8 +164,8 @@ public class PeModeloServiceTest : PeModeloTestBase
     [Fact]
     public async Task Put_SemMudancaDeFato_NaoGravaHistorico()
     {
-        var id = Passo("preparacao.equipe").Id;
-        await Modelo.AtualizarPassoAsync(id, new PePassoAtualizarDTO { Titulo = Passo("preparacao.equipe").Titulo, Informados = Inf("Titulo") },
+        var id = Passo("preparacao.abrangencia").Id;
+        await Modelo.AtualizarPassoAsync(id, new PePassoAtualizarDTO { Titulo = Passo("preparacao.abrangencia").Titulo, Informados = Inf("Titulo") },
             EmailAdmin);
 
         Assert.Empty(HistoricoDe("passo", id));
@@ -187,7 +187,7 @@ public class PeModeloServiceTest : PeModeloTestBase
         Assert.Equal("dados", criado.Tipo);
         Assert.False(criado.Sistema);
         Assert.True(criado.AceitaNaoSeAplica);
-        Assert.Equal(6, criado.Ordem);
+        Assert.Equal(5, criado.Ordem);
         Assert.Equal("d d p", SituacoesDoPasso(criado.Chave));
         Assert.Equal("criacao", Assert.Single(HistoricoDe("passo", criado.Id)).Acao);
 
@@ -409,7 +409,7 @@ public class PeModeloServiceTest : PeModeloTestBase
         var etapa = Context.PeEtapas.AsNoTracking().Single(e => e.Chave == "diagnostico");
 
         var atualizada = await Modelo.AtualizarEtapaAsync(etapa.Id,
-            new PeEtapaAtualizarDTO { Titulo = "Faça o diagnóstico da TIC", Descricao = etapa.Descricao, Ordem = etapa.Ordem }, EmailAdmin);
+            new PeEtapaAtualizarDTO { Titulo = "Fazer o diagnóstico da TIC", Descricao = etapa.Descricao, Ordem = etapa.Ordem }, EmailAdmin);
 
         Assert.Equal(2, atualizada.Ordem);
         Assert.Equal(new[] { "alteracao" }, HistoricoDe("etapa", etapa.Id).Select(h => h.Acao));
@@ -548,7 +548,7 @@ public class PeModeloServiceTest : PeModeloTestBase
         var etapa = await Modelo.OrdenarPassosAsync(new PeOrdemDTO { Ids = invertida }, EmailAdmin);
 
         Assert.Equal(invertida, etapa.Passos.Select(p => p.Id));
-        Assert.Equal("1.5", NaTrilha(await TrilhaAsync(OrgaoSes), "preparacao.abrangencia")!.Numero);
+        Assert.Equal("1.4", NaTrilha(await TrilhaAsync(OrgaoSes), "preparacao.abrangencia")!.Numero);
         Assert.Equal("ordem", HistoricoDe("passo", ids[0]).Single().Acao);
     }
 

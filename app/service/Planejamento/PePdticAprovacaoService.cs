@@ -439,7 +439,8 @@ public partial class PePdticAprovacaoService : IPePdticAprovacaoService
     /// versão nova), com os mesmos códigos e a mesma ordem, e as ligações entre eles refeitas para
     /// as cópias (a ligação com um catálogo continua no mesmo item; a ligação com um registro que
     /// não foi copiado sai); os fluxos adaptados; os capítulos e os textos do documento do PDTIC
-    /// (os do RA e do RR, não); e os "não se aplica" marcados. Os ciclos, as versões e os
+    /// (os do RA e do RR, não); e os "não se aplica" marcados (dos passos e, desde 2026-12-03, das
+    /// seções e dos campos). Os ciclos, as versões e os
     /// relatórios não são copiados. As imagens e os arquivos ficam com o dono de antes e servem às
     /// duas versões (mesmo órgão).
     /// </summary>
@@ -543,6 +544,18 @@ public partial class PePdticAprovacaoService : IPePdticAprovacaoService
                 MarcadoEm = marca.MarcadoEm,
                 MarcadoPor = marca.MarcadoPor
             });
+
+        // Desde 2026-12-03: os "não se aplica" de seção e de campo (com a versão 10 carregada)
+        if (modelo.NaoSeAplicaItensAtivo)
+            foreach (var marca in await _context.PePdticNaoSeAplica.AsNoTracking().Where(n => n.PdticId == atual.Id).OrderBy(n => n.Id).ToListAsync())
+                _context.PePdticNaoSeAplica.Add(new PePdticNaoSeAplica
+                {
+                    Pdtic = nova,
+                    SecaoId = marca.SecaoId,
+                    CampoId = marca.CampoId,
+                    MarcadoEm = marca.MarcadoEm,
+                    MarcadoPor = marca.MarcadoPor
+                });
     }
 
     // ── PDTIC aprovado fora do sistema ─────────────────────────────────────

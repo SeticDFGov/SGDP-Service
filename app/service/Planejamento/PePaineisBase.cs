@@ -104,8 +104,6 @@ public sealed class PeBaseDosPaineis
         var ajustes = ids.Count == 0
             ? Array.Empty<PeOrgaoAjuste>().ToLookup(a => 0L)
             : (await context.PeOrgaosAjuste.AsNoTracking().Where(a => ids.Contains(a.OrgaoId)).ToListAsync()).ToLookup(a => a.OrgaoId);
-        // F3: a forma de cada passo (só no modo livre; uma consulta para todos os órgãos)
-        var detalhes = await PeTrilhaOrgao.DetalhesDosOrgaosAsync(context, dados, ids);
         var livre = dados.ModoNiveis.Livre;
 
         var retratos = new List<PeRetratoDoOrgao>();
@@ -136,8 +134,7 @@ public sealed class PeBaseDosPaineis
             if (avaliado != null && nivel != null)
             {
                 retrato.Trilha = PeTrilhaOrgao.Resolver(dados, orgao, escolhido,
-                    ajustes[orgao.Id].ToDictionary(a => (a.AlvoTipo, a.AlvoId), a => a.Situacao), semVigente,
-                    detalhes.GetValueOrDefault(orgao.Id));
+                    ajustes[orgao.Id].ToDictionary(a => (a.AlvoTipo, a.AlvoId), a => a.Situacao), semVigente);
                 retrato.Trilha.AjustarAoPdtic(avaliado);
             }
             retratos.Add(retrato);
@@ -147,7 +144,8 @@ public sealed class PeBaseDosPaineis
         if (comSituacao)
         {
             var avaliados = retratos.Where(r => r.Trilha != null).Select(r => r.Avaliado!.Id).ToList();
-            leitura = await PeLeituraDaSituacao.CarregarAsync(context, avaliados, dados.Acompanhamento.Ativo, dados.ModoNiveis.Ativo);
+            leitura = await PeLeituraDaSituacao.CarregarAsync(context, avaliados, dados.Acompanhamento.Ativo, dados.ModoNiveis.Ativo,
+                dados.NaoSeAplicaItensAtivo);
             foreach (var retrato in retratos)
             {
                 if (retrato.Trilha != null)
@@ -344,7 +342,6 @@ public static class PeConformidadeRegras
                 var notas = new List<string>();
                 if (!string.IsNullOrWhiteSpace(inciso))
                     notas.Add((inciso.Contains(',') ? "incisos " : "inciso ") + PePdticService.Lista(inciso.Split(',').Select(i => i.Trim()).ToList()));
-                if (p.Situacao == PeDominios.SituacaoPasso.Atencao) notas.Add("com comentário aberto");
                 return notas.Count == 0 ? p.Numero : $"{p.Numero} ({string.Join(", ", notas)})";
             })
             .ToList();

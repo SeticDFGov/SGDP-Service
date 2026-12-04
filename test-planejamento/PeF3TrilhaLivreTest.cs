@@ -1,20 +1,19 @@
-using System.Text.Json;
 using api.Planejamento;
+using Controllers.Planejamento;
+using Microsoft.AspNetCore.Mvc.Routing;
 using Microsoft.EntityFrameworkCore;
 using Models.Planejamento;
-using service;
-using service.Planejamento;
 using Xunit;
 
 namespace test.planejamento;
 
 /// <summary>
-/// F3, partes C2 e C3: o passo a passo de um órgão no modo livre e a forma de cada passo. No modo
-/// livre, todo órgão parte do nível base (o Básico): o passo ligado nele segue a situação dele ali,
-/// os outros passos do guia aparecem opcionais, a forma do passo é a escolhida pelo órgão (senão a
-/// do nível base, senão a do primeiro nível em que o passo está ligado), as formas oferecidas não se
-/// repetem e o nível escolhido do órgão não vale (fica guardado). A escolha da forma
-/// (PUT orgaos/{orgaoId}/passos/{passoId}/detalhe) confere o modo, o passo, a forma e o PDTIC atual.
+/// F3, parte C2, revista nas considerações da SBGP (2026-12-03, decisão 1: campo a campo, sem a
+/// forma do passo): o passo a passo de um órgão no modo livre. Todo órgão parte do nível base (o
+/// Básico): o passo ligado nele segue a situação dele ali e os outros passos do guia aparecem
+/// opcionais. Cada passo mostra as seções e os campos de todos os níveis ativos em que está ligado,
+/// e o obrigatório é o do nível mínimo do passo (o base, quando o passo está nele; senão o primeiro
+/// em que está). O nível escolhido do órgão não vale (fica guardado), e a escolha da forma saiu.
 /// </summary>
 public class PeF3TrilhaLivreTest : PeAprovacaoTestBase
 {
@@ -23,9 +22,11 @@ public class PeF3TrilhaLivreTest : PeAprovacaoTestBase
         DefinirModoNiveis(PeDominios.ModoNiveis.Livre);
     }
 
-    private Task<PeTrilhaResponse> DefinirFormaAsync(string passo, string? nivel, PeUserContext? ctx = null) =>
-        Orgaos.DefinirDetalheAsync(OrgaoSes.Id, Passo(passo).Id,
-            new PePassoDetalheDTO { NivelId = nivel == null ? null : NivelId(nivel) }, (ctx ?? Admin().GetAwaiter().GetResult()).Email);
+    private static PeTrilhaSecao SecaoDa(PeTrilhaResponse trilha, string chave) =>
+        PassosDa(trilha).SelectMany(p => p.Secoes).Single(s => s.Chave == chave);
+
+    private static PeTrilhaCampo? CampoDa(PeTrilhaResponse trilha, string secao, string campo) =>
+        SecaoDa(trilha, secao).Campos.FirstOrDefault(c => c.Chave == campo);
 
     [Fact]
     public async Task Livre_TodosOsPassosDoGuia_ONivelBase_EANumeracaoDoAvancado()
@@ -35,8 +36,8 @@ public class PeF3TrilhaLivreTest : PeAprovacaoTestBase
 
         Assert.Equal(PeDominios.ModoNiveis.Livre, trilha.ModoNiveis);
         Assert.Equal((NivelId("basico"), "Básico", true, true), (trilha.NivelId, trilha.NivelNome, trilha.NivelPadrao, trilha.NivelAtivo));
-        // Versão 9: os passos juntados (eram 50)
-        Assert.Equal(31, passos.Count);
+        // Versão 10: o passo do SGTIC e da equipe entrou no 1.1 (eram 31)
+        Assert.Equal(30, passos.Count);
         Assert.Equal(7, trilha.Etapas.Count);
 
         // A numeração é a do Avançado de hoje (todos os passos visíveis)
@@ -46,7 +47,7 @@ public class PeF3TrilhaLivreTest : PeAprovacaoTestBase
         Assert.Equal(avancado, passos.ToDictionary(p => p.Chave, p => p.Numero));
 
         // O que é do Básico segue a situação dele; o resto aparece opcional
-        Assert.Equal(21, passos.Count(p => p.Situacao == PeDominios.Situacao.Obrigatorio));
+        Assert.Equal(20, passos.Count(p => p.Situacao == PeDominios.Situacao.Obrigatorio));
         Assert.Equal(10, passos.Count(p => p.Situacao == PeDominios.Situacao.Opcional));
         Assert.Equal(PeDominios.Situacao.Obrigatorio, NaTrilha(trilha, "diagnostico.ativos")!.Situacao);
         Assert.Equal(PeDominios.Situacao.Opcional, NaTrilha(trilha, "diagnostico.swot")!.Situacao);
@@ -58,7 +59,7 @@ public class PeF3TrilhaLivreTest : PeAprovacaoTestBase
     {
         await Modelo.DefinirModoNiveisAsync(new PeModoNiveisDTO { Modo = "definido" }, EmailAdmin);
         await DefinirNivelDoOrgaoAsync(OrgaoSes, "intermediario");
-        Assert.Equal(30, PassosDa(await TrilhaAsync(OrgaoSes)).Count);
+        Assert.Equal(29, PassosDa(await TrilhaAsync(OrgaoSes)).Count);
 
         await Modelo.DefinirModoNiveisAsync(new PeModoNiveisDTO { Modo = "livre" }, EmailAdmin);
         var livre = await TrilhaAsync(OrgaoSes);
@@ -72,17 +73,15 @@ public class PeF3TrilhaLivreTest : PeAprovacaoTestBase
         Assert.Equal(NivelId("intermediario"), Context.PeOrgaosConfig.AsNoTracking().Single(c => c.OrgaoId == OrgaoSes.Id).NivelId);
         await Modelo.DefinirModoNiveisAsync(new PeModoNiveisDTO { Modo = "definido" }, EmailAdmin);
         var definido = await TrilhaAsync(OrgaoSes);
-        Assert.Equal((NivelId("intermediario"), 30), (definido.NivelId, PassosDa(definido).Count));
+        Assert.Equal((NivelId("intermediario"), 29), (definido.NivelId, PassosDa(definido).Count));
         Assert.Equal(PeDominios.Situacao.Obrigatorio, NaTrilha(definido, "diagnostico.swot")!.Situacao);
-        Assert.All(PassosDa(definido), p => Assert.Null(p.Detalhe));
-        Assert.All(PassosDa(definido), p => Assert.Empty(p.OpcoesDetalhe));
     }
 
     [Fact]
     public async Task Livre_OAjusteDoOrgaoVale_ETravadoNuncaDesliga()
     {
         await AjustarPassosAsync(OrgaoSes, ("diagnostico.swot", "desligado"), ("planejamento.fatores-criticos", "obrigatorio"),
-            ("preparacao.equipe", "opcional"));
+            ("preparacao.metodologia", "opcional"));
         // O travado desligado por fora (a tela recusa): continua obrigatório
         Context.PeOrgaosAjuste.Add(new PeOrgaoAjuste
         {
@@ -99,209 +98,94 @@ public class PeF3TrilhaLivreTest : PeAprovacaoTestBase
         Assert.Null(NaTrilha(trilha, "diagnostico.swot"));
         Assert.Equal(PeDominios.Situacao.Obrigatorio, NaTrilha(trilha, "planejamento.fatores-criticos")!.Situacao);
         Assert.Equal(PeDominios.Situacao.Obrigatorio, NaTrilha(trilha, "diagnostico.ativos")!.Situacao);
-        Assert.Equal(PeDominios.Situacao.Opcional, NaTrilha(trilha, "preparacao.equipe")!.Situacao);
-        Assert.True(NaTrilha(trilha, "preparacao.equipe")!.AjustadoParaOrgao);
-        Assert.Equal(30, PassosDa(trilha).Count);
+        Assert.Equal(PeDominios.Situacao.Opcional, NaTrilha(trilha, "preparacao.metodologia")!.Situacao);
+        Assert.True(NaTrilha(trilha, "preparacao.metodologia")!.AjustadoParaOrgao);
+        Assert.Equal(29, PassosDa(trilha).Count);
     }
 
     [Fact]
-    public async Task Livre_AFormaPadrao_EAsFormasOferecidas_SemRepetir()
+    public async Task CampoACampo_OPassoMostraOsCamposDeTodosOsNiveis_EOObrigatorioEODoNivelBase()
     {
         var trilha = await TrilhaAsync(OrgaoSes);
 
-        // Passo ligado no Básico: a forma padrão é a do Básico; as formas são as distintas, do nível mais baixo
-        var necessidades = NaTrilha(trilha, "diagnostico.necessidades-tic")!;
-        Assert.Equal((NivelId("basico"), "Básico"), (necessidades.Detalhe!.NivelId, necessidades.Detalhe.NivelNome));
-        Assert.False(necessidades.DetalheEscolhido);
-        // Desde a versão 9, o passo tem também as necessidades de informação, o inventário e a aprovação dele:
-        // as três formas são distintas
-        Assert.Equal(new[] { "Básico", "Intermediário", "Avançado" }, necessidades.OpcoesDetalhe.Select(o => o.NivelNome));
-        Assert.Equal(necessidades.Secoes.Count, necessidades.OpcoesDetalhe[0].Secoes);
-        Assert.Equal(necessidades.Secoes.Sum(s => s.Campos.Count), necessidades.OpcoesDetalhe[0].Campos);
-        Assert.True(necessidades.OpcoesDetalhe[1].Campos > necessidades.OpcoesDetalhe[0].Campos);
-        // No Básico, a prioridade simples; sem os critérios GUT
-        var campos = necessidades.Secoes.Single().Campos.Select(c => c.Chave).ToList();
-        Assert.Contains("prioridade_simples", campos);
-        Assert.DoesNotContain("gravidade", campos);
+        // As necessidades: as notas GUT (só no Intermediário e no Avançado) aparecem opcionais; a
+        // prioridade simples (o mínimo do Básico) continua obrigatória
+        var gravidade = CampoDa(trilha, "necessidades", "gravidade")!;
+        Assert.False(gravidade.Obrigatorio);
+        Assert.True(gravidade.AceitaNaoSeAplica);
+        Assert.True(CampoDa(trilha, "necessidades", "prioridade_simples")!.Obrigatorio);
+        Assert.False(CampoDa(trilha, "necessidades", "prioridade_simples")!.AceitaNaoSeAplica);
+        // A seção que o Básico não tem (as necessidades de informação) aparece opcional e aceita o "não se aplica"
+        var informacao = SecaoDa(trilha, "necessidades_informacao");
+        Assert.Equal((PeDominios.Situacao.Opcional, true), (informacao.Situacao, informacao.AceitaNaoSeAplica));
+        // A seção travada não aceita
+        Assert.False(SecaoDa(trilha, "necessidades").AceitaNaoSeAplica);
 
-        // Três formas distintas na metodologia
-        Assert.Equal(new[] { "Básico", "Intermediário", "Avançado" }, NaTrilha(trilha, "preparacao.metodologia")!.OpcoesDetalhe.Select(o => o.NivelNome));
+        // O 1.1: as unidades alcançadas (opcional no Básico, obrigatório nos outros) ficam opcionais; o papel da
+        // equipe (desligado no Básico) aparece opcional; o ato de designação, opcional, com os campos que ele pede
+        Assert.False(CampoDa(trilha, "abrangencia", "unidades")!.Obrigatorio);
+        Assert.False(CampoDa(trilha, "equipe_elaboracao", "papel")!.Obrigatorio);
+        Assert.Equal(PeDominios.Situacao.Opcional, SecaoDa(trilha, "equipe_designacao").Situacao);
+        Assert.True(CampoDa(trilha, "equipe_designacao", "ato_numero")!.Obrigatorio);
+        // O principal não aceita o "não se aplica" (a seção inteira, sim, quando é opcional)
+        Assert.False(CampoDa(trilha, "equipe_designacao", "ato_numero")!.AceitaNaoSeAplica);
+        Assert.False(CampoDa(trilha, "equipe_designacao", "sei")!.Obrigatorio);
+        Assert.True(CampoDa(trilha, "equipe_designacao", "sei")!.AceitaNaoSeAplica);
+        // O campo calculado não aceita
+        Assert.False(CampoDa(trilha, "necessidades", "prioridade")!.AceitaNaoSeAplica);
 
-        // Passo fora do Básico: a forma padrão é a do primeiro nível em que está ligado
+        // No definido, o Básico mostra só o que é dele
+        await Modelo.DefinirModoNiveisAsync(new PeModoNiveisDTO { Modo = "definido" }, EmailAdmin);
+        var basico = await TrilhaAsync(OrgaoSes);
+        Assert.Null(CampoDa(basico, "necessidades", "gravidade"));
+        Assert.Null(CampoDa(basico, "equipe_elaboracao", "papel"));
+        Assert.DoesNotContain(PassosDa(basico).SelectMany(p => p.Secoes), s => s.Chave == "equipe_designacao");
+    }
+
+    [Fact]
+    public async Task CampoACampo_OPassoForaDoBase_SegueOPrimeiroNivelEmQueEstaLigado()
+    {
+        var trilha = await TrilhaAsync(OrgaoSes);
+
+        // A SWOT (opcional no modo livre): as quatro seções do Intermediário, obrigatórias dentro do passo
+        var swot = NaTrilha(trilha, "diagnostico.swot")!;
+        Assert.Equal(PeDominios.Situacao.Opcional, swot.Situacao);
+        Assert.Equal(4, swot.Secoes.Count);
+        Assert.All(swot.Secoes, s => Assert.Equal(PeDominios.Situacao.Obrigatorio, s.Situacao));
+
+        // O checklist do referencial (só no Avançado) aparece opcional no passo do referencial (que está no Intermediário)
         var referencial = NaTrilha(trilha, "diagnostico.referencial-estrategico")!;
-        Assert.Equal("Intermediário", referencial.Detalhe!.NivelNome);
-        Assert.Equal(new[] { "Intermediário", "Avançado" }, referencial.OpcoesDetalhe.Select(o => o.NivelNome));
-
-        // Três níveis e duas formas: o Avançado dá a mesma forma do Intermediário e não se repete
-        var contratacoes = NaTrilha(trilha, "planejamento.contratacoes")!;
-        Assert.Equal(new[] { "Básico", "Intermediário" }, contratacoes.OpcoesDetalhe.Select(o => o.NivelNome));
-        Assert.Equal("Básico", contratacoes.Detalhe!.NivelNome);
-
-        // Passo com a mesma forma em todos os níveis: sem escolha (lista vazia), com a forma em uso
-        var aprovacao = NaTrilha(trilha, "planejamento.aprovacao-sgtic")!;
-        Assert.Empty(aprovacao.OpcoesDetalhe);
-        Assert.Equal("Básico", aprovacao.Detalhe!.NivelNome);
-        var plano = NaTrilha(trilha, "planejamento.fatores-criticos")!;
-        Assert.Empty(plano.OpcoesDetalhe);
-        // O passo juntado com seções de níveis diferentes: a forma de cada nível tem as seções dele
-        var metodologia = NaTrilha(trilha, "preparacao.metodologia")!;
-        Assert.Equal(new[] { "metodologia" }, metodologia.Secoes.Select(s => s.Chave));
-        Assert.Equal(5, metodologia.OpcoesDetalhe[2].Secoes);
-        Assert.Equal("Avançado", plano.Detalhe!.NivelNome);
+        Assert.Equal(PeDominios.Situacao.Opcional, referencial.Secoes.Single(s => s.Chave == "checklist_referencial").Situacao);
+        Assert.Equal(PeDominios.Situacao.Obrigatorio, referencial.Secoes.Single(s => s.Chave == "objetivos_tic").Situacao);
     }
 
     [Fact]
-    public async Task Livre_AFormaEscolhida_TrocaAsSecoesEOsCampos_EOPadraoApagaAEscolha()
+    public async Task CampoACampo_ONivelDesativado_SaiDaUniao()
     {
-        var resposta = await DefinirFormaAsync("diagnostico.necessidades-tic", "intermediario");
-        var passo = NaTrilha(resposta, "diagnostico.necessidades-tic")!;
-        Assert.Equal(("Intermediário", true), (passo.Detalhe!.NivelNome, passo.DetalheEscolhido));
-        var campos = passo.Secoes.Single(s => s.Chave == "necessidades").Campos.Select(c => c.Chave).ToList();
-        Assert.Contains("gravidade", campos);
-        Assert.Contains(passo.Secoes, s => s.Chave == "necessidades_informacao");
-        Assert.Equal(passo.OpcoesDetalhe[1].Campos, passo.Secoes.Sum(s => s.Campos.Count));
-        var linha = Context.PeOrgaosPassoDetalhe.AsNoTracking().Single(d => d.OrgaoId == OrgaoSes.Id && d.PassoId == passo.Id);
-        Assert.Equal((NivelId("intermediario"), EmailAdmin), (linha.NivelId, linha.AlteradoPor));
-
-        // A trilha lida de novo tem a mesma forma (e só este passo mudou)
-        var trilha = await TrilhaAsync(OrgaoSes);
-        Assert.Equal("Intermediário", NaTrilha(trilha, "diagnostico.necessidades-tic")!.Detalhe!.NivelNome);
-        Assert.Equal("Básico", NaTrilha(trilha, "diagnostico.ativos")!.Detalhe!.NivelNome);
-
-        // A forma padrão de novo (pelo nível dela ou por nulo) apaga a escolha
-        resposta = await DefinirFormaAsync("diagnostico.necessidades-tic", "basico");
-        Assert.False(NaTrilha(resposta, "diagnostico.necessidades-tic")!.DetalheEscolhido);
-        Assert.False(Context.PeOrgaosPassoDetalhe.Any());
-        await DefinirFormaAsync("diagnostico.necessidades-tic", "intermediario");
-        resposta = await DefinirFormaAsync("diagnostico.necessidades-tic", null);
-        Assert.Equal("Básico", NaTrilha(resposta, "diagnostico.necessidades-tic")!.Detalhe!.NivelNome);
-        Assert.False(Context.PeOrgaosPassoDetalhe.Any());
-    }
-
-    [Fact]
-    public async Task Livre_MudarAFormaNaoApagaDado_OCampoQueSaiGuardaOValor()
-    {
-        var pdtic = await AbrirSesAsync();
-        await DefinirFormaAsync("diagnostico.necessidades-tic", "intermediario");
-        var necessidade = await IncluirNoPdticAsync(pdtic.Id, "necessidades", new
-        {
-            descricao = "Substituir o sistema de regulação.", tipo = "servico", origem = "swot", areas = "Regulação", priorizada = true,
-            gravidade = 5, urgencia = 4, tendencia = 3
-        });
-        Assert.Equal("5", Valor(necessidade, "gravidade"));
-
-        // De volta ao Básico: o campo some da resposta, mas o valor fica guardado
-        await DefinirFormaAsync("diagnostico.necessidades-tic", null);
-        var noBasico = (await Registros.ListarAsync(PeDono.DoPdtic(pdtic.Id), "necessidades", await Orgao())).Registros.Single();
-        Assert.False(noBasico.Dados.ContainsKey("gravidade"));
-        Assert.Contains("\"gravidade\"", RegistroNoBanco(necessidade.Id).Dados);
-
-        await DefinirFormaAsync("diagnostico.necessidades-tic", "intermediario");
-        var deVolta = (await Registros.ListarAsync(PeDono.DoPdtic(pdtic.Id), "necessidades", await Orgao())).Registros.Single();
-        Assert.Equal("5", Valor(deVolta, "gravidade"));
-    }
-
-    [Fact]
-    public async Task Detalhe_Recusas_ModoDefinido_PassoQueNaoAparece_FormaForaDaLista_EPdticFechado()
-    {
-        // Forma fora da lista (o nível em que o passo não está, ou o que repete a forma de outro): 400;
-        // passo sem escolha (uma forma só) também
-        Assert.Equal(Codigo(ErrorCode.PeDadosInvalidos), await ErroAsync(() => DefinirFormaAsync("diagnostico.referencial-estrategico", "basico")));
-        Assert.Equal(Codigo(ErrorCode.PeDadosInvalidos), await ErroAsync(() => DefinirFormaAsync("planejamento.contratacoes", "avancado")));
-        var ex = await Assert.ThrowsAnyAsync<ApiException>(() => DefinirFormaAsync("planejamento.aprovacao-sgtic", "intermediario"));
-        Assert.Equal("Escolha uma das formas deste passo.", ex.Error.Message);
-
-        // Passo que não aparece para o órgão: 404
-        await AjustarPassosAsync(OrgaoSes, ("diagnostico.swot", "desligado"));
-        var fora = await Assert.ThrowsAnyAsync<ApiException>(() => DefinirFormaAsync("diagnostico.swot", "avancado"));
-        Assert.Equal(((int)ErrorCode.PePassoIndisponivel, "Este passo não aparece para o órgão. Atualize a tela."), (fora.Error.Code, fora.Error.Message));
-
-        // O passo fechado no PDTIC atual do órgão: 409 com a mensagem da situação
-        var pdtic = await ProntoParaEnviarAsync();
-        await EnviarAsync(pdtic.Id);
-        var fechado = await Assert.ThrowsAnyAsync<ApiException>(() => DefinirFormaAsync("diagnostico.necessidades-tic", "intermediario"));
-        Assert.Equal(((int)ErrorCode.PeDetalheRecusado, "Este PDTIC foi enviado ao CGTIC e não muda até a decisão."), (fechado.Error.Code, fechado.Error.Message));
-        // O passo das etapas 4 a 7 também espera a publicação
-        var espera = await Assert.ThrowsAnyAsync<ApiException>(() => DefinirFormaAsync("monitoramento.ciclo-monitoramento", "intermediario"));
-        Assert.Equal((int)ErrorCode.PeDetalheRecusado, espera.Error.Code);
-
-        // No modo definido: 409 PeDetalheRecusado
-        await Modelo.DefinirModoNiveisAsync(new PeModoNiveisDTO { Modo = "definido" }, EmailAdmin);
-        var definido = await Assert.ThrowsAnyAsync<ApiException>(() => DefinirFormaAsync("diagnostico.necessidades-tic", "intermediario"));
-        Assert.Equal(((int)ErrorCode.PeDetalheRecusado, "No modo definido, a forma dos passos segue o nível que o administrador escolheu para o órgão."),
-            (definido.Error.Code, definido.Error.Message));
-    }
-
-    [Fact]
-    public async Task Detalhe_SemPdticAtualPode_ENoPdticVigenteSoOAcompanhamento()
-    {
-        // Sem PDTIC: pode
-        await DefinirFormaAsync("preparacao.metodologia", "avancado");
-        Assert.Equal("Avançado", NaTrilha(await TrilhaAsync(OrgaoSes), "preparacao.metodologia")!.Detalhe!.NivelNome);
-        // A forma padrão de novo apaga a escolha (o PDTIC do teste preenche a metodologia do Básico)
-        await DefinirFormaAsync("preparacao.metodologia", "basico");
-        Assert.Empty(Context.PeOrgaosPassoDetalhe.AsNoTracking());
-
-        // Com o PDTIC publicado (vigente): a elaboração não muda; o acompanhamento, sim
-        var pdtic = await ProntoParaEnviarAsync();
-        Situacao(pdtic.Id, PeDominios.SituacaoPdtic.Publicado);
-        Assert.Equal((int)ErrorCode.PeDetalheRecusado, (await Assert.ThrowsAnyAsync<ApiException>(() =>
-            DefinirFormaAsync("preparacao.metodologia", "intermediario"))).Error.Code);
-        var resposta = await DefinirFormaAsync("monitoramento.ciclo-monitoramento", "intermediario");
-        Assert.Equal("Intermediário", NaTrilha(resposta, "monitoramento.ciclo-monitoramento")!.Detalhe!.NivelNome);
-    }
-
-    [Fact]
-    public async Task Detalhe_Permissoes_EAsRotas()
-    {
-        var passo = Passo("diagnostico.necessidades-tic").Id;
-        var corpo = Corpo(new { NivelId = NivelId("intermediario") });
-
-        foreach (var user in new[] { UserConsultaSes, UserPeSgdi, UserPeCgtic, UserOrgaoSeec })
-        {
-            var (status, erro) = Resultado(await ControladorOrgaos(user).DefinirDetalhe(OrgaoSes.Id, passo, corpo));
-            Assert.Equal(403, status);
-            Assert.Equal((int)ErrorCode.PeSemPermissao, JsonSerializer.SerializeToElement(erro).GetProperty("Code").GetInt32());
-        }
-        foreach (var user in new[] { UserOrgaoSes, UserPeAdmin, UserAdminGeral })
-        {
-            var (status, trilha) = Resultado(await ControladorOrgaos(user).DefinirDetalhe(OrgaoSes.Id, passo, corpo));
-            Assert.Equal(200, status);
-            Assert.True(NaTrilha(Assert.IsType<PeTrilhaResponse>(trilha), "diagnostico.necessidades-tic")!.DetalheEscolhido);
-        }
-        // A mesma escolha de novo não grava nada: fica quem escolheu primeiro
-        Assert.Equal(UserOrgaoSes.Email, Context.PeOrgaosPassoDetalhe.AsNoTracking().Single().AlteradoPor);
-
-        // O modo definido: 409 com o código 1146
-        await Modelo.DefinirModoNiveisAsync(new PeModoNiveisDTO { Modo = "definido" }, EmailAdmin);
-        var (conflito, corpoErro) = Resultado(await ControladorOrgaos(UserOrgaoSes).DefinirDetalhe(OrgaoSes.Id, passo, corpo));
-        Assert.Equal(409, conflito);
-        Assert.Equal(1146, JsonSerializer.SerializeToElement(corpoErro).GetProperty("Code").GetInt32());
-
-        // Antes da versão 8 (o intervalo do deploy): 409 PeModeloIndisponivel
-        VersaoDoModelo(7);
-        var (intervalo, corpoIntervalo) = Resultado(await ControladorOrgaos(UserOrgaoSes).DefinirDetalhe(OrgaoSes.Id, passo, corpo));
-        Assert.Equal(409, intervalo);
-        Assert.Equal((int)ErrorCode.PeModeloIndisponivel, JsonSerializer.SerializeToElement(corpoIntervalo).GetProperty("Code").GetInt32());
-    }
-
-    [Fact]
-    public async Task Livre_ONivelDesativado_NaoEForma_EAEscolhaDeleNaoVale()
-    {
-        await DefinirFormaAsync("diagnostico.ativos", "intermediario");
         await Modelo.AtualizarNivelAsync(NivelId("intermediario"), new PeNivelAtualizarDTO { Ativo = false, Informados = new HashSet<string> { "Ativo" } }, EmailAdmin);
+        await Modelo.AtualizarNivelAsync(NivelId("avancado"), new PeNivelAtualizarDTO { Ativo = false, Informados = new HashSet<string> { "Ativo" } }, EmailAdmin);
 
-        var ativos = NaTrilha(await TrilhaAsync(OrgaoSes), "diagnostico.ativos")!;
-        Assert.Equal(("Básico", false), (ativos.Detalhe!.NivelNome, ativos.DetalheEscolhido));
-        Assert.DoesNotContain(ativos.OpcoesDetalhe, o => o.NivelNome == "Intermediário");
+        // Só o Básico ativo: o passo a passo livre é o do Básico
+        var trilha = await TrilhaAsync(OrgaoSes);
+        Assert.Null(NaTrilha(trilha, "diagnostico.swot"));
+        Assert.Null(CampoDa(trilha, "necessidades", "gravidade"));
+        Assert.Equal(20, PassosDa(trilha).Count);
     }
 
-    /// <summary>A versão do conteúdo semeado, à mão (7 = antes da F3: o modo livre e a validação desligados).</summary>
-    private void VersaoDoModelo(int versao)
+    [Fact]
+    public void AFormaDoPasso_Saiu_SemARotaNemOsCampos()
     {
-        var linha = Context.PeConfiguracoes.Single(c => c.Chave == PeConfiguracao.ChaveVersaoModelo);
-        linha.Valor = versao.ToString(System.Globalization.CultureInfo.InvariantCulture);
-        Context.SaveChanges();
-        Context.ChangeTracker.Clear();
+        // A rota PUT orgaos/{orgaoId}/passos/{passoId}/detalhe não existe mais
+        var rotas = typeof(PeOrgaosController).GetMethods()
+            .SelectMany(m => m.GetCustomAttributes(typeof(HttpMethodAttribute), false).Cast<HttpMethodAttribute>())
+            .Select(a => a.Template ?? string.Empty)
+            .ToList();
+        Assert.DoesNotContain(rotas, r => r.Contains("detalhe"));
+        // A trilha não tem mais a forma em uso nem as formas oferecidas
+        var propriedades = typeof(PeTrilhaPasso).GetProperties().Select(p => p.Name).ToList();
+        Assert.DoesNotContain("Detalhe", propriedades);
+        Assert.DoesNotContain("DetalheEscolhido", propriedades);
+        Assert.DoesNotContain("OpcoesDetalhe", propriedades);
+        Assert.Null(typeof(Models.AppDbContext).GetProperty("PeOrgaosPassoDetalhe"));
     }
 }

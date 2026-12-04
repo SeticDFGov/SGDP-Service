@@ -1936,6 +1936,24 @@ namespace demanda_service.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("homologacao_sgdi_doc_id");
 
+                    b.Property<string>("NecessidadePdticCodigo")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("necessidade_pdtic_codigo");
+
+                    b.Property<string>("NecessidadePdticDescricao")
+                        .HasColumnType("text")
+                        .HasColumnName("necessidade_pdtic_descricao");
+
+                    b.Property<long?>("NecessidadePdticRegistroId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("necessidade_pdtic_registro_id");
+
+                    b.Property<string>("NecessidadePdticVersao")
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("necessidade_pdtic_versao");
+
                     b.Property<string>("NumeroContrato")
                         .IsRequired()
                         .HasMaxLength(30)
@@ -2030,6 +2048,8 @@ namespace demanda_service.Migrations
 
                     b.ToTable("pgia_contrato_ia", null, t =>
                         {
+                            t.HasCheckConstraint("ck_pgia_contrato_necessidade_pdtic", "(necessidade_pdtic_registro_id IS NULL AND necessidade_pdtic_codigo IS NULL AND necessidade_pdtic_descricao IS NULL AND necessidade_pdtic_versao IS NULL) OR (necessidade_pdtic_registro_id IS NOT NULL AND necessidade_pdtic_descricao IS NOT NULL AND necessidade_pdtic_versao IS NOT NULL)");
+
                             t.HasCheckConstraint("ck_pgia_contrato_status", "status IN ('Vigente','Suspenso','Encerrado')");
                         });
                 });
@@ -3817,6 +3837,24 @@ namespace demanda_service.Migrations
                         .HasColumnType("text")
                         .HasColumnName("natureza_decisoes");
 
+                    b.Property<string>("NecessidadePdticCodigo")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("necessidade_pdtic_codigo");
+
+                    b.Property<string>("NecessidadePdticDescricao")
+                        .HasColumnType("text")
+                        .HasColumnName("necessidade_pdtic_descricao");
+
+                    b.Property<long?>("NecessidadePdticRegistroId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("necessidade_pdtic_registro_id");
+
+                    b.Property<string>("NecessidadePdticVersao")
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("necessidade_pdtic_versao");
+
                     b.Property<long>("OrgaoId")
                         .HasColumnType("bigint")
                         .HasColumnName("orgao_id");
@@ -3909,6 +3947,8 @@ namespace demanda_service.Migrations
                             t.HasCheckConstraint("ck_pgia_sistema_escopo", "escopo_dados IN ('Somente dados públicos','Dados pessoais','Dados pessoais sensíveis','Dados sigilosos')");
 
                             t.HasCheckConstraint("ck_pgia_sistema_homologacao", "situacao_homologacao IN ('Aguardando avaliação da SGDI','Aguardando deliberação do CGTIC','Aprovado','Vetado')");
+
+                            t.HasCheckConstraint("ck_pgia_sistema_necessidade_pdtic", "(necessidade_pdtic_registro_id IS NULL AND necessidade_pdtic_codigo IS NULL AND necessidade_pdtic_descricao IS NULL AND necessidade_pdtic_versao IS NULL) OR (necessidade_pdtic_registro_id IS NOT NULL AND necessidade_pdtic_descricao IS NOT NULL AND necessidade_pdtic_versao IS NOT NULL)");
 
                             t.HasCheckConstraint("ck_pgia_sistema_origem", "origem_registro IN ('Nova iniciativa','Instrumento vigente em revisão','Outros')");
 
@@ -5811,42 +5851,6 @@ namespace demanda_service.Migrations
                     b.ToTable("pe_orgao_config", (string)null);
                 });
 
-            modelBuilder.Entity("Models.Planejamento.PeOrgaoPassoDetalhe", b =>
-                {
-                    b.Property<long>("OrgaoId")
-                        .HasColumnType("bigint")
-                        .HasColumnName("orgao_id");
-
-                    b.Property<long>("PassoId")
-                        .HasColumnType("bigint")
-                        .HasColumnName("passo_id");
-
-                    b.Property<DateTime>("AlteradoEm")
-                        .HasColumnType("timestamp with time zone")
-                        .HasColumnName("alterado_em");
-
-                    b.Property<string>("AlteradoPor")
-                        .IsRequired()
-                        .HasMaxLength(200)
-                        .HasColumnType("character varying(200)")
-                        .HasColumnName("alterado_por");
-
-                    b.Property<long>("NivelId")
-                        .HasColumnType("bigint")
-                        .HasColumnName("nivel_id");
-
-                    b.HasKey("OrgaoId", "PassoId")
-                        .HasName("pk_pe_orgao_passo_detalhe");
-
-                    b.HasIndex("NivelId")
-                        .HasDatabaseName("ix_pe_orgao_passo_detalhe_nivel");
-
-                    b.HasIndex("PassoId")
-                        .HasDatabaseName("ix_pe_orgao_passo_detalhe_passo");
-
-                    b.ToTable("pe_orgao_passo_detalhe", (string)null);
-                });
-
             modelBuilder.Entity("Models.Planejamento.PePapelUsuario", b =>
                 {
                     b.Property<Guid>("UserId")
@@ -6210,6 +6214,59 @@ namespace demanda_service.Migrations
 
                             t.HasCheckConstraint("ck_pe_pdtic_vigencia", "vigencia_inicio IS NULL OR vigencia_fim IS NULL OR vigencia_fim >= vigencia_inicio");
                         });
+                });
+
+            modelBuilder.Entity("Models.Planejamento.PePdticNaoSeAplica", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<long?>("CampoId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("campo_id");
+
+                    b.Property<DateTime>("MarcadoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("marcado_em");
+
+                    b.Property<string>("MarcadoPor")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("marcado_por");
+
+                    b.Property<long>("PdticId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("pdtic_id");
+
+                    b.Property<long>("SecaoId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("secao_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_pe_pdtic_nao_se_aplica");
+
+                    b.HasIndex("CampoId")
+                        .HasDatabaseName("ix_pe_pdtic_nao_se_aplica_campo");
+
+                    b.HasIndex("SecaoId")
+                        .HasDatabaseName("ix_pe_pdtic_nao_se_aplica_secao");
+
+                    b.HasIndex("PdticId", "CampoId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_pe_pdtic_nao_se_aplica_campo")
+                        .HasFilter("campo_id IS NOT NULL");
+
+                    b.HasIndex("PdticId", "SecaoId")
+                        .IsUnique()
+                        .HasDatabaseName("ux_pe_pdtic_nao_se_aplica_secao")
+                        .HasFilter("campo_id IS NULL");
+
+                    b.ToTable("pe_pdtic_nao_se_aplica", (string)null);
                 });
 
             modelBuilder.Entity("Models.Planejamento.PePdticPasso", b =>
@@ -7864,36 +7921,6 @@ namespace demanda_service.Migrations
                     b.Navigation("Orgao");
                 });
 
-            modelBuilder.Entity("Models.Planejamento.PeOrgaoPassoDetalhe", b =>
-                {
-                    b.HasOne("Models.Planejamento.PeNivel", "Nivel")
-                        .WithMany()
-                        .HasForeignKey("NivelId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired()
-                        .HasConstraintName("fk_pe_orgao_passo_detalhe_nivel");
-
-                    b.HasOne("Models.Pgia.PgiaOrgao", "Orgao")
-                        .WithMany()
-                        .HasForeignKey("OrgaoId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired()
-                        .HasConstraintName("fk_pe_orgao_passo_detalhe_orgao");
-
-                    b.HasOne("Models.Planejamento.PePasso", "Passo")
-                        .WithMany()
-                        .HasForeignKey("PassoId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired()
-                        .HasConstraintName("fk_pe_orgao_passo_detalhe_passo");
-
-                    b.Navigation("Nivel");
-
-                    b.Navigation("Orgao");
-
-                    b.Navigation("Passo");
-                });
-
             modelBuilder.Entity("Models.Planejamento.PePapelUsuario", b =>
                 {
                     b.HasOne("app.Models.User", "User")
@@ -7969,6 +7996,35 @@ namespace demanda_service.Migrations
                     b.Navigation("Anterior");
 
                     b.Navigation("Orgao");
+                });
+
+            modelBuilder.Entity("Models.Planejamento.PePdticNaoSeAplica", b =>
+                {
+                    b.HasOne("Models.Planejamento.PeCampo", "Campo")
+                        .WithMany()
+                        .HasForeignKey("CampoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_pe_pdtic_nao_se_aplica_campo");
+
+                    b.HasOne("Models.Planejamento.PePdtic", "Pdtic")
+                        .WithMany()
+                        .HasForeignKey("PdticId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_pe_pdtic_nao_se_aplica_pdtic");
+
+                    b.HasOne("Models.Planejamento.PeSecao", "Secao")
+                        .WithMany()
+                        .HasForeignKey("SecaoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_pe_pdtic_nao_se_aplica_secao");
+
+                    b.Navigation("Campo");
+
+                    b.Navigation("Pdtic");
+
+                    b.Navigation("Secao");
                 });
 
             modelBuilder.Entity("Models.Planejamento.PePdticPasso", b =>

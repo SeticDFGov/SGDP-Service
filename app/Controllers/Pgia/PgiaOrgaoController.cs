@@ -85,6 +85,28 @@ public class PgiaOrgaoController : ControllerBase
     }
 
     /// <summary>
+    /// Necessidades do PDTIC atual do órgão (Governança Estratégica: o em elaboração, senão o
+    /// vigente), para a ligação opcional no cadastro de sistemas e de contratos de IA. Para quem
+    /// cadastra ou edita sistemas ou contratos do órgão. Sem PDTIC, ou com as tabelas da
+    /// Governança ausentes (intervalo do deploy), 200 com a lista vazia e o motivo.
+    /// </summary>
+    [HttpGet("{orgaoId:long}/necessidades-pdtic")]
+    public async Task<IActionResult> ListarNecessidadesPdtic(long orgaoId,
+        [FromServices] IPgiaNecessidadesPdticService necessidadesPdtic)
+    {
+        var ctx = await GetContextAsync();
+        if (ctx == null) return Unauthorized();
+        if (!PodeLigarNecessidadePdtic(ctx)) return Forbid();
+        if (!_permissionService.CanAccessOrgao(ctx, orgaoId)) return Forbid();
+
+        return Ok(await necessidadesPdtic.ListarAsync(orgaoId));
+    }
+
+    private bool PodeLigarNecessidadePdtic(PgiaUserContext ctx) =>
+        _permissionService.CanCreate(ctx, PgiaResources.Sistema) || _permissionService.CanEdit(ctx, PgiaResources.Sistema)
+        || _permissionService.CanCreate(ctx, PgiaResources.Contrato) || _permissionService.CanEdit(ctx, PgiaResources.Contrato);
+
+    /// <summary>
     /// Pessoas do órgão (usuários da unidade vinculada, com dados de agente público)
     /// </summary>
     [HttpGet("{orgaoId:long}/pessoas")]

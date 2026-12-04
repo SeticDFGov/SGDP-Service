@@ -507,4 +507,18 @@ public static class PgiaDominios
             Recebida, "Em análise", Respondida, EncaminhadaDpo
         };
     }
+
+    /// <summary>
+    /// Situação da lista de necessidades do PDTIC do órgão (ligação opcional de sistemas e
+    /// contratos de IA): com PDTIC (em elaboração ou vigente), sem PDTIC, ou indisponível (as
+    /// tabelas da Governança Estratégica ainda não existem: intervalo do deploy).
+    /// </summary>
+    public static class SituacaoNecessidadesPdtic
+    {
+        public const string ComPdtic = "com_pdtic";
+        public const string SemPdtic = "sem_pdtic";
+        public const string Indisponivel = "indisponivel";
+
+        public static readonly string[] Todas = { ComPdtic, SemPdtic, Indisponivel };
+    }
 }

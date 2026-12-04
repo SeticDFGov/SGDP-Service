@@ -13,12 +13,11 @@ namespace test.planejamento;
 /// Base dos testes da E4 (PDTIC dos órgãos): a base dos referenciais (modelo inicial versão
 /// 2 carregado, SES sem nível escolhido, isto é, no Básico) com os serviços do PDTIC e dos
 /// comentários, uma equipe de órgão na SEEC e atalhos para abrir o PDTIC, incluir
-/// registros, ajustar passos, montar sistemas de IA do PGIA e textos ricos.
+/// registros, ajustar passos, montar sistemas de IA do PGIA e textos ricos (os comentários saíram em 2026-12-03).
 /// </summary>
 public abstract class PePdticTestBase : PeReferenciaisTestBase
 {
     protected readonly PePdticService Pdtics;
-    protected readonly PeComentarioService Comentarios;
     // O documento (E5) e o caminho da aprovação (E7), que gera o PDF enviado ao CGTIC
     protected readonly PeDocumentoService Documentos;
     protected readonly PePdticAprovacaoService Aprovacao;
@@ -31,7 +30,6 @@ public abstract class PePdticTestBase : PeReferenciaisTestBase
     protected PePdticTestBase()
     {
         Pdtics = new PePdticService(Context, Registros, Permissoes);
-        Comentarios = new PeComentarioService(Context, Permissoes);
         Documentos = new PeDocumentoService(Context, Registros, Permissoes);
         Aprovacao = new PePdticAprovacaoService(Context, Registros, Permissoes, Pdtics, Documentos);
         Acompanhamento = new PeAcompanhamentoService(Context, Registros, Permissoes, Documentos);
@@ -98,7 +96,7 @@ public abstract class PePdticTestBase : PeReferenciaisTestBase
     /// <summary>Um documento do TipTap com os nós dados no topo.</summary>
     protected static object Doc(params object[] nos) => new { type = "doc", content = nos };
 
-    protected PePdticController ControladorPdtic(User user) => new(Pdtics, Comentarios, Planilhas, Permissoes, Aprovacao)
+    protected PePdticController ControladorPdtic(User user) => new(Pdtics, Planilhas, Permissoes, Aprovacao)
     {
         ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext { User = Principal(user) } }
     };

@@ -13,11 +13,23 @@ namespace service.Pgia;
 public class PgiaContratoService : IPgiaContratoService
 {
     private readonly IPgiaContratoRepositorio _repositorio;
+    private readonly IPgiaNecessidadesPdticService? _necessidadesPdtic;
 
-    public PgiaContratoService(IPgiaContratoRepositorio repositorio)
+    /// <param name="necessidadesPdtic">
+    /// Leitura das necessidades do PDTIC, para a ligação opcional (sempre injetada pela DI; os
+    /// testes que não tratam da ligação constroem o serviço sem ela).
+    /// </param>
+    public PgiaContratoService(IPgiaContratoRepositorio repositorio, IPgiaNecessidadesPdticService? necessidadesPdtic = null)
     {
         _repositorio = repositorio;
+        _necessidadesPdtic = necessidadesPdtic;
     }
+
+    /// <summary>Ligação opcional com a necessidade do PDTIC do mesmo órgão (ausente = não muda; nulo = tira).</summary>
+    private Task AplicarNecessidadePdticAsync(PgiaContratoIa contrato, PgiaContratoCreateDTO dto) =>
+        PgiaNecessidadesPdticService.AplicarLigacaoAsync(contrato, dto.NecessidadePdticIdInformada, dto.NecessidadePdticId,
+            registroId => (_necessidadesPdtic ?? throw new InvalidOperationException("Leitura das necessidades do PDTIC não configurada."))
+                .ResolverAsync(registroId, contrato.OrgaoId));
 
     // ── Contratos ─────────────────────────────────────────────────────────────
 
@@ -50,6 +62,7 @@ public class PgiaContratoService : IPgiaContratoService
             CriadoPor = ctx.Email
         };
         AplicarDadosContrato(contrato, dto, sistema);
+        await AplicarNecessidadePdticAsync(contrato, dto);
 
         _repositorio.AddContrato(contrato);
         await _repositorio.SaveChangesAsync();
@@ -66,6 +79,7 @@ public class PgiaContratoService : IPgiaContratoService
         var sistema = await ValidarContratoAsync(dto, contrato.OrgaoId);
 
         AplicarDadosContrato(contrato, dto, sistema);
+        await AplicarNecessidadePdticAsync(contrato, dto);
         contrato.AlteradoEm = DateTime.UtcNow;
         contrato.AlteradoPor = ctx.Email;
 
@@ -362,6 +376,10 @@ public class PgiaContratoService : IPgiaContratoService
             SlaDisponibilidade = c.SlaDisponibilidade,
             SlaPenalidades = c.SlaPenalidades,
             ConformeGuiaContratacoes = c.ConformeGuiaContratacoes,
+            NecessidadePdticId = c.NecessidadePdticRegistroId,
+            NecessidadePdticCodigo = c.NecessidadePdticCodigo,
+            NecessidadePdticDescricao = c.NecessidadePdticDescricao,
+            NecessidadePdticVersao = c.NecessidadePdticVersao,
             CriadoEm = c.CriadoEm
         };
     }

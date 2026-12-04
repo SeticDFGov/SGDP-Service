@@ -93,7 +93,7 @@ public class PePainelSgdiTest : PePaineisTestBase
             painel.PorSituacao.Select(s => s.Rotulo));
 
         // SEDUH no 1.1 (etapa 1) e SEJUS no 2.1 (etapa 2); as três etapas da elaboração sempre aparecem
-        Assert.Equal(new[] { (1, "Prepare o PDTIC", 1), (2, "Faça o diagnóstico", 1), (3, "Planeje", 0) },
+        Assert.Equal(new[] { (1, "Preparar o PDTIC", 1), (2, "Fazer o diagnóstico", 1), (3, "Planejar", 0) },
             painel.EmElaboracaoPorEtapa.Select(e => (e.Etapa, e.Titulo, e.Quantidade)));
 
         Assert.Equal(new[] { ("Básico", 10), ("Intermediário", 0), ("Avançado", 1) }, painel.PorNivel.Select(n => (n.Nome, n.Quantidade)));
@@ -238,7 +238,6 @@ public class PePainelSgdiTest : PePaineisTestBase
         var seec = await AbrirSeecAsync();
         await IncluirNoPdticAsync(seec.Id, "abrangencia", new { tipo_abrangencia = "todo_com_vinculadas", vigencia_inicio = "2026-01-01", vigencia_fim = "2027-12-31", periodicidade_revisao = "anual" },
             user: UserOrgaoSeec);
-        await Comentarios.CriarAsync(seec.Id, new PeComentarioCriarDTO { PassoId = Passo("preparacao.equipe").Id, Texto = "Preencha o dicionário." }, await Sgdi());
         var extra = NovoOrgao("SEDES");
         await AbrirPdticAsync(extra);
 

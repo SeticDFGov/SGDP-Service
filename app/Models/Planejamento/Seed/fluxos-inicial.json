@@ -67,9 +67,6 @@
           { "Id": "t4", "Tipo": "tarefa", "RaiaId": "r2", "Nome": "Consolidar os documentos de referência", "Artefatos": ["Lista dos documentos de referência"] },
           { "Id": "t5", "Tipo": "tarefa", "RaiaId": "r2", "Nome": "Identificar as estratégias da organização", "Artefatos": ["Lista das estratégias da organização"] },
           { "Id": "t6", "Tipo": "tarefa", "RaiaId": "r2", "Nome": "Identificar os princípios e as diretrizes", "Artefatos": ["Lista dos princípios e diretrizes", "Inventário de necessidades (parcial)"] },
-          { "Id": "t7", "Tipo": "tarefa", "RaiaId": "r2", "Nome": "Elaborar o plano de trabalho", "Artefatos": ["Plano de trabalho (PT-PDTIC)"] },
-          { "Id": "t8", "Tipo": "tarefa", "RaiaId": "r1", "Nome": "Aprovar o plano de trabalho", "Artefatos": ["PT-PDTIC aprovado"] },
-          { "Id": "d1", "Tipo": "decisao", "RaiaId": "r1", "Nome": "Plano de trabalho aprovado?" },
           { "Id": "fim", "Tipo": "fim", "RaiaId": "r1", "Nome": "" }
         ],
         "Ligacoes": [
@@ -79,13 +76,44 @@
           { "Id": "l4", "De": "t3", "Para": "t4" },
           { "Id": "l5", "De": "t4", "Para": "t5" },
           { "Id": "l6", "De": "t5", "Para": "t6" },
-          { "Id": "l7", "De": "t6", "Para": "t7" },
-          { "Id": "l8", "De": "t7", "Para": "t8" },
-          { "Id": "l9", "De": "t8", "Para": "d1" },
-          { "Id": "l10", "De": "d1", "Para": "fim", "Rotulo": "Sim" },
-          { "Id": "l11", "De": "d1", "Para": "t7", "Rotulo": "Não" }
+          { "Id": "l7", "De": "t6", "Para": "fim" }
         ]
-      }
+      },
+      "antes": [
+        {
+          "PrefixoNumeracao": "1",
+          "Raias": [
+            { "Id": "r1", "Nome": "{nomes.comite}", "Ordem": 1 },
+            { "Id": "r2", "Nome": "{nomes.equipe}", "Ordem": 2 }
+          ],
+          "Elementos": [
+            { "Id": "ini", "Tipo": "inicio", "RaiaId": "r1", "Nome": "" },
+            { "Id": "t1", "Tipo": "tarefa", "RaiaId": "r1", "Nome": "Definir a abrangência e o período do PDTIC" },
+            { "Id": "t2", "Tipo": "tarefa", "RaiaId": "r1", "Nome": "Definir a equipe de elaboração", "Artefatos": ["Portaria de designação da equipe"] },
+            { "Id": "t3", "Tipo": "tarefa", "RaiaId": "r2", "Nome": "Descrever a metodologia de elaboração" },
+            { "Id": "t4", "Tipo": "tarefa", "RaiaId": "r2", "Nome": "Consolidar os documentos de referência", "Artefatos": ["Lista dos documentos de referência"] },
+            { "Id": "t5", "Tipo": "tarefa", "RaiaId": "r2", "Nome": "Identificar as estratégias da organização", "Artefatos": ["Lista das estratégias da organização"] },
+            { "Id": "t6", "Tipo": "tarefa", "RaiaId": "r2", "Nome": "Identificar os princípios e as diretrizes", "Artefatos": ["Lista dos princípios e diretrizes", "Inventário de necessidades (parcial)"] },
+            { "Id": "t7", "Tipo": "tarefa", "RaiaId": "r2", "Nome": "Elaborar o plano de trabalho", "Artefatos": ["Plano de trabalho (PT-PDTIC)"] },
+            { "Id": "t8", "Tipo": "tarefa", "RaiaId": "r1", "Nome": "Aprovar o plano de trabalho", "Artefatos": ["PT-PDTIC aprovado"] },
+            { "Id": "d1", "Tipo": "decisao", "RaiaId": "r1", "Nome": "Plano de trabalho aprovado?" },
+            { "Id": "fim", "Tipo": "fim", "RaiaId": "r1", "Nome": "" }
+          ],
+          "Ligacoes": [
+            { "Id": "l1", "De": "ini", "Para": "t1" },
+            { "Id": "l2", "De": "t1", "Para": "t2" },
+            { "Id": "l3", "De": "t2", "Para": "t3" },
+            { "Id": "l4", "De": "t3", "Para": "t4" },
+            { "Id": "l5", "De": "t4", "Para": "t5" },
+            { "Id": "l6", "De": "t5", "Para": "t6" },
+            { "Id": "l7", "De": "t6", "Para": "t7" },
+            { "Id": "l8", "De": "t7", "Para": "t8" },
+            { "Id": "l9", "De": "t8", "Para": "d1" },
+            { "Id": "l10", "De": "d1", "Para": "fim", "Rotulo": "Sim" },
+            { "Id": "l11", "De": "d1", "Para": "t7", "Rotulo": "Não" }
+          ]
+        }
+      ]
     },
     {
       "chave": "diagnostico",

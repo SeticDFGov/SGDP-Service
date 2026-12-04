@@ -522,7 +522,8 @@ public class PeArvoreMetaResponse
 /// <summary>
 /// GET orgaos/{id}/resumo: tudo do órgão numa resposta. O Pdtic é o de referência (a versão
 /// vigente; sem ela, a da elaboração; sem as duas, a mais recente, encerrada); o andamento, o
-/// próximo passo, o "não se aplica", os comentários abertos e as aprovações são dele; a
+/// próximo passo, o "não se aplica" (dos passos e, desde 2026-12-03, das seções e dos campos) e as
+/// aprovações são dele (os comentários abertos saíram em 2026-12-03); a
 /// conformidade é a linha do órgão; os ciclos são os do PDTIC vigente (a lista da E7); as
 /// deliberações, os documentos e as inadimplências são de todas as versões do órgão.
 /// </summary>
@@ -544,7 +545,8 @@ public class PeOrgaoResumoResponse
 
     public List<PeOrgaoNaoSeAplicaResponse> NaoSeAplica { get; set; } = new();
 
-    public List<PeOrgaoComentarioAbertoResponse> ComentariosAbertos { get; set; } = new();
+    // Desde 2026-12-03: as seções e os campos marcados "não se aplica" (o ComentariosAbertos saiu)
+    public List<PeOrgaoNaoSeAplicaItemResponse> NaoSeAplicaItens { get; set; } = new();
 
     public List<PeOrgaoAprovacaoResponse> Aprovacoes { get; set; } = new();
 
@@ -655,20 +657,26 @@ public class PeOrgaoNaoSeAplicaResponse
     public string MarcadoPorNome { get; set; } = string.Empty;
 }
 
-public class PeOrgaoComentarioAbertoResponse
+/// <summary>Uma seção (CampoChave nulo) ou um campo marcado "não se aplica" no PDTIC (desde 2026-12-03).</summary>
+public class PeOrgaoNaoSeAplicaItemResponse
 {
-    public long Id { get; set; }
+    public string PassoNumero { get; set; } = string.Empty;
 
-    public long PassoId { get; set; }
+    public string PassoTitulo { get; set; } = string.Empty;
 
-    // Nulo quando o passo saiu da trilha do órgão
-    public string? PassoNumero { get; set; }
+    public string SecaoChave { get; set; } = string.Empty;
 
-    public string Texto { get; set; } = string.Empty;
+    public string SecaoTitulo { get; set; } = string.Empty;
 
-    public string AutorNome { get; set; } = string.Empty;
+    public string? CampoChave { get; set; }
 
-    public DateTime CriadoEm { get; set; }
+    public string? CampoRotulo { get; set; }
+
+    public DateTime MarcadoEm { get; set; }
+
+    public string MarcadoPor { get; set; } = string.Empty;
+
+    public string MarcadoPorNome { get; set; } = string.Empty;
 }
 
 /// <summary>Uma decisão registrada num passo de aprovação (ou na aprovação do SGTIC, no passo do envio).</summary>

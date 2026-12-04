@@ -25,16 +25,17 @@ public class PeF1CarregadorTest
         var seed = PeCarregadorModelo.LerSeed();
         var campos = CamposDoSeed(seed).ToList();
 
-        // Desde a revisão de 2026-10-20, o JSON está na versão 9 (os passos juntados); os "antes" e as regras novas são os da 7
-        Assert.Equal(PeCarregadorModelo.VersaoDaReestruturacao, seed.Versao);
+        // Desde 2026-12-03, o JSON está na versão 10 (as considerações da SBGP); os "antes" e as regras novas são os da 7
+        Assert.Equal(PeCarregadorModelo.VersaoDasConsideracoes, seed.Versao);
         Assert.Single(seed.Etapas.SelectMany(e => e.Passos), p => p.Antes != null);
-        // A sigla do órgão e a ajuda de "Quem decidiu" nas cinco aprovações
-        Assert.Equal(6, campos.Count(c => c.Antes != null));
-        // 11 datas que não podem ser futuras, 10 processos SEI e 2 endereços
-        Assert.Equal(11, campos.Count(c => Tem(c.Config, "naoFutura")));
-        Assert.Equal(12, campos.Count(c => Tem(c.Config, "formato")));
-        Assert.Equal(23, campos.Count(c => TemChaveNova(c.Config)));
-        Assert.Single(BlocosDoSeed(PeDocSeed.Ler()), b => b.Antes != null);
+        // A sigla do órgão e a ajuda de "Quem decidiu" nas quatro aprovações (desde a versão 10, sem a do plano de trabalho)
+        Assert.Equal(5, campos.Count(c => c.Antes != null));
+        // 10 datas que não podem ser futuras, 9 processos SEI e 2 endereços (a aprovação do plano de trabalho saiu na versão 10)
+        Assert.Equal(10, campos.Count(c => Tem(c.Config, "naoFutura")));
+        Assert.Equal(11, campos.Count(c => Tem(c.Config, "formato")));
+        Assert.Equal(21, campos.Count(c => TemChaveNova(c.Config)));
+        // A capa do RA (versão 7) e, desde a versão 10, o texto da metodologia do PDTIC
+        Assert.Equal(2, BlocosDoSeed(PeDocSeed.Ler()).Count(b => b.Antes != null));
     }
 
     [Fact]
@@ -62,12 +63,14 @@ public class PeF1CarregadorTest
         var seed = PeCarregadorModelo.LerSeed();
         Assert.True(resultado.Executou);
         // Desde a versão 9, a carga vai direto à 9 (com as correções da 7)
-        Assert.Equal((PeCarregadorModelo.VersaoDoAcompanhamento, PeCarregadorModelo.VersaoDaReestruturacao),
+        Assert.Equal((PeCarregadorModelo.VersaoDoAcompanhamento, PeCarregadorModelo.VersaoDasConsideracoes),
             (resultado.VersaoAnterior, resultado.Versao));
         Assert.Equal(0, resultado.Niveis + resultado.Etapas + resultado.Passos + resultado.Secoes + resultado.Campos + resultado.Opcoes
                         + resultado.Documentos + resultado.Capitulos + resultado.Blocos + resultado.Fluxos + resultado.Registros);
-        // 1 passo, 6 campos com "antes", 23 campos com regra nova e a capa do RA
-        Assert.Equal(31, resultado.Correcoes);
+        // 1 passo, 6 campos com "antes", 23 campos com regra nova e a capa do RA, menos os 3 da aprovação do plano de
+        // trabalho, que saiu na versão 10 (a ajuda de "Quem decidiu", a data e o SEI), e mais o texto da metodologia
+        // no documento (os "antes" da versão 10)
+        Assert.Equal(29, resultado.Correcoes);
 
         await using var depois = new AppDbContext(banco.Opcoes);
         var passo = Passo(depois, PassoDoCiclo);
@@ -136,7 +139,7 @@ public class PeF1CarregadorTest
             resultado = await new PeCarregadorModelo(carga).CarregarAsync();
 
         // A ajuda de "Quem decidiu" do inventário e a capa do RA ficaram de fora das correções da 7
-        Assert.Equal(29, resultado.Correcoes);
+        Assert.Equal(27, resultado.Correcoes);
         // Desde a versão 9, os textos do sistema voltam aos do JSON (o título do passo e a ajuda que o
         // administrador mudou); o config, a largura e a capa do RA (documento) não são texto do modelo
         Assert.Equal(2, resultado.Textos);
@@ -150,8 +153,6 @@ public class PeF1CarregadorTest
 
         var inventario = CamposComSecao(seed).Single(x => x.Secao == "aprovacao_inventario" && x.Campo.Chave == "instancia").Campo;
         Assert.Equal(inventario.Ajuda, Campo(depois, "aprovacao_inventario", "instancia").Ajuda);
-        Assert.Equal("Em geral, o SGTIC. Mude se outra instância decidiu.",
-            Campo(depois, "aprovacao_plano_trabalho", "instancia").Ajuda);
 
         // O limite que o administrador escolheu fica; a largura, que ninguém mudou, passa à de hoje
         var sigla = Campo(depois, "nomes", "sigla_orgao");

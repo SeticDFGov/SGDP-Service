@@ -51,12 +51,15 @@ public class PeModeloController : ControllerBase
     /// <summary>
     /// A trilha resolvida de um órgão: só o que está ligado para ele, na ordem e numerado
     /// pela posição. Papel de órgão: o próprio órgão (sem orgaoId = o dele). Papéis globais
-    /// e admin geral: qualquer órgão (orgaoId obrigatório, a menos que a pessoa tenha um).
+    /// e admin geral: qualquer órgão (orgaoId obrigatório, a menos que a pessoa tenha um). Desde
+    /// 2026-12-03, com pdticId: o passo a passo do órgão daquele PDTIC (quem vê o órgão; o orgaoId
+    /// é ignorado), com o NaoSeAplica de cada seção e de cada campo.
     /// </summary>
     [HttpGet("trilha")]
-    public Task<IActionResult> Trilha([FromQuery] long? orgaoId) =>
+    public Task<IActionResult> Trilha([FromQuery] long? orgaoId, [FromQuery] long? pdticId) =>
         Executar(_permissoes.PodeLerModelo, async ctx =>
         {
+            if (pdticId != null) return Ok(await _service.TrilhaDoPdticAsync(pdticId.Value, ctx, _permissoes));
             long alvo;
             if (orgaoId != null)
             {

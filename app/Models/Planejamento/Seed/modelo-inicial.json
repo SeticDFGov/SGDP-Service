@@ -1,35 +1,36 @@
 {
-  "versao": 9,
+  "versao": 10,
   "niveis": [
     {
       "codigo": "basico",
       "nome": "Básico",
-      "descricao": "Para o órgão que está começando: o mínimo do decreto, com os campos essenciais de cada conteúdo."
+      "descricao": "O mínimo do decreto: os nove conteúdos do art. 12, § 2º, com os campos essenciais de cada um."
     },
     {
       "codigo": "intermediario",
       "nome": "Intermediário",
-      "descricao": "Para o órgão que já planeja a TIC: acrescenta o diagnóstico completo, a priorização pela matriz GUT, o monitoramento com indicadores e a avaliação intermediária."
+      "descricao": "Acrescenta ao Básico o diagnóstico completo, a priorização pela matriz GUT, o monitoramento com indicadores e a avaliação intermediária."
     },
     {
       "codigo": "avancado",
       "nome": "Avançado",
-      "descricao": "Para o órgão maduro: segue o Guia de PDTIC do SISP por inteiro, com plano de trabalho, aprovações intermediárias e todos os campos de cada conteúdo."
+      "descricao": "Acrescenta ao Intermediário as aprovações intermediárias e todos os campos de cada conteúdo."
     }
   ],
   "configuracoes": {"periodicidade_monitoramento_padrao": "trimestral", "prazo_fechamento_ciclo_dias": 15, "dias_avaliacao_final": 90, "modo_niveis": "livre"},
   "etapas": [
     {
       "chave": "preparacao",
-      "titulo": "Prepare o PDTIC",
+      "titulo": "Preparar o PDTIC",
       "referenciaGuia": "atividades 1.1 a 1.8",
-      "descricao": "Abrangência e nomes, equipe, método de trabalho, estratégias e princípios.",
+      "descricao": "Escopo, nomenclaturas, SGTIC e equipe, metodologia, estratégias e princípios.",
       "passos": [
         {
           "chave": "preparacao.abrangencia",
-          "titulo": "Defina o escopo e os nomes",
+          "titulo": "Definir o escopo e as nomenclaturas",
           "tipo": "dados",
-          "referenciaGuia": "1.1",
+          "referenciaGuia": "1.1 e 1.2",
+          "baseLegal": "art. 8º, §§ 1º e 2º",
           "aceitaNaoSeAplica": false,
           "niveis": "obrigatorio",
           "oQueFazer": "",
@@ -70,8 +71,7 @@
                 {
                   "chave": "vigencia_fim",
                   "rotulo": "Fim da vigência",
-                  "tipo": "data",
-                  "ajuda": "O guia sugere de 2 a 4 anos: perto de 2 para o órgão que está começando e perto de 4 para o mais maduro."
+                  "tipo": "data"
                 },
                 {
                   "chave": "periodicidade_revisao",
@@ -88,7 +88,7 @@
             },
             {
               "chave": "nomes",
-              "titulo": "Nomes do órgão",
+              "titulo": "Nomenclaturas",
               "tipo": "formulario",
               "niveis": "obrigatorio",
               "ajuda": "O documento e os fluxos usam estes nomes. Troque aqui e muda em todo lugar.",
@@ -110,7 +110,7 @@
                   "chave": "equipe_acompanhamento",
                   "rotulo": "Nome da equipe de acompanhamento",
                   "tipo": "texto_curto",
-                  "niveis": {"basico": "opcional", "intermediario": "obrigatorio", "avancado": "obrigatorio"}
+                  "niveis": "opcional"
                 },
                 {
                   "chave": "autoridade_cargo",
@@ -145,19 +145,7 @@
                   "ajuda": "Imagem PNG ou JPEG de até 5 MB. Ela vai na capa do documento do PDTIC."
                 }
               ]
-            }
-          ]
-        },
-        {
-          "chave": "preparacao.equipe",
-          "titulo": "Registre o SGTIC e a equipe",
-          "tipo": "dados",
-          "referenciaGuia": "1.2",
-          "baseLegal": "art. 8º, §§ 1º e 2º",
-          "aceitaNaoSeAplica": false,
-          "niveis": "obrigatorio",
-          "oQueFazer": "",
-          "secoes": [
+            },
             {
               "chave": "sgtic",
               "titulo": "Forma e ato do SGTIC",
@@ -335,12 +323,12 @@
         },
         {
           "chave": "preparacao.metodologia",
-          "titulo": "Planeje a elaboração",
+          "titulo": "Planejar a elaboração",
           "tipo": "dados",
-          "referenciaGuia": "1.3, 1.7 e 1.8",
+          "referenciaGuia": "1.3",
           "aceitaNaoSeAplica": true,
           "niveis": "obrigatorio",
-          "oQueFazer": "Ajuste o fluxo de elaboração do guia ao jeito do órgão.",
+          "oQueFazer": "Ajuste o fluxo de elaboração do guia à realidade do órgão.",
           "secoes": [
             {
               "chave": "metodologia",
@@ -349,23 +337,12 @@
               "niveis": "obrigatorio",
               "campos": [
                 {
-                  "chave": "metodologia_adotada",
-                  "rotulo": "Modelo adotado",
-                  "tipo": "lista",
-                  "principal": true,
-                  "opcoes": [
-                    {"valor": "guia_sisp", "rotulo": "Guia de PDTIC do SISP e as orientações da SGDI"},
-                    {"valor": "guia_adaptado", "rotulo": "Guia de PDTIC do SISP adaptado ao órgão"},
-                    {"valor": "outro_modelo", "rotulo": "Outro modelo de PDTIC"},
-                    {"valor": "modelo_proprio", "rotulo": "Modelo próprio do órgão"}
-                  ]
-                },
-                {
                   "chave": "descricao",
-                  "rotulo": "Descrição",
+                  "rotulo": "Descrição da metodologia",
                   "tipo": "texto_longo",
-                  "niveis": {"basico": "desligado", "intermediario": "obrigatorio", "avancado": "obrigatorio"},
-                  "ajuda": "As fases, os pontos de aprovação e as boas práticas usadas."
+                  "principal": true,
+                  "niveis": "obrigatorio",
+                  "ajuda": "As fases, os pontos de aprovação, as boas práticas e os métodos usados."
                 },
                 {
                   "chave": "tecnicas",
@@ -381,152 +358,6 @@
                     {"valor": "historico_demandas", "rotulo": "Histórico de demandas da TIC"},
                     {"valor": "outras", "rotulo": "Outras"}
                   ]
-                },
-                {
-                  "chave": "metodos_complementares",
-                  "rotulo": "Métodos complementares",
-                  "tipo": "texto_longo",
-                  "niveis": {"basico": "desligado", "intermediario": "desligado", "avancado": "opcional"},
-                  "ajuda": "Por exemplo: BSC, COBIT ou ITIL, para órgãos mais maduros."
-                }
-              ]
-            },
-            {
-              "chave": "plano_trabalho",
-              "titulo": "Plano de trabalho",
-              "tipo": "formulario",
-              "niveis": {"basico": "desligado", "intermediario": "desligado", "avancado": "obrigatorio"},
-              "ajuda": "O plano do projeto de elaboração do PDTIC. O modelo está no Anexo III do guia.",
-              "campos": [
-                {"chave": "objetivo", "rotulo": "Objetivo", "tipo": "texto_longo", "niveis": "obrigatorio", "principal": true},
-                {"chave": "justificativa", "rotulo": "Justificativa", "tipo": "texto_longo", "niveis": "obrigatorio"},
-                {"chave": "contexto", "rotulo": "Contexto da unidade de TIC", "tipo": "texto_longo", "niveis": "opcional"},
-                {"chave": "premissas_restricoes", "rotulo": "Premissas e restrições", "tipo": "texto_longo", "niveis": "obrigatorio"}
-              ]
-            },
-            {
-              "chave": "partes_interessadas",
-              "titulo": "Partes interessadas",
-              "tipo": "tabela",
-              "niveis": {"basico": "desligado", "intermediario": "desligado", "avancado": "opcional"},
-              "campos": [
-                {
-                  "chave": "nome",
-                  "rotulo": "Nome",
-                  "tipo": "texto_curto",
-                  "principal": true,
-                  "niveis": "obrigatorio",
-                  "largura": "larga"
-                },
-                {
-                  "chave": "orgao",
-                  "rotulo": "Órgão ou unidade",
-                  "tipo": "texto_curto",
-                  "niveis": "opcional",
-                  "largura": "media"
-                },
-                {"chave": "cargo", "rotulo": "Cargo", "tipo": "texto_curto", "niveis": "opcional", "largura": "media"}
-              ]
-            },
-            {
-              "chave": "cronograma_elaboracao",
-              "titulo": "Cronograma",
-              "tipo": "tabela",
-              "niveis": {"basico": "desligado", "intermediario": "desligado", "avancado": "obrigatorio"},
-              "ajuda": "O modelo está no Anexo IV do guia.",
-              "campos": [
-                {"chave": "atividade", "rotulo": "Atividade", "tipo": "texto_curto", "niveis": "obrigatorio", "principal": true, "largura": "larga"},
-                {"chave": "responsavel", "rotulo": "Responsável", "tipo": "texto_curto", "niveis": "obrigatorio", "largura": "media"},
-                {"chave": "inicio", "rotulo": "Início", "tipo": "data", "niveis": "obrigatorio", "largura": "estreita"},
-                {"chave": "termino", "rotulo": "Término", "tipo": "data", "niveis": "obrigatorio", "largura": "estreita"},
-                {
-                  "chave": "predecessoras",
-                  "rotulo": "Vem depois de",
-                  "tipo": "ligacao_secao",
-                  "niveis": "opcional",
-                  "largura": "media",
-                  "config": {"secao": "cronograma_elaboracao", "multipla": true}
-                }
-              ]
-            },
-            {
-              "chave": "aprovacao_plano_trabalho",
-              "titulo": "Aprovação do plano de trabalho",
-              "tipo": "formulario",
-              "niveis": {"basico": "desligado", "intermediario": "desligado", "avancado": "obrigatorio"},
-              "campos": [
-                {
-                  "chave": "decisao",
-                  "rotulo": "Decisão",
-                  "tipo": "lista",
-                  "niveis": "obrigatorio",
-                  "principal": true,
-                  "largura": "media",
-                  "opcoes": [
-                    {"valor": "aprovado", "rotulo": "Aprovado", "cor": "verde"},
-                    {"valor": "devolvido", "rotulo": "Devolvido para ajustes", "cor": "amarelo"}
-                  ]
-                },
-                {"chave": "data", "rotulo": "Data da decisão", "tipo": "data", "niveis": "obrigatorio", "largura": "estreita", "config": {"naoFutura": true}},
-                {
-                  "chave": "instancia",
-                  "rotulo": "Quem decidiu",
-                  "tipo": "lista",
-                  "niveis": "opcional",
-                  "largura": "media",
-                  "ajuda": "Em geral, o SGTIC. Mude se outra instância decidiu.",
-                  "antes": {"ajuda": ["Em geral, o SGTIC. Mude quando outra instância decidiu."]},
-                  "opcoes": [
-                    {"valor": "sgtic", "rotulo": "SGTIC (comitê interno de TIC)"},
-                    {"valor": "autoridade_maxima", "rotulo": "Autoridade máxima do órgão"},
-                    {"valor": "outra", "rotulo": "Outra instância"}
-                  ]
-                },
-                {
-                  "chave": "ato_tipo",
-                  "rotulo": "Tipo do ato",
-                  "tipo": "lista",
-                  "niveis": "opcional",
-                  "largura": "media",
-                  "opcoes": [
-                    {"valor": "ata", "rotulo": "Ata de reunião"},
-                    {"valor": "resolucao", "rotulo": "Resolução"},
-                    {"valor": "portaria", "rotulo": "Portaria"},
-                    {"valor": "despacho", "rotulo": "Despacho"},
-                    {"valor": "outro", "rotulo": "Outro"}
-                  ]
-                },
-                {
-                  "chave": "ato_numero",
-                  "rotulo": "Número do ato",
-                  "tipo": "texto_curto",
-                  "niveis": "opcional",
-                  "largura": "estreita"
-                },
-                {
-                  "chave": "sei",
-                  "rotulo": "Processo SEI",
-                  "tipo": "texto_curto",
-                  "niveis": "opcional",
-                  "largura": "media",
-                  "config": {"max": 30, "formato": "sei"}
-                },
-                {
-                  "chave": "documento",
-                  "rotulo": "Documento",
-                  "tipo": "arquivo",
-                  "niveis": "opcional",
-                  "noDocumento": false,
-                  "naPlanilha": false,
-                  "config": {"tipos": ["pdf"], "maxMb": 25}
-                },
-                {
-                  "chave": "observacao",
-                  "rotulo": "Observação",
-                  "tipo": "texto_longo",
-                  "niveis": "opcional",
-                  "largura": "larga",
-                  "ajuda": "Se devolveu, diga o que precisa ser ajustado."
                 }
               ]
             }
@@ -534,7 +365,7 @@
         },
         {
           "chave": "preparacao.estrategias",
-          "titulo": "Liste referências e estratégias",
+          "titulo": "Listar as referências e as estratégias",
           "tipo": "dados",
           "referenciaGuia": "1.4 e 1.5",
           "baseLegal": "art. 9º, § 1º, do Decreto nº 48.899/2026",
@@ -664,7 +495,7 @@
         },
         {
           "chave": "preparacao.principios",
-          "titulo": "Escolha princípios e diretrizes",
+          "titulo": "Escolher os princípios e as diretrizes",
           "tipo": "dados",
           "referenciaGuia": "1.6",
           "baseLegal": "art. 4º",
@@ -720,13 +551,13 @@
     },
     {
       "chave": "diagnostico",
-      "titulo": "Faça o diagnóstico",
+      "titulo": "Fazer o diagnóstico",
       "referenciaGuia": "atividades 2.1 a 2.14",
       "descricao": "Onde a TIC do órgão está hoje: referencial, organização, ativos, SWOT e necessidades.",
       "passos": [
         {
           "chave": "diagnostico.pdtic-anterior",
-          "titulo": "Analise o PDTIC anterior",
+          "titulo": "Analisar o PDTIC anterior",
           "tipo": "dados",
           "referenciaGuia": "2.1",
           "aceitaNaoSeAplica": true,
@@ -760,7 +591,7 @@
         },
         {
           "chave": "diagnostico.referencial-estrategico",
-          "titulo": "Descreva o referencial estratégico da TIC",
+          "titulo": "Descrever o referencial estratégico da TIC",
           "tipo": "dados",
           "referenciaGuia": "2.2",
           "aceitaNaoSeAplica": true,
@@ -822,7 +653,7 @@
         },
         {
           "chave": "diagnostico.ambiente-tecnologico",
-          "titulo": "Descreva a organização e a capacidade da TIC",
+          "titulo": "Descrever a organização e a capacidade da TIC",
           "tipo": "dados",
           "referenciaGuia": "2.3 e 2.5",
           "baseLegal": "art. 12, § 2º, I",
@@ -951,7 +782,7 @@
         },
         {
           "chave": "diagnostico.ativos",
-          "titulo": "Liste as soluções e os ativos de TIC",
+          "titulo": "Listar as soluções e os ativos de TIC",
           "tipo": "dados",
           "referenciaGuia": "Anexo X, item 19",
           "baseLegal": "art. 12, § 2º, II",
@@ -1065,7 +896,7 @@
         },
         {
           "chave": "diagnostico.swot",
-          "titulo": "Faça a análise SWOT da TIC",
+          "titulo": "Fazer a análise SWOT da TIC",
           "tipo": "dados",
           "referenciaGuia": "2.4",
           "baseLegal": "art. 12, § 2º, I",
@@ -1122,7 +953,7 @@
         },
         {
           "chave": "diagnostico.necessidades-tic",
-          "titulo": "Levante as necessidades",
+          "titulo": "Levantar as necessidades",
           "tipo": "dados",
           "referenciaGuia": "2.6 a 2.14",
           "baseLegal": "art. 12, § 2º, III, e art. 9º, § 1º, do Decreto nº 48.899/2026",
@@ -1457,7 +1288,7 @@
         },
         {
           "chave": "diagnostico.sistemas-ia",
-          "titulo": "Confira os sistemas de IA e planeje aquisições",
+          "titulo": "Conferir os sistemas de IA e planejar as aquisições",
           "tipo": "dados",
           "baseLegal": "art. 12, § 2º, VIII",
           "inciso": "VIII",
@@ -1528,13 +1359,13 @@
     },
     {
       "chave": "planejamento",
-      "titulo": "Planeje",
+      "titulo": "Planejar",
       "referenciaGuia": "atividades 3.1 a 3.10",
       "descricao": "Prioridades, metas, ações, contratações, recursos e riscos, e depois o documento, a aprovação e a publicação.",
       "passos": [
         {
           "chave": "planejamento.criterios-priorizacao",
-          "titulo": "Confirme os critérios de priorização",
+          "titulo": "Confirmar os critérios de priorização",
           "tipo": "dados",
           "referenciaGuia": "3.1",
           "aceitaNaoSeAplica": true,
@@ -1562,7 +1393,7 @@
         },
         {
           "chave": "planejamento.priorizacao",
-          "titulo": "Priorize as necessidades",
+          "titulo": "Priorizar as necessidades",
           "tipo": "dados",
           "referenciaGuia": "3.2",
           "aceitaNaoSeAplica": true,
@@ -1589,7 +1420,7 @@
         },
         {
           "chave": "planejamento.metas-acoes",
-          "titulo": "Defina as metas e as ações",
+          "titulo": "Definir as metas e as ações",
           "tipo": "dados",
           "referenciaGuia": "3.3",
           "baseLegal": "art. 12, § 2º, VII",
@@ -1804,7 +1635,7 @@
         },
         {
           "chave": "planejamento.acoes-tematicas",
-          "titulo": "Confira os temas do decreto",
+          "titulo": "Conferir os temas do decreto",
           "tipo": "conferencia_temas",
           "baseLegal": "art. 12, § 2º, V, VI e IX",
           "inciso": "V,VI,IX",
@@ -1845,7 +1676,7 @@
         },
         {
           "chave": "planejamento.contratacoes",
-          "titulo": "Planeje as contratações de TIC",
+          "titulo": "Planejar as contratações de TIC",
           "tipo": "dados",
           "referenciaGuia": "2.10 e 3.5",
           "baseLegal": "art. 12, § 1º, e § 2º, IV",
@@ -1948,7 +1779,7 @@
         },
         {
           "chave": "planejamento.pessoas",
-          "titulo": "Planeje as pessoas e o orçamento",
+          "titulo": "Planejar as pessoas e o orçamento",
           "tipo": "dados",
           "referenciaGuia": "3.4 e 3.5",
           "aceitaNaoSeAplica": true,
@@ -2042,7 +1873,7 @@
         },
         {
           "chave": "planejamento.fatores-criticos",
-          "titulo": "Liste os fatores críticos de sucesso",
+          "titulo": "Listar os fatores críticos de sucesso",
           "tipo": "dados",
           "referenciaGuia": "3.6",
           "aceitaNaoSeAplica": true,
@@ -2070,7 +1901,7 @@
         },
         {
           "chave": "planejamento.riscos",
-          "titulo": "Planeje os riscos",
+          "titulo": "Planejar os riscos",
           "tipo": "dados",
           "referenciaGuia": "3.7",
           "aceitaNaoSeAplica": true,
@@ -2251,7 +2082,7 @@
         },
         {
           "chave": "planejamento.documento",
-          "titulo": "Confira a prévia do documento",
+          "titulo": "Conferir a prévia do documento",
           "tipo": "documento",
           "referenciaGuia": "3.8",
           "aceitaNaoSeAplica": false,
@@ -2261,7 +2092,7 @@
         },
         {
           "chave": "planejamento.aprovacao-sgtic",
-          "titulo": "Registre a aprovação do SGTIC e envie ao CGTIC",
+          "titulo": "Registrar a aprovação do SGTIC e enviar ao CGTIC",
           "tipo": "envio",
           "referenciaGuia": "3.9",
           "baseLegal": "art. 7º, V, do Decreto nº 48.899/2026",
@@ -2352,7 +2183,7 @@
         },
         {
           "chave": "planejamento.deliberacao-cgtic",
-          "titulo": "Acompanhe a deliberação do CGTIC",
+          "titulo": "Acompanhar a deliberação do CGTIC",
           "tipo": "deliberacao",
           "baseLegal": "art. 5º",
           "aceitaNaoSeAplica": false,
@@ -2362,7 +2193,7 @@
         },
         {
           "chave": "planejamento.publicacao",
-          "titulo": "Registre a publicação",
+          "titulo": "Registrar a publicação",
           "tipo": "publicacao",
           "referenciaGuia": "3.10",
           "aceitaNaoSeAplica": false,
@@ -2398,13 +2229,13 @@
     },
     {
       "chave": "plano-acompanhamento",
-      "titulo": "Planeje o acompanhamento",
+      "titulo": "Planejar o acompanhamento",
       "referenciaGuia": "atividades 4.1 a 4.6",
       "descricao": "Quem acompanha e como a execução será monitorada e avaliada, até a aprovação do plano.",
       "passos": [
         {
           "chave": "plano-acompanhamento.quem-acompanha",
-          "titulo": "Defina quem acompanha e os projetos",
+          "titulo": "Definir quem acompanha e os projetos",
           "tipo": "dados",
           "referenciaGuia": "4.1 e 4.2",
           "aceitaNaoSeAplica": true,
@@ -2499,7 +2330,7 @@
         },
         {
           "chave": "plano-acompanhamento.plano-monitoramento",
-          "titulo": "Planeje o monitoramento e a avaliação",
+          "titulo": "Planejar o monitoramento e a avaliação",
           "tipo": "dados",
           "referenciaGuia": "4.3 a 4.6",
           "aceitaNaoSeAplica": true,
@@ -2714,13 +2545,13 @@
     },
     {
       "chave": "monitoramento",
-      "titulo": "Monitore",
+      "titulo": "Monitorar",
       "referenciaGuia": "atividades 5.1 e 5.2",
       "descricao": "A cada ciclo (trimestral por padrão), o andamento das ações e o relatório do período.",
       "passos": [
         {
           "chave": "monitoramento.ciclo-monitoramento",
-          "titulo": "Registre o andamento do ciclo",
+          "titulo": "Registrar o andamento do ciclo",
           "tipo": "monitoramento",
           "referenciaGuia": "5.1",
           "aceitaNaoSeAplica": false,
@@ -2860,7 +2691,7 @@
         },
         {
           "chave": "monitoramento.relatorio-acompanhamento",
-          "titulo": "Feche o ciclo e gere o relatório",
+          "titulo": "Fechar o ciclo e gerar o relatório",
           "tipo": "monitoramento",
           "referenciaGuia": "5.2",
           "aceitaNaoSeAplica": true,
@@ -2896,13 +2727,13 @@
     },
     {
       "chave": "avaliacao-intermediaria",
-      "titulo": "Avalie no meio do caminho",
+      "titulo": "Avaliar no meio da vigência",
       "referenciaGuia": "atividades 6.1 a 6.3",
       "descricao": "No meio da vigência, os resultados comparados com as metas e a decisão de seguir ou revisar.",
       "passos": [
         {
           "chave": "avaliacao-intermediaria.avaliacao-comite",
-          "titulo": "Faça a avaliação intermediária",
+          "titulo": "Fazer a avaliação intermediária",
           "tipo": "dados",
           "referenciaGuia": "6.1 a 6.3",
           "aceitaNaoSeAplica": true,
@@ -3066,13 +2897,13 @@
     },
     {
       "chave": "fechamento",
-      "titulo": "Encerre o PDTIC",
+      "titulo": "Encerrar o PDTIC",
       "referenciaGuia": "atividades 7.1 a 7.4",
       "descricao": "No fim da vigência, os resultados, as lições aprendidas e as aprovações que encerram o PDTIC.",
       "passos": [
         {
           "chave": "fechamento.licoes-aprendidas",
-          "titulo": "Registre os resultados finais",
+          "titulo": "Registrar os resultados finais",
           "tipo": "dados",
           "referenciaGuia": "7.1 e 7.2",
           "aceitaNaoSeAplica": true,
@@ -3196,7 +3027,7 @@
         },
         {
           "chave": "fechamento.aprovacao-autoridade",
-          "titulo": "Registre as aprovações finais",
+          "titulo": "Registrar as aprovações finais",
           "tipo": "aprovacao",
           "referenciaGuia": "7.3 e 7.4",
           "aceitaNaoSeAplica": false,

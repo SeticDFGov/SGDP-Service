@@ -55,6 +55,15 @@ public interface IPePdticService
 
     Task<PePassoSituacaoResponse> DesmarcarNaoSeAplicaAsync(long id, long passoId, PeUserContext ctx);
 
+    /// <summary>
+    /// Desde 2026-12-03: marca a seção (campoChave nulo) ou o campo como "não se aplica" no PDTIC;
+    /// devolve a situação do passo da seção. Marcar de novo não muda nada.
+    /// </summary>
+    Task<PePassoSituacaoResponse> MarcarItemNaoSeAplicaAsync(long id, string secaoChave, string? campoChave, PeUserContext ctx);
+
+    /// <summary>Desde 2026-12-03: desfaz o "não se aplica" da seção ou do campo (sem marca, não faz nada); devolve a situação do passo.</summary>
+    Task<PePassoSituacaoResponse> DesmarcarItemNaoSeAplicaAsync(long id, string secaoChave, string? campoChave, PeUserContext ctx);
+
     /// <summary>F3: marca o passo como validado pela equipe (PUT pdtic/{id}/passos/{passoId}/validacao).</summary>
     Task<PePassoSituacaoResponse> ValidarPassoAsync(long id, long passoId, PeUserContext ctx);
 
@@ -92,17 +101,4 @@ public interface IPePdticAprovacaoService
 
     /// <summary>Registra o PDTIC aprovado fora do sistema (já publicado), para o órgão acompanhar.</summary>
     Task<PePdticResponse> RegistrarExternoAsync(PeRegistroExternoDTO dto, PeUserContext ctx);
-}
-
-/// <summary>Comentários dos passos do PDTIC (E4).</summary>
-public interface IPeComentarioService
-{
-    /// <summary>Os comentários principais (de um passo ou de todos), cada um com as respostas.</summary>
-    Task<List<PeComentarioResponse>> ListarAsync(long pdticId, long? passoId, PeUserContext ctx);
-
-    /// <summary>Comenta (PaiId nulo) ou responde; devolve a conversa (o comentário principal com as respostas).</summary>
-    Task<PeComentarioResponse> CriarAsync(long pdticId, PeComentarioCriarDTO dto, PeUserContext ctx);
-
-    /// <summary>Marca o comentário principal como resolvido (a equipe do órgão ou quem comentou).</summary>
-    Task<PeComentarioResponse> ResolverAsync(long id, PeUserContext ctx);
 }

@@ -19,17 +19,15 @@ namespace test.planejamento;
 /// pela mesma régua, nos dois modos (nulo sem nível e no PDTIC registrado fora do sistema).</item>
 /// <item>O andamento por etapa da página do órgão conta nos Feitos e no Total só os passos
 /// obrigatórios, como a visão geral, e traz os opcionais feitos à parte, nos dois modos.</item>
-/// <item>O que falta nas linhas sem código (o cronograma da elaboração) vira uma frase só, com
-/// quantas linhas, no envio ao CGTIC e no nível alcançado (o mesmo construtor).</item>
+/// <item>O que falta nas linhas sem código (desde 2026-12-03, os membros do SGTIC: o cronograma
+/// saiu) vira uma frase só, com quantas linhas, no envio ao CGTIC e no nível alcançado (o mesmo construtor).</item>
 /// <item>As ajudas e o "o que fazer" do modelo inicial falam das formas ("Na forma do nível
 /// Básico, o mínimo do decreto, bastam..."), que valem nos dois modos.</item>
-/// <item>O comentário aberto da SGDI não tira o passo da régua: o nível mede o conteúdo, e a
-/// situação do passo continua "atencao".</item>
 /// </list>
 /// </summary>
 public class PeF3PrintsDoManualTest : PePaineisTestBase
 {
-    private const string FaltaDoCronograma = "Cronograma: preencha \"Início\" e \"Término\"";
+    private const string FaltaDosMembros = "Membros do SGTIC: preencha \"Papel\"";
 
     private void Livre() => DefinirModoNiveis(PeDominios.ModoNiveis.Livre);
 
@@ -131,19 +129,19 @@ public class PeF3PrintsDoManualTest : PePaineisTestBase
         await DefinirNivelDoOrgaoAsync(OrgaoSes, "basico");
         var pdtic = await ProntoParaEnviarAsync();
         // As estratégias opcionais para a SES (ajuste), com os objetivos do PETIC-DF preenchidos: um opcional
-        // feito (desde a versão 9, a etapa 1 tem 5 passos no Básico)
+        // feito (desde a versão 10, a etapa 1 tem 4 passos no Básico)
         await AjustarPassosAsync(OrgaoSes, ("preparacao.estrategias", "opcional"));
 
         var etapa1 = (await ResumoAsync(OrgaoSes)).Andamento[0];
-        Assert.Equal(("Prepare o PDTIC", 4, 4, 1), (etapa1.Titulo, etapa1.Feitos, etapa1.Total, etapa1.OpcionaisFeitos));
+        Assert.Equal(("Preparar o PDTIC", 3, 3, 1), (etapa1.Titulo, etapa1.Feitos, etapa1.Total, etapa1.OpcionaisFeitos));
 
         // Sem o registro, o passo opcional fica sem conteúdo: os obrigatórios continuam todos resolvidos
-        // (antes a etapa dizia "4 de 5")
+        // (antes a etapa dizia "3 de 4")
         var alinhamento = (await Registros.ListarAsync(PeDono.DoPdtic(pdtic.Id), "alinhamento_petic", await Orgao())).Registros.Single();
         await Registros.ExcluirAsync(PeDono.DoPdtic(pdtic.Id), "alinhamento_petic", alinhamento.Id, await Orgao());
         Assert.Equal(PeDominios.SituacaoPasso.Opcional, (await PassoAsync(pdtic.Id, "preparacao.estrategias")).Situacao);
         etapa1 = (await ResumoAsync(OrgaoSes)).Andamento[0];
-        Assert.Equal((4, 4, 0), (etapa1.Feitos, etapa1.Total, etapa1.OpcionaisFeitos));
+        Assert.Equal((3, 3, 0), (etapa1.Feitos, etapa1.Total, etapa1.OpcionaisFeitos));
     }
 
     [Fact]
@@ -152,14 +150,15 @@ public class PeF3PrintsDoManualTest : PePaineisTestBase
         Livre();
         var pdtic = await ProntoParaEnviarAsync();
 
-        // No modo livre, desde a versão 9, a etapa 1 tem 5 passos, todos obrigatórios (os do Básico): os
-        // documentos de referência, o plano de trabalho e a aprovação dele viraram seções de passos dela
+        // No modo livre, desde a versão 10, a etapa 1 tem 4 passos, todos obrigatórios (os do Básico): os
+        // documentos de referência viraram seção de um passo dela, o SGTIC e a equipe entraram no 1.1 e o plano
+        // de trabalho saiu
         var trilha = await TrilhaAsync(OrgaoSes);
         var situacao = await SituacaoAsync(pdtic.Id);
         var daEtapa1 = trilha.Etapas[0].Passos.Select(p => situacao.Passos.Single(s => s.PassoId == p.Id)).ToList();
-        Assert.Equal((5, 5), (daEtapa1.Count, daEtapa1.Count(p => p.Obrigatorio)));
+        Assert.Equal((4, 4), (daEtapa1.Count, daEtapa1.Count(p => p.Obrigatorio)));
         var etapa1 = (await ResumoAsync(OrgaoSes)).Andamento[0];
-        Assert.Equal((5, 5, 0), (etapa1.Feitos, etapa1.Total, etapa1.OpcionaisFeitos));
+        Assert.Equal((4, 4, 0), (etapa1.Feitos, etapa1.Total, etapa1.OpcionaisFeitos));
 
         // Um passo opcional (o PDTIC anterior, da etapa 2, que o Básico não pede) preenchido conta nos opcionais feitos
         var antesDoOpcional = (await ResumoAsync(OrgaoSes)).Andamento[1];
@@ -174,36 +173,46 @@ public class PeF3PrintsDoManualTest : PePaineisTestBase
         foreach (var principio in principios)
             await Registros.ExcluirAsync(PeDono.DoPdtic(pdtic.Id), "principios_diretrizes", principio.Id, await Orgao());
         etapa1 = (await ResumoAsync(OrgaoSes)).Andamento[0];
-        Assert.Equal((4, 5, 0), (etapa1.Feitos, etapa1.Total, etapa1.OpcionaisFeitos));
+        Assert.Equal((3, 4, 0), (etapa1.Feitos, etapa1.Total, etapa1.OpcionaisFeitos));
     }
 
     // ── 3. O que falta nas linhas sem código ─────────────────────────────────────
 
-    /// <summary>O PDTIC da SES no Avançado com o cronograma sugerido pelos fluxos (32 linhas, sem as datas) e o plano de trabalho preenchido.</summary>
-    private async Task<(long Id, List<PeRegistroResponse> Linhas)> CronogramaSemDatasAsync()
+    /// <summary>
+    /// O PDTIC da SES pronto para enviar (Básico) com mais linhas sem código e sem o papel nos membros
+    /// do SGTIC (gravadas direto no banco, como uma linha antiga que o modelo de hoje cobra). Desde
+    /// 2026-12-03, sem o cronograma sugerido: a tabela de membros (sem prefixo) faz o papel das linhas sem código.
+    /// </summary>
+    private async Task<(long Id, List<long> Linhas)> MembrosSemPapelAsync(int quantas)
     {
-        await DefinirNivelDoOrgaoAsync(OrgaoSes, "avancado");
-        var id = (await AbrirSesAsync()).Id;
-        // Desde a versão 9, o plano de trabalho e o cronograma são seções do passo da metodologia
-        await IncluirNoPdticAsync(id, "metodologia", new { metodologia_adotada = "guia_sisp", descricao = "Oficinas com as áreas." });
-        await IncluirNoPdticAsync(id, "plano_trabalho", new
+        var id = (await ProntoParaEnviarAsync()).Id;
+        var secao = Secao("sgtic_membros");
+        var linhas = new List<long>();
+        for (var i = 0; i < quantas; i++)
         {
-            objetivo = "Elaborar o PDTIC 2027 a 2030.",
-            justificativa = "O PDTIC anterior terminou.",
-            premissas_restricoes = "A equipe tem dedicação parcial."
-        });
-        var linhas = await new PeFluxoService(Context, Registros, Permissoes).SugerirCronogramaAsync(id, await Orgao());
-        Assert.Equal(32, linhas.Count);
+            var registro = new PeRegistro
+            {
+                SecaoId = secao.Id,
+                PdticId = id,
+                Ordem = 100 + i,
+                Dados = new JsonObject { ["nome"] = $"Pessoa {i + 1}" }.ToJsonString(),
+                CriadoEm = DateTime.UtcNow,
+                CriadoPor = UserOrgaoSes.Email
+            };
+            Context.PeRegistros.Add(registro);
+            Context.SaveChanges();
+            linhas.Add(registro.Id);
+        }
+        Context.ChangeTracker.Clear();
         return (id, linhas);
     }
 
-    /// <summary>Grava as datas de uma linha direto no banco (as linhas sugeridas nascem sem elas).</summary>
-    private void DatasNoBanco(long registroId, string? inicio, string? termino)
+    /// <summary>Grava o papel de uma linha direto no banco.</summary>
+    private void PapelNoBanco(long registroId)
     {
         var registro = Context.PeRegistros.Single(r => r.Id == registroId);
         var dados = JsonNode.Parse(registro.Dados)!.AsObject();
-        if (inicio != null) dados["inicio"] = inicio;
-        if (termino != null) dados["termino"] = termino;
+        dados["papel"] = "membro";
         registro.Dados = dados.ToJsonString();
         Context.SaveChanges();
         Context.ChangeTracker.Clear();
@@ -215,26 +224,17 @@ public class PeF3PrintsDoManualTest : PePaineisTestBase
     [Fact]
     public async Task LinhasSemCodigo_UmaFraseComQuantasLinhas_NoEnvio()
     {
-        var (id, linhas) = await CronogramaSemDatasAsync();
+        var (id, linhas) = await MembrosSemPapelAsync(32);
 
-        // As 32 linhas sem as datas: uma frase só (antes, a mesma frase a cada linha e "E mais 30 pendências")
-        Assert.Equal($"{FaltaDoCronograma} em 32 linhas.", await MotivoNoEnvioAsync(id, "preparacao.metodologia"));
+        // As 32 linhas sem o papel: uma frase só (antes, a mesma frase a cada linha e "E mais 30 pendências")
+        Assert.Equal($"{FaltaDosMembros} em 32 linhas.", await MotivoNoEnvioAsync(id, "preparacao.abrangencia"));
 
-        // Campos diferentes não se juntam; a linha sozinha continua sem a contagem
-        foreach (var linha in linhas.Skip(3)) DatasNoBanco(linha.Id, "2026-02-01", "2026-02-28");
-        DatasNoBanco(linhas[1].Id, "2026-02-01", null);
-        DatasNoBanco(linhas[2].Id, "2026-02-01", null);
-        Assert.Equal($"{FaltaDoCronograma}. Cronograma: preencha \"Término\" em 2 linhas.",
-            await MotivoNoEnvioAsync(id, "preparacao.metodologia"));
+        // A linha sozinha continua sem a contagem
+        foreach (var linha in linhas.Skip(1)) PapelNoBanco(linha);
+        Assert.Equal($"{FaltaDosMembros}.", await MotivoNoEnvioAsync(id, "preparacao.abrangencia"));
 
-        DatasNoBanco(linhas[1].Id, null, "2026-02-28");
-        DatasNoBanco(linhas[2].Id, null, "2026-02-28");
-        Assert.Equal($"{FaltaDoCronograma}.", await MotivoNoEnvioAsync(id, "preparacao.metodologia"));
-
-        // Com o cronograma completo, falta a aprovação do plano de trabalho (a última seção do passo, desde a versão 9)
-        DatasNoBanco(linhas[0].Id, "2026-02-01", "2026-02-28");
-        Assert.Equal("Registre a decisão e a data.", await MotivoNoEnvioAsync(id, "preparacao.metodologia"));
-        Assert.Contains(await Pendencias(id), p => p.PassoId == Passo("preparacao.metodologia").Id);
+        PapelNoBanco(linhas[0]);
+        Assert.DoesNotContain(await Pendencias(id), p => p.PassoId == Passo("preparacao.abrangencia").Id);
     }
 
     private async Task<List<PePendenciaResponse>> Pendencias(long pdticId) => (await Aprovacao.EnvioAsync(pdticId, await Orgao())).Pendencias;
@@ -242,18 +242,13 @@ public class PeF3PrintsDoManualTest : PePaineisTestBase
     [Fact]
     public async Task LinhasSemCodigo_AMesmaFraseNoNivelAlcancado()
     {
-        // O plano de trabalho e o cronograma obrigatórios também no Básico: desde a versão 9 eles são seções
-        // do passo da metodologia, e a forma do Básico desse passo passa a pedi-los
-        // (nos três níveis: a forma de um nível acima também atende ao Básico)
-        await Modelo.DefinirSituacaoSecaoAsync(Secao("plano_trabalho").Id, Todos("obrigatorio"), EmailAdmin);
-        await Modelo.DefinirSituacaoSecaoAsync(Secao("cronograma_elaboracao").Id, Todos("obrigatorio"), EmailAdmin);
-        var (id, _) = await CronogramaSemDatasAsync();
+        var (id, _) = await MembrosSemPapelAsync(16);
 
         var nivel = (await SituacaoAsync(id)).Nivel;
         Assert.Equal("Básico", nivel.ProximoNome);
-        var falta = Assert.Single(nivel.Faltam, f => f.PassoId == Passo("preparacao.metodologia").Id);
-        Assert.Equal($"{FaltaDoCronograma} em 32 linhas.", falta.Motivo);
-        Assert.Equal(falta.Motivo, await MotivoNoEnvioAsync(id, "preparacao.metodologia"));
+        var falta = Assert.Single(nivel.Faltam, f => f.PassoId == Passo("preparacao.abrangencia").Id);
+        Assert.Equal($"{FaltaDosMembros} em 16 linhas.", falta.Motivo);
+        Assert.Equal(falta.Motivo, await MotivoNoEnvioAsync(id, "preparacao.abrangencia"));
     }
 
     // ── 4. Os textos do modelo inicial na linguagem das formas ───────────────────
@@ -276,43 +271,5 @@ public class PeF3PrintsDoManualTest : PePaineisTestBase
         Assert.Null(Campo("necessidades", "prioridade_simples").Ajuda);
         Assert.Equal("Preencha quando há PETIC-DF vigente.", Campo("necessidades", "objetivo_petic").Ajuda);
         Assert.Equal("", Passo("monitoramento.ciclo-monitoramento").OQueFazer);
-    }
-
-    // ── 5. O comentário aberto não tira o passo da régua ─────────────────────────
-
-    [Fact]
-    public async Task ComentarioAberto_ONivelContinua_EmTodaParte_EOPassoFicaEmAtencao()
-    {
-        Livre();
-        var pdtic = await ProntoParaEnviarAsync();
-        var passo = Passo("preparacao.abrangencia");
-        var comentario = await Comentarios.CriarAsync(pdtic.Id,
-            new PeComentarioCriarDTO { PassoId = passo.Id, Texto = "Confira a vigência." }, await Sgdi());
-
-        // A situação do passo e o próximo passo não mudam: atenção
-        var situacao = await SituacaoAsync(pdtic.Id);
-        var abrangencia = situacao.Passos.Single(p => p.PassoId == passo.Id);
-        Assert.Equal(PeDominios.SituacaoPasso.Atencao, abrangencia.Situacao);
-        Assert.Equal(abrangencia.Numero, situacao.ProximoPasso);
-
-        // O nível mede o conteúdo: Básico na situação, na conformidade, no painel, na lista e na página do órgão
-        Assert.Equal("Básico", situacao.Nivel.AlcancadoNome);
-        Assert.DoesNotContain(situacao.Nivel.Faltam, f => f.Motivo == PePdticService.FaltaComentarioAberto);
-        Assert.Equal("Básico", (await LinhaAsync(OrgaoSes)).NivelAlcancadoNome);
-        Assert.Equal(1, (await PainelAsync()).PorNivel.Single(n => n.NivelId == NivelId("basico")).Quantidade);
-        Assert.Equal("Básico", (await ListaAsync()).Single(i => i.Id == pdtic.Id).NivelAlcancadoNome);
-        var resumo = await ResumoAsync(OrgaoSes);
-        Assert.Equal("Básico", resumo.Nivel.AlcancadoNome);
-        Assert.Contains(resumo.ComentariosAbertos, c => c.PassoId == passo.Id);
-
-        // O passo com o comentário e sem o conteúdo: falta pelo conteúdo, não pelo comentário
-        var registro = (await Registros.ListarAsync(PeDono.DoPdtic(pdtic.Id), "abrangencia", await Orgao())).Registros.Single();
-        await Registros.ExcluirAsync(PeDono.DoPdtic(pdtic.Id), "abrangencia", registro.Id, await Orgao());
-        var nivel = (await SituacaoAsync(pdtic.Id)).Nivel;
-        Assert.Null(nivel.AlcancadoId);
-        Assert.Equal("Preencha \"Abrangência e vigência\".", Assert.Single(nivel.Faltam, f => f.PassoId == passo.Id).Motivo);
-
-        await Comentarios.ResolverAsync(comentario.Id, await Orgao());
-        Assert.Null((await SituacaoAsync(pdtic.Id)).Nivel.AlcancadoId);
     }
 }

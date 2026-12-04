@@ -58,6 +58,19 @@ public class PeModeloService : IPeModeloService
     /// </summary>
     public async Task<PeTrilhaResponse> TrilhaAsync(long orgaoId) => Trilha(await PeTrilhaOrgao.CarregarAsync(_context, orgaoId));
 
+    public async Task<PeTrilhaResponse> TrilhaDoPdticAsync(long pdticId, PeUserContext ctx, IPePermissionService permissoes)
+    {
+        var pdtic = await PePdticService.LerAsync(_context, permissoes, pdticId, ctx);
+        var trilha = await PeTrilhaOrgao.DoPdticAsync(_context, pdtic);
+        // As marcas só existem com a versão 10 carregada (a tabela é da migration dela)
+        if (trilha.Dados.NaoSeAplicaItensAtivo)
+        {
+            var marcas = await _context.PePdticNaoSeAplica.AsNoTracking().Where(n => n.PdticId == pdticId).OrderBy(n => n.Id).ToListAsync();
+            PeNaoSeAplicaItens.Marcar(trilha, PeNaoSeAplicaItens.Validas(marcas, trilha));
+        }
+        return Trilha(trilha);
+    }
+
     internal static PeTrilhaResponse Trilha(PeTrilhaOrgao trilha) => new()
     {
         OrgaoId = trilha.Orgao.Id,

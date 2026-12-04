@@ -74,7 +74,7 @@ public abstract class PePaineisTestBase : PeAcompanhamentoTestBase
         await IncluirNoPdticAsync(id, "sgtic", new { forma = "subcomite", ato_tipo = "portaria", ato_numero = "12/2026", ato_data = "2026-01-10" }, user: admin);
         await IncluirNoPdticAsync(id, "sgtic_membros", new { nome = "Maria da Silva", papel = "presidente" }, user: admin);
         await IncluirNoPdticAsync(id, "equipe_elaboracao", new { nome = "Ana Souza" }, user: admin);
-        await IncluirNoPdticAsync(id, "metodologia", new { metodologia_adotada = "guia_sisp" }, user: admin);
+        await IncluirNoPdticAsync(id, "metodologia", new { descricao = "Oficinas com as áreas, no modelo da SGDI." }, user: admin);
         await IncluirNoPdticAsync(id, "alinhamento_petic", new { }, user: admin);
         await IncluirNoPdticAsync(id, "principios_diretrizes", new { principio = "Priorizar soluções corporativas.", origem = "art4" }, user: admin);
     }

@@ -71,6 +71,11 @@ public enum ErrorCode
     PgiaSolicitacaoInvalida = 701,
     PgiaSistemaNaoPublicado = 702,
 
+    // Módulo PGIA: ligação com a necessidade do PDTIC (Governança Estratégica, 2026-12-03)
+    PgiaNecessidadePdticInvalida = 710,
+    // 409: as tabelas da Governança ainda não existem (intervalo do deploy)
+    PgiaNecessidadePdticIndisponivel = 711,
+
     // Módulo Supervisão Contínua das Contratações (faixa 8xx)
     CtrProcessoNaoEncontrado = 800,
     CtrProcessoInvalido = 801,
@@ -143,9 +148,10 @@ public enum ErrorCode
     PePdticFechado = 1052,              // 409: PDTIC fora de em_elaboracao e devolvido não é editado
     PePassoIndisponivel = 1053,         // 404: passo que não está na trilha do órgão (apagado ou desligado)
     PeNaoSeAplicaRecusado = 1054,       // 409: passo obrigatório, travado ou que não aceita "não se aplica"
-    PeComentarioNaoEncontrado = 1055,   // 404
-    PeComentarioInvalido = 1056,        // 400: texto vazio ou longo, resposta a uma resposta, passo diferente do comentário
-    PeComentarioResolvido = 1057,       // 409: comentário resolvido não recebe resposta
+    // 1055 a 1057: os comentários saíram em 2026-12-03 (sem uso; os números não são reaproveitados)
+    PeComentarioNaoEncontrado = 1055,
+    PeComentarioInvalido = 1056,
+    PeComentarioResolvido = 1057,
     // Documento do PDTIC (E5): faixa 1070 a 1089
     PeDocCapituloNaoEncontrado = 1070,  // 404: capítulo inexistente, apagado ou fora do documento do órgão
     PeDocBlocoNaoEncontrado = 1071,     // 404: bloco inexistente, apagado ou fora do documento do órgão
@@ -158,8 +164,9 @@ public enum ErrorCode
     // Fluxos (E6): faixa 1090 a 1099
     PeFluxoNaoEncontrado = 1090,        // 404: chave de fluxo que não existe
     PeFluxoInvalido = 1091,             // 400: a definição não passa na validação; o corpo traz Erros [texto]
-    PeCronogramaPreenchido = 1092,      // 409: a seção do cronograma já tem linhas (a sugestão só entra nela vazia)
-    PeCronogramaSemTarefas = 1093,      // 409: os fluxos da elaboração não têm tarefa para sugerir
+    // 1092 e 1093: o cronograma sugerido saiu em 2026-12-03 (sem uso; os números não são reaproveitados)
+    PeCronogramaPreenchido = 1092,
+    PeCronogramaSemTarefas = 1093,
     // Aprovação, publicação e acompanhamento (E7): faixa 1100 a 1139 (rodada A: 1100 a 1119; rodada B: 1120 a 1139)
     PePdticComPendencias = 1100,        // 400: envio ao CGTIC com pendências; o corpo traz Pendencias [{ PassoId, PassoNumero, PassoTitulo, Motivo }]
     PePdticSituacaoInvalida = 1101,     // 409: a transição não vale na situação do PDTIC (enviar fora da elaboração, publicar fora de aprovado, revisar fora da vigente)
@@ -184,7 +191,10 @@ public enum ErrorCode
     PePassoSemPlanilha = 1144,              // 404: a planilha do passo sem seção visível e marcada "na planilha" (documento, envio sem seção, deliberação)
     // Retorno do dono do produto (F3)
     PeValidacaoRecusada = 1145,             // 409: validar um passo que não está feito ou de um tipo que não recebe a validação da equipe
-    PeDetalheRecusado = 1146,               // 409: trocar a forma de um passo no modo definido ou com o passo fechado no PDTIC atual
+    // 1146: a forma do passo saiu em 2026-12-03 (sem uso; o número não é reaproveitado)
+    PeDetalheRecusado = 1146,
+    // Considerações da SBGP (2026-12-03): o "não se aplica" de um campo que o órgão não vê
+    PeCampoIndisponivel = 1147,             // 404
 
     // Módulo Decisões e orientações de TIC (faixa 1200 a 1219), sempre com { Code, Message }
     DecNaoEncontrado = 1200,            // 404: documento, processo ou item do vocabulário inexistente

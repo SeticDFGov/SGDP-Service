@@ -7,7 +7,7 @@ namespace Models.Pgia;
 /// é criada — o vínculo vive só aqui, em sistema_ia_id, e a circularidade do
 /// schema seria redundante no nosso fluxo.
 /// </summary>
-public class PgiaContratoIa
+public class PgiaContratoIa : IPgiaLigacaoNecessidadePdtic
 {
     public long Id { get; set; }
 
@@ -68,6 +68,20 @@ public class PgiaContratoIa
 
     // Condicional: após o Guia publicado, observância obrigatória (art. 26, § 1º)
     public bool? ConformeGuiaContratacoes { get; set; }
+
+    // ── Necessidade do PDTIC ligada (opcional; integração com a Governança Estratégica) ──
+
+    // Id do registro da necessidade em pe_registro, SEM FK entre módulos: o registro pode ser
+    // apagado ou a versão do PDTIC substituída, e a ligação continua valendo pelo retrato abaixo
+    public long? NecessidadePdticRegistroId { get; set; }
+
+    // Retrato gravado no momento da ligação (a tela não lê tabela pe_ para mostrar a ligação)
+    public string? NecessidadePdticCodigo { get; set; }
+
+    public string? NecessidadePdticDescricao { get; set; }
+
+    // Versão do PDTIC da necessidade ("1.0")
+    public string? NecessidadePdticVersao { get; set; }
 
     public DateTime CriadoEm { get; set; }
 

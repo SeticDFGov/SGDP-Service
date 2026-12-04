@@ -63,7 +63,7 @@ internal static class PeRespostas
                 or ErrorCode.AcessoUsuarioNaoEncontrado or ErrorCode.PeRegistroNaoEncontrado or ErrorCode.PeSecaoIndisponivel
                 or ErrorCode.PePeticNaoEncontrado or ErrorCode.PeDeliberacaoNaoEncontrada or ErrorCode.PeArquivoNaoEncontrado
                 or ErrorCode.PeCatalogoNaoEncontrado or ErrorCode.PePdticNaoEncontrado or ErrorCode.PePassoIndisponivel
-                or ErrorCode.PeComentarioNaoEncontrado or ErrorCode.PeDocCapituloNaoEncontrado or ErrorCode.PeDocBlocoNaoEncontrado
+                or ErrorCode.PeCampoIndisponivel or ErrorCode.PeDocCapituloNaoEncontrado or ErrorCode.PeDocBlocoNaoEncontrado
                 or ErrorCode.PeDocVersaoNaoEncontrada or ErrorCode.PeFluxoNaoEncontrado
                 or ErrorCode.PeCicloNaoEncontrado or ErrorCode.PeInadimplenciaNaoEncontrada
                 or ErrorCode.PePassoSemPlanilha => StatusCodes.Status404NotFound,
@@ -74,14 +74,13 @@ internal static class PeRespostas
                 or ErrorCode.PeRegistroLigado or ErrorCode.PeFormularioJaPreenchido or ErrorCode.PeVersaoFechada
                 or ErrorCode.PeVersaoEmAndamento or ErrorCode.PeDeliberacaoJaDecidida
                 or ErrorCode.PeVersaoJaEnviada or ErrorCode.PePdticJaExiste or ErrorCode.PePdticFechado
-                or ErrorCode.PeNaoSeAplicaRecusado or ErrorCode.PeComentarioResolvido
+                or ErrorCode.PeNaoSeAplicaRecusado
                 or ErrorCode.PeDocCapituloObrigatorio or ErrorCode.PeDocGeracaoFalhou
-                or ErrorCode.PeCronogramaPreenchido or ErrorCode.PeCronogramaSemTarefas
                 or ErrorCode.PePdticSituacaoInvalida or ErrorCode.PeEncerramentoRecusado or ErrorCode.PeRevisaoEmAndamento
                 or ErrorCode.PeRevisaoRecusada or ErrorCode.PeVersaoPdticDuplicada
                 or ErrorCode.PeCicloFechado or ErrorCode.PeAvaliacaoAberta
                 or ErrorCode.PeInadimplenciaSituacaoInvalida or ErrorCode.PeInadimplenciaPrazoAberto
-                or ErrorCode.PeValidacaoRecusada or ErrorCode.PeDetalheRecusado => StatusCodes.Status409Conflict,
+                or ErrorCode.PeValidacaoRecusada => StatusCodes.Status409Conflict,
             _ => StatusCodes.Status400BadRequest
         };
         // Validação de registro: a mensagem de cada campo, pela chave

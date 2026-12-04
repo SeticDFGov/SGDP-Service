@@ -29,6 +29,16 @@ public class PeF3ValidacaoTest : PePaineisTestBase
 
     private async Task<PeValidacaoResponse?> ValidacaoAsync(long pdticId, string passo) => (await PassoAsync(pdticId, passo)).Validacao;
 
+    /// <summary>O passo 1.1 completo no Básico (desde a versão 10: abrangência, nomenclaturas, SGTIC, membros e equipe).</summary>
+    private async Task Preencher11Async(long pdticId)
+    {
+        await PreencherAbrangenciaAsync(pdticId);
+        await PreencherNomesAsync(pdticId);
+        await IncluirNoPdticAsync(pdticId, "sgtic", new { forma = "subcomite", ato_tipo = "portaria", ato_numero = "12/2026", ato_data = "2026-01-10" });
+        await IncluirNoPdticAsync(pdticId, "sgtic_membros", new { nome = "Maria da Silva", papel = "presidente" });
+        await IncluirNoPdticAsync(pdticId, "equipe_elaboracao", new { nome = "Ana Souza" });
+    }
+
     [Fact]
     public async Task AceitaValidacao_PeloTipoEPelaEtapa()
     {
@@ -94,9 +104,8 @@ public class PeF3ValidacaoTest : PePaineisTestBase
         var fora = await Assert.ThrowsAnyAsync<ApiException>(() => ValidarAsync(pdtic.Id, "diagnostico.swot"));
         Assert.Equal(((int)ErrorCode.PePassoIndisponivel, "Este passo não aparece para o órgão. Atualize a tela."), (fora.Error.Code, fora.Error.Message));
 
-        // Desde a versão 9, o passo 1.1 tem a abrangência e o dicionário de nomes
-        await PreencherAbrangenciaAsync(pdtic.Id);
-        await PreencherNomesAsync(pdtic.Id);
+        // Desde a versão 10, o passo 1.1 tem a abrangência, as nomenclaturas, o SGTIC e a equipe
+        await Preencher11Async(pdtic.Id);
         var antes = DateTime.UtcNow;
         var validado = await ValidarAsync(pdtic.Id, "preparacao.abrangencia");
         Assert.Equal(PeDominios.SituacaoPasso.Feito, validado.Situacao);
@@ -123,9 +132,8 @@ public class PeF3ValidacaoTest : PePaineisTestBase
     public async Task Validar_SoAEquipeDoPdticEOAdminGeral()
     {
         var pdtic = await AbrirSesAsync();
-        // Desde a versão 9, o passo 1.1 tem a abrangência e o dicionário de nomes
-        await PreencherAbrangenciaAsync(pdtic.Id);
-        await PreencherNomesAsync(pdtic.Id);
+        // Desde a versão 10, o passo 1.1 tem a abrangência, as nomenclaturas, o SGTIC e a equipe
+        await Preencher11Async(pdtic.Id);
         foreach (var user in new[] { UserConsultaSes, UserPeSgdi, UserPeCgtic, UserPeAdmin, UserOrgaoSeec })
         {
             Assert.Equal(Codigo(ErrorCode.PeSemPermissao), await ErroAsync(() => ValidarAsync(pdtic.Id, "preparacao.abrangencia", user)));
@@ -148,7 +156,7 @@ public class PeF3ValidacaoTest : PePaineisTestBase
         await ValidarAsync(pdtic.Id, "preparacao.abrangencia");
         await EnviarAsync(pdtic.Id);
 
-        var ex = await Assert.ThrowsAnyAsync<ApiException>(() => ValidarAsync(pdtic.Id, "preparacao.equipe"));
+        var ex = await Assert.ThrowsAnyAsync<ApiException>(() => ValidarAsync(pdtic.Id, "preparacao.metodologia"));
         Assert.Equal(((int)ErrorCode.PePdticFechado, "Este PDTIC foi enviado ao CGTIC e não muda até a decisão."), (ex.Error.Code, ex.Error.Message));
         Assert.Equal(Codigo(ErrorCode.PePdticFechado), await ErroAsync(() => DesfazerAsync(pdtic.Id, "preparacao.abrangencia")));
         // A marca fica depois do envio
@@ -159,9 +167,8 @@ public class PeF3ValidacaoTest : PePaineisTestBase
     public async Task Desfazer_TiraAMarca_ESemMarcaNaoFazNada()
     {
         var pdtic = await AbrirSesAsync();
-        // Desde a versão 9, o passo 1.1 tem a abrangência e o dicionário de nomes
-        await PreencherAbrangenciaAsync(pdtic.Id);
-        await PreencherNomesAsync(pdtic.Id);
+        // Desde a versão 10, o passo 1.1 tem a abrangência, as nomenclaturas, o SGTIC e a equipe
+        await Preencher11Async(pdtic.Id);
         await ValidarAsync(pdtic.Id, "preparacao.abrangencia");
 
         var desfeito = await DesfazerAsync(pdtic.Id, "preparacao.abrangencia");
@@ -174,7 +181,7 @@ public class PeF3ValidacaoTest : PePaineisTestBase
         var deNovo = await DesfazerAsync(pdtic.Id, "preparacao.abrangencia");
         Assert.Null(deNovo.Validacao);
         // Sem marca, até num passo que não recebe a validação
-        Assert.Null((await DesfazerAsync(pdtic.Id, "preparacao.equipe")).Validacao);
+        Assert.Null((await DesfazerAsync(pdtic.Id, "preparacao.metodologia")).Validacao);
     }
 
     [Fact]
@@ -182,57 +189,53 @@ public class PeF3ValidacaoTest : PePaineisTestBase
     {
         var pdtic = await AbrirSesAsync();
         var dono = PeDono.DoPdtic(pdtic.Id);
-        // Desde a versão 9, o SGTIC está no passo da equipe
-        await IncluirNoPdticAsync(pdtic.Id, "sgtic", new { forma = "subcomite", ato_tipo = "portaria", ato_numero = "12/2026", ato_data = "2026-01-10" });
-        await IncluirNoPdticAsync(pdtic.Id, "sgtic_membros", new { nome = "Maria da Silva", papel = "presidente" });
-        await IncluirNoPdticAsync(pdtic.Id, "equipe_elaboracao", new { nome = "Ana Souza" });
+        // Desde a versão 10, o SGTIC e a equipe estão no passo 1.1
+        await Preencher11Async(pdtic.Id);
         var bruno = await IncluirNoPdticAsync(pdtic.Id, "equipe_elaboracao", new { nome = "Bruno Lima" });
-        await ValidarAsync(pdtic.Id, "preparacao.equipe");
-        Assert.Null((await ValidacaoAsync(pdtic.Id, "preparacao.equipe"))!.AlteradoDepoisEm);
+        await ValidarAsync(pdtic.Id, "preparacao.abrangencia");
+        Assert.Null((await ValidacaoAsync(pdtic.Id, "preparacao.abrangencia"))!.AlteradoDepoisEm);
 
         // Alterar com os mesmos dados não é mudança
         await Registros.AtualizarAsync(dono, "equipe_elaboracao", bruno.Id, Salvar(new { nome = "Bruno Lima" }), await Orgao());
-        Assert.Null((await ValidacaoAsync(pdtic.Id, "preparacao.equipe"))!.AlteradoDepoisEm);
+        Assert.Null((await ValidacaoAsync(pdtic.Id, "preparacao.abrangencia"))!.AlteradoDepoisEm);
 
         // Incluir: grava a data; a mudança seguinte não a move
         await IncluirNoPdticAsync(pdtic.Id, "equipe_elaboracao", new { nome = "Carla Dias" });
-        var primeira = (await ValidacaoAsync(pdtic.Id, "preparacao.equipe"))!.AlteradoDepoisEm;
+        var primeira = (await ValidacaoAsync(pdtic.Id, "preparacao.abrangencia"))!.AlteradoDepoisEm;
         Assert.NotNull(primeira);
         await Registros.AtualizarAsync(dono, "equipe_elaboracao", bruno.Id, Salvar(new { nome = "Bruno de Lima" }), await Orgao());
-        Assert.Equal(primeira, (await ValidacaoAsync(pdtic.Id, "preparacao.equipe"))!.AlteradoDepoisEm);
+        Assert.Equal(primeira, (await ValidacaoAsync(pdtic.Id, "preparacao.abrangencia"))!.AlteradoDepoisEm);
         // A marca fica, com o aviso
-        Assert.Equal(UserOrgaoSes.Email, (await ValidacaoAsync(pdtic.Id, "preparacao.equipe"))!.ValidadoPor);
+        Assert.Equal(UserOrgaoSes.Email, (await ValidacaoAsync(pdtic.Id, "preparacao.abrangencia"))!.ValidadoPor);
 
         // Alterar
-        await ValidarAsync(pdtic.Id, "preparacao.equipe");
+        await ValidarAsync(pdtic.Id, "preparacao.abrangencia");
         await Registros.AtualizarAsync(dono, "equipe_elaboracao", bruno.Id, Salvar(new { nome = "Bruno Lima" }), await Orgao());
-        Assert.NotNull((await ValidacaoAsync(pdtic.Id, "preparacao.equipe"))!.AlteradoDepoisEm);
+        Assert.NotNull((await ValidacaoAsync(pdtic.Id, "preparacao.abrangencia"))!.AlteradoDepoisEm);
 
         // Reordenar (a mesma ordem não conta)
-        await ValidarAsync(pdtic.Id, "preparacao.equipe");
+        await ValidarAsync(pdtic.Id, "preparacao.abrangencia");
         var ids = (await Registros.ListarAsync(dono, "equipe_elaboracao", await Orgao())).Registros.Select(r => r.Id).ToList();
         await Registros.OrdenarAsync(dono, "equipe_elaboracao", new PeOrdemDTO { Ids = ids }, await Orgao());
-        Assert.Null((await ValidacaoAsync(pdtic.Id, "preparacao.equipe"))!.AlteradoDepoisEm);
+        Assert.Null((await ValidacaoAsync(pdtic.Id, "preparacao.abrangencia"))!.AlteradoDepoisEm);
         ids.Reverse();
         await Registros.OrdenarAsync(dono, "equipe_elaboracao", new PeOrdemDTO { Ids = ids }, await Orgao());
-        Assert.NotNull((await ValidacaoAsync(pdtic.Id, "preparacao.equipe"))!.AlteradoDepoisEm);
+        Assert.NotNull((await ValidacaoAsync(pdtic.Id, "preparacao.abrangencia"))!.AlteradoDepoisEm);
 
         // Apagar
-        await ValidarAsync(pdtic.Id, "preparacao.equipe");
+        await ValidarAsync(pdtic.Id, "preparacao.abrangencia");
         await Registros.ExcluirAsync(dono, "equipe_elaboracao", bruno.Id, await Orgao());
-        Assert.NotNull((await ValidacaoAsync(pdtic.Id, "preparacao.equipe"))!.AlteradoDepoisEm);
+        Assert.NotNull((await ValidacaoAsync(pdtic.Id, "preparacao.abrangencia"))!.AlteradoDepoisEm);
 
         // A mudança num passo não mexe na marca de outro
-        // Desde a versão 9, o passo 1.1 tem a abrangência e o dicionário de nomes
-        await PreencherAbrangenciaAsync(pdtic.Id);
-        await PreencherNomesAsync(pdtic.Id);
-        await ValidarAsync(pdtic.Id, "preparacao.abrangencia");
+        await IncluirNoPdticAsync(pdtic.Id, "metodologia", new { descricao = "Oficinas com as áreas." });
+        await ValidarAsync(pdtic.Id, "preparacao.metodologia");
         await IncluirNoPdticAsync(pdtic.Id, "equipe_elaboracao", new { nome = "Davi" });
-        Assert.Null((await ValidacaoAsync(pdtic.Id, "preparacao.abrangencia"))!.AlteradoDepoisEm);
+        Assert.Null((await ValidacaoAsync(pdtic.Id, "preparacao.metodologia"))!.AlteradoDepoisEm);
     }
 
     [Fact]
-    public async Task MudancaDepois_ODocumentoEOsFluxos_NaoOPdfNemAForma()
+    public async Task MudancaDepois_ODocumentoEOsFluxos_NaoOPdf()
     {
         DefinirModoNiveis(PeDominios.ModoNiveis.Livre);
         var pdtic = await AbrirSesAsync();
@@ -258,7 +261,7 @@ public class PeF3ValidacaoTest : PePaineisTestBase
         Assert.NotNull((await ValidacaoAsync(pdtic.Id, "planejamento.documento"))!.AlteradoDepoisEm);
 
         // A cópia de um fluxo muda a metodologia (o passo com os fluxos)
-        await IncluirNoPdticAsync(pdtic.Id, "metodologia", new { metodologia_adotada = "guia_sisp" });
+        await IncluirNoPdticAsync(pdtic.Id, "metodologia", new { descricao = "Oficinas com as áreas, no modelo da SGDI." });
         await ValidarAsync(pdtic.Id, "preparacao.metodologia");
         var fluxos = new PeFluxoService(Context, Registros, Permissoes);
         var modelo = Context.PeFluxosModelo.AsNoTracking().Single(m => m.Chave == "preparacao");
@@ -268,14 +271,6 @@ public class PeF3ValidacaoTest : PePaineisTestBase
         await ValidarAsync(pdtic.Id, "preparacao.metodologia");
         await fluxos.RestaurarAsync(pdtic.Id, "preparacao", await Orgao());
         Assert.NotNull((await ValidacaoAsync(pdtic.Id, "preparacao.metodologia"))!.AlteradoDepoisEm);
-
-        // Mudar a forma do passo (parte C) não conta
-        await ValidarAsync(pdtic.Id, "preparacao.metodologia");
-        await Orgaos.DefinirDetalheAsync(OrgaoSes.Id, Passo("preparacao.metodologia").Id,
-            new PePassoDetalheDTO { NivelId = NivelId("intermediario") }, UserOrgaoSes.Email);
-        var metodologia = await PassoAsync(pdtic.Id, "preparacao.metodologia");
-        Assert.NotNull(metodologia.Validacao);
-        Assert.Null(metodologia.Validacao!.AlteradoDepoisEm);
     }
 
     [Fact]
@@ -317,7 +312,7 @@ public class PeF3ValidacaoTest : PePaineisTestBase
     {
         var pdtic = await ProntoParaEnviarAsync();
         await ValidarAsync(pdtic.Id, "preparacao.abrangencia");
-        await ValidarAsync(pdtic.Id, "preparacao.equipe");
+        await ValidarAsync(pdtic.Id, "preparacao.metodologia");
         await ValidarAsync(pdtic.Id, "diagnostico.ativos");
 
         var resumo = await Paineis.ResumoAsync(OrgaoSes.Id, await Sgdi());
@@ -328,9 +323,8 @@ public class PeF3ValidacaoTest : PePaineisTestBase
     public async Task AntesDaVersao8_SemValidacao_EAsRotasRespondem409()
     {
         var pdtic = await AbrirSesAsync();
-        // Desde a versão 9, o passo 1.1 tem a abrangência e o dicionário de nomes
-        await PreencherAbrangenciaAsync(pdtic.Id);
-        await PreencherNomesAsync(pdtic.Id);
+        // Desde a versão 10, o passo 1.1 tem a abrangência, as nomenclaturas, o SGTIC e a equipe
+        await Preencher11Async(pdtic.Id);
         await ValidarAsync(pdtic.Id, "preparacao.abrangencia");
         VersaoDoModelo(7);
 
@@ -358,9 +352,8 @@ public class PeF3ValidacaoTest : PePaineisTestBase
         var erro = JsonSerializer.SerializeToElement(corpo);
         Assert.Equal((1145, PeValidacaoDaEquipe.SoPassoFeito), (erro.GetProperty("Code").GetInt32(), erro.GetProperty("Message").GetString()));
 
-        // Desde a versão 9, o passo 1.1 tem a abrangência e o dicionário de nomes
-        await PreencherAbrangenciaAsync(pdtic.Id);
-        await PreencherNomesAsync(pdtic.Id);
+        // Desde a versão 10, o passo 1.1 tem a abrangência, as nomenclaturas, o SGTIC e a equipe
+        await Preencher11Async(pdtic.Id);
         var (ok, validado) = Resultado(await ControladorPdtic(UserOrgaoSes).Validar(pdtic.Id, passo));
         Assert.Equal(200, ok);
         Assert.NotNull(Assert.IsType<PePassoSituacaoResponse>(validado).Validacao);

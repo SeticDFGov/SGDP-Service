@@ -380,7 +380,7 @@ public class CtrValorHospedagemGdfnetTest : CtrTestBase
     public void Csv_Cabecalho_TerminaComOsTresDadosDaContratacao()
     {
         // Eram as últimas até chegarem as 4 de 2026-10-13 (CtrSituacoesHistoricosTest)
-        Assert.Equal(36, CtrCsv.Cabecalho.Length);
+        Assert.Equal(39, CtrCsv.Cabecalho.Length);
         Assert.Equal(new[] { "Valor estimado (R$)", "Hospedagem no CeTIC-DF", "Usa a rede GDFNet" },
             CtrCsv.Cabecalho[ColunaValor..(ColunaValor + 3)]);
 
@@ -436,7 +436,7 @@ public class CtrValorHospedagemGdfnetTest : CtrTestBase
         Assert.Equal(new[] { "1234567,89", "Não aplicável (SaaS)", "Sim" }, Celulas(bytes, 1)[ColunaValor..(ColunaValor + 3)]);
         Assert.Equal(new[] { "1500000,00", "Não", "Não" }, Celulas(bytes, 2)[ColunaValor..(ColunaValor + 3)]);
         Assert.Equal(new[] { "", "", "" }, Celulas(bytes, 3)[ColunaValor..(ColunaValor + 3)]);
-        Assert.All(new[] { 1, 2, 3 }, linha => Assert.Equal(36, Celulas(bytes, linha).Length));
+        Assert.All(new[] { 1, 2, 3 }, linha => Assert.Equal(39, Celulas(bytes, linha).Length));
     }
 
     [Fact]

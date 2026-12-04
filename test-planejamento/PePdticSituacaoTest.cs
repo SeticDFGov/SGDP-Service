@@ -34,8 +34,8 @@ public class PePdticSituacaoTest : PePdticTestBase
         var pdtic = await AbrirSesAsync();
         var situacao = await SituacaoAsync(pdtic.Id);
 
-        // Básico: 21 passos (desde a versão 9; eram 23), na ordem e com a numeração da trilha
-        Assert.Equal(21, situacao.Passos.Count);
+        // Básico: 20 passos (desde a versão 10; eram 23 e, na versão 9, 21), na ordem e com a numeração da trilha
+        Assert.Equal(20, situacao.Passos.Count);
         Assert.Equal("1.1", situacao.Passos[0].Numero);
         Assert.Equal("preparacao.abrangencia", situacao.Passos[0].Chave);
         Assert.Equal("1.1", situacao.ProximoPasso);
@@ -55,13 +55,13 @@ public class PePdticSituacaoTest : PePdticTestBase
         Assert.All(situacao.Passos, p =>
         {
             Assert.Null(p.NaoSeAplica);
-            Assert.Equal(0, p.ComentariosAbertos);
+            Assert.Empty(p.NaoSeAplicaItens);
             Assert.Empty(p.Avisos);
         });
 
         // Consulta e papéis globais leem; a equipe de outro órgão, não
-        Assert.Equal(21, (await SituacaoAsync(pdtic.Id, UserConsultaSes)).Passos.Count);
-        Assert.Equal(21, (await SituacaoAsync(pdtic.Id, UserPeCgtic)).Passos.Count);
+        Assert.Equal(20, (await SituacaoAsync(pdtic.Id, UserConsultaSes)).Passos.Count);
+        Assert.Equal(20, (await SituacaoAsync(pdtic.Id, UserPeCgtic)).Passos.Count);
         Assert.Equal(Codigo(ErrorCode.PeSemPermissao), await ErroAsync(() => SituacaoAsync(pdtic.Id, UserOrgaoSeec)));
     }
 
@@ -73,6 +73,11 @@ public class PePdticSituacaoTest : PePdticTestBase
         // Desde a versão 9, o dicionário de nomes está no passo 1.1
         Assert.Equal(PeDominios.SituacaoPasso.Pendente, (await SituacaoAsync(pdtic.Id)).Passos[0].Situacao);
         await IncluirNoPdticAsync(pdtic.Id, "nomes", Nomes);
+        // Desde a versão 10, o SGTIC e a equipe também estão no passo 1.1
+        Assert.Equal(PeDominios.SituacaoPasso.Pendente, (await SituacaoAsync(pdtic.Id)).Passos[0].Situacao);
+        await IncluirNoPdticAsync(pdtic.Id, "sgtic", new { forma = "subcomite", ato_tipo = "portaria", ato_numero = "12/2026", ato_data = "2026-01-10" });
+        await IncluirNoPdticAsync(pdtic.Id, "sgtic_membros", new { nome = "Maria da Silva", papel = "presidente" });
+        await IncluirNoPdticAsync(pdtic.Id, "equipe_elaboracao", new { nome = "Ana Souza" });
 
         var situacao = await SituacaoAsync(pdtic.Id);
         Assert.Equal(PeDominios.SituacaoPasso.Feito, situacao.Passos[0].Situacao);
@@ -89,33 +94,6 @@ public class PePdticSituacaoTest : PePdticTestBase
         Assert.Equal(PeDominios.SituacaoPasso.Pendente, (await PassoAsync(pdtic.Id, "diagnostico.ativos")).Situacao);
         await IncluirNoPdticAsync(pdtic.Id, "ativos", new { nome = "Rede", tipo = "rede", situacao = "em_operacao" });
         Assert.Equal(PeDominios.SituacaoPasso.Feito, (await PassoAsync(pdtic.Id, "diagnostico.ativos")).Situacao);
-    }
-
-    [Fact]
-    public async Task Atencao_ComComentarioAberto_EVoltaAoResolver()
-    {
-        var pdtic = await AbrirSesAsync();
-        await IncluirNoPdticAsync(pdtic.Id, "abrangencia", Abrangencia);
-        await IncluirNoPdticAsync(pdtic.Id, "nomes", Nomes);
-        var passo = Passo("preparacao.abrangencia");
-
-        var comentario = await Comentarios.CriarAsync(pdtic.Id, new PeComentarioCriarDTO
-        {
-            PassoId = passo.Id,
-            Texto = "Informe as unidades alcançadas."
-        }, await ContextoDe(UserPeSgdi));
-        var situacao = await SituacaoAsync(pdtic.Id);
-        Assert.Equal(PeDominios.SituacaoPasso.Atencao, situacao.Passos[0].Situacao);
-        Assert.Equal(1, situacao.Passos[0].ComentariosAbertos);
-        Assert.Equal("1.1", situacao.ProximoPasso);
-
-        // A resposta não conta como comentário aberto; resolver tira a atenção
-        await Comentarios.CriarAsync(pdtic.Id, new PeComentarioCriarDTO { PaiId = comentario.Id, Texto = "Feito." }, await Orgao());
-        Assert.Equal(1, (await PassoAsync(pdtic.Id, "preparacao.abrangencia")).ComentariosAbertos);
-        await Comentarios.ResolverAsync(comentario.Id, await Orgao());
-        var depois = await PassoAsync(pdtic.Id, "preparacao.abrangencia");
-        Assert.Equal(PeDominios.SituacaoPasso.Feito, depois.Situacao);
-        Assert.Equal(0, depois.ComentariosAbertos);
     }
 
     [Fact]
@@ -171,10 +149,10 @@ public class PePdticSituacaoTest : PePdticTestBase
         Assert.Null(obrigatorio.NaoSeAplica);
         await AjustarPassosAsync(OrgaoSes, ("preparacao.metodologia", "opcional"));
         Assert.Equal(PeDominios.SituacaoPasso.NaoSeAplica, (await PassoAsync(pdtic.Id, "preparacao.metodologia")).Situacao);
-        // O passo juntado com o SGTIC (que não aceitava) não aceita, nem opcional
-        await AjustarPassosAsync(OrgaoSes, ("preparacao.equipe", "opcional"));
+        // O passo 1.1 (com o SGTIC, que não aceitava) não aceita, nem opcional
+        await AjustarPassosAsync(OrgaoSes, ("preparacao.abrangencia", "opcional"));
         Assert.Equal(Codigo(ErrorCode.PeNaoSeAplicaRecusado), await ErroAsync(async () =>
-            await Pdtics.MarcarNaoSeAplicaAsync(pdtic.Id, Passo("preparacao.equipe").Id, dto, await Orgao())));
+            await Pdtics.MarcarNaoSeAplicaAsync(pdtic.Id, Passo("preparacao.abrangencia").Id, dto, await Orgao())));
     }
 
     [Fact]
@@ -240,7 +218,7 @@ public class PePdticSituacaoTest : PePdticTestBase
         var d1 = await IncluirNoPdticAsync(pdtic.Id, "swot_fraquezas", new { descricao = "Rede antiga" });
         await IncluirNoPdticAsync(pdtic.Id, "swot_fraquezas", new { descricao = "Poucos servidores de TIC" });
         var am1 = await IncluirNoPdticAsync(pdtic.Id, "swot_ameacas", new { descricao = "Corte no orçamento" });
-        // Desde a versão 9, o SGTIC está no passo da equipe
+        // Desde a versão 10, o SGTIC e a equipe estão no passo 1.1
         await IncluirNoPdticAsync(pdtic.Id, "sgtic", new { forma = "subcomite", ato_tipo = "portaria", ato_numero = "12/2026", ato_data = "2026-01-10" });
         await IncluirNoPdticAsync(pdtic.Id, "sgtic_membros", new { nome = "Maria da Silva", papel = "presidente", cargo = "Secretária-adjunta", unidade = "Gabinete" });
         await IncluirNoPdticAsync(pdtic.Id, "equipe_elaboracao", new { nome = "Ana", papel = "coordenacao", area = "Subsecretaria de TIC", tipo_area = "tic" });
@@ -254,10 +232,9 @@ public class PePdticSituacaoTest : PePdticTestBase
             swot.Avisos[1]);
         // O aviso não bloqueia: as seções da SWOT estão feitas, só faltam as forças e as oportunidades
         Assert.Equal(PeDominios.SituacaoPasso.Pendente, swot.Situacao);
-        var equipe = await PassoAsync(pdtic.Id, "preparacao.equipe");
+        var equipe = await PassoAsync(pdtic.Id, "preparacao.abrangencia");
         Assert.Equal("A equipe de elaboração só tem pessoas de TIC. O guia recomenda incluir pessoas das áreas finalísticas.",
             Assert.Single(equipe.Avisos));
-        Assert.Equal(PeDominios.SituacaoPasso.Feito, equipe.Situacao);
 
         // Ligar a fraqueza D01 a uma necessidade, a ameaça a um risco e pôr alguém da área finalística
         await IncluirNoPdticAsync(pdtic.Id, "necessidades", new
@@ -274,7 +251,7 @@ public class PePdticSituacaoTest : PePdticTestBase
         swot = await PassoAsync(pdtic.Id, "diagnostico.swot");
         Assert.Equal("A fraqueza D02 ainda não tem necessidade de TIC ligada. O guia recomenda que cada fraqueza vire pelo menos uma necessidade: "
                      + "faça a ligação no passo 2.6.", Assert.Single(swot.Avisos));
-        Assert.Empty((await PassoAsync(pdtic.Id, "preparacao.equipe")).Avisos);
+        Assert.Empty((await PassoAsync(pdtic.Id, "preparacao.abrangencia")).Avisos);
 
         // No Básico não há SWOT nem o tipo da área: sem avisos
         await DefinirNivelDoOrgaoAsync(OrgaoSes, "basico");
@@ -282,7 +259,7 @@ public class PePdticSituacaoTest : PePdticTestBase
     }
 
     [Fact]
-    public async Task ProximoPasso_OPrimeiroPendenteOuEmAtencao_NaOrdemDaTrilha()
+    public async Task ProximoPasso_OPrimeiroPendente_NaOrdemDaTrilha()
     {
         var pdtic = await AbrirSesAsync();
         await IncluirNoPdticAsync(pdtic.Id, "abrangencia", Abrangencia);
@@ -290,12 +267,11 @@ public class PePdticSituacaoTest : PePdticTestBase
         {
             comite = "SGTIC", equipe_elaboracao = "Equipe do PDTIC", autoridade_cargo = "Secretário", autoridade_nome = "Fulano", unidade_tic = "SUTIC"
         });
-        // Desde a versão 9, o 1.1 tem a abrangência e os nomes: o próximo é o 1.2
-        Assert.Equal("1.2", (await SituacaoAsync(pdtic.Id)).ProximoPasso);
-
-        // Um comentário no passo 1.1 (feito) passa na frente
-        await Comentarios.CriarAsync(pdtic.Id, new PeComentarioCriarDTO { PassoId = Passo("preparacao.abrangencia").Id, Texto = "Confira a vigência." },
-            await ContextoDe(UserPeAdmin));
+        // Desde a versão 10, o 1.1 tem também o SGTIC e a equipe: o próximo continua o 1.1 até eles entrarem
         Assert.Equal("1.1", (await SituacaoAsync(pdtic.Id)).ProximoPasso);
+        await IncluirNoPdticAsync(pdtic.Id, "sgtic", new { forma = "subcomite", ato_tipo = "portaria", ato_numero = "12/2026", ato_data = "2026-01-10" });
+        await IncluirNoPdticAsync(pdtic.Id, "sgtic_membros", new { nome = "Maria da Silva", papel = "presidente" });
+        await IncluirNoPdticAsync(pdtic.Id, "equipe_elaboracao", new { nome = "Ana Souza" });
+        Assert.Equal("1.2", (await SituacaoAsync(pdtic.Id)).ProximoPasso);
     }
 }
