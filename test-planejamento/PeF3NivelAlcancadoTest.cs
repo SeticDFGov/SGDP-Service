@@ -36,8 +36,8 @@ public class PeF3NivelAlcancadoTest : PePaineisTestBase
         Assert.DoesNotContain(nivel.Faltam, f => f.PassoId == Passo("preparacao.principios").Id);
         var abrangencia = Assert.Single(nivel.Faltam, f => f.PassoId == Passo("preparacao.abrangencia").Id);
         Assert.Equal(("1.1", Passo("preparacao.abrangencia").Titulo), (abrangencia.PassoNumero, abrangencia.PassoTitulo));
-        // Desde a versão 9, o passo 1.1 tem também o dicionário de nomes
-        Assert.Equal("Preencha \"Abrangência e vigência\". Preencha \"Nomes do órgão\".", abrangencia.Motivo);
+        // Desde a versão 10, o passo 1.1 tem também as nomenclaturas, o SGTIC e a equipe
+        Assert.Equal("Preencha \"Abrangência e vigência\". Preencha \"Nomenclaturas\". E mais 3 pendências neste passo.", abrangencia.Motivo);
         // Só contam os passos de dados, da conferência dos temas e de aprovação das etapas 1 a 3
         var contam = nivel.Faltam.Select(f => Context.PePassos.AsNoTracking().Single(p => p.Id == f.PassoId)).ToList();
         Assert.All(contam, p => Assert.Contains(p.Tipo, new[] { "dados", "conferencia_temas", "aprovacao" }));
@@ -63,7 +63,7 @@ public class PeF3NivelAlcancadoTest : PePaineisTestBase
     }
 
     [Fact]
-    public async Task Livre_OQueFaltaDizAFormaAUsar_EOsDadosDaFormaEscondidaContam()
+    public async Task Livre_OQueFaltaSaiDoProximoNivel_SemAFormaDoPasso()
     {
         Livre();
         var pdtic = await ProntoParaEnviarAsync();
@@ -71,61 +71,47 @@ public class PeF3NivelAlcancadoTest : PePaineisTestBase
         Assert.Equal(PeDominios.ModoNiveis.Livre, nivel.Modo);
         Assert.Equal("Básico", nivel.AlcancadoNome);
 
+        // Campo a campo (2026-12-03): o passo mostra os campos de todos os níveis, então o que falta
+        // sai do próximo nível, sem a frase da forma
         var necessidades = Assert.Single(nivel.Faltam, f => f.PassoId == Passo("diagnostico.necessidades-tic").Id);
-        Assert.EndsWith(" Use a forma do nível Intermediário neste passo.", necessidades.Motivo);
+        Assert.Contains("\"Gravidade\"", necessidades.Motivo);
+        Assert.DoesNotContain("Use a forma", necessidades.Motivo);
         Assert.NotNull(necessidades.PassoNumero);
-        // O passo que não está no Básico já está na forma do Intermediário: sem a frase
-        var swot = Assert.Single(nivel.Faltam, f => f.PassoId == Passo("diagnostico.swot").Id);
-        Assert.DoesNotContain("Use a forma", swot.Motivo);
+        Assert.DoesNotContain(nivel.Faltam, f => f.Motivo.Contains("Use a forma"));
 
-        // Os campos do Intermediário preenchidos com a forma dele e o passo de volta ao Básico: contam
-        await Orgaos.DefinirDetalheAsync(OrgaoSes.Id, Passo("diagnostico.necessidades-tic").Id,
-            new PePassoDetalheDTO { NivelId = NivelId("intermediario") }, EmailAdmin);
+        // Os campos do Intermediário preenchidos no mesmo passo: contam
         var registro = (await Registros.ListarAsync(PeDono.DoPdtic(pdtic.Id), "necessidades", await Orgao())).Registros.Single();
         await Registros.AtualizarAsync(PeDono.DoPdtic(pdtic.Id), "necessidades", registro.Id, Salvar(new
         {
             descricao = "Substituir o sistema de regulação.", tipo = "servico", origem = "swot", areas = "Regulação", priorizada = true,
-            gravidade = 5, urgencia = 5, tendencia = 4
+            gravidade = 5, urgencia = 5, tendencia = 4, prioridade_simples = "alta"
         }), await Orgao());
-        // Desde a versão 9, as necessidades de informação (obrigatórias no Intermediário) estão no mesmo passo
         await IncluirNoPdticAsync(pdtic.Id, "necessidades_informacao", new { descricao = "Ocupação dos leitos", areas = "Regulação" });
-        await Orgaos.DefinirDetalheAsync(OrgaoSes.Id, Passo("diagnostico.necessidades-tic").Id, new PePassoDetalheDTO(), EmailAdmin);
 
         nivel = await NivelAsync(pdtic.Id);
         Assert.DoesNotContain(nivel.Faltam, f => f.PassoId == Passo("diagnostico.necessidades-tic").Id);
     }
 
     [Fact]
-    public async Task ARegua_NaoUsaOsAjustesDoOrgao_NemOComentarioAberto()
+    public async Task ARegua_NaoUsaOsAjustesDoOrgao()
     {
         var pdtic = await ProntoParaEnviarAsync();
         Assert.Equal("Básico", (await NivelAsync(pdtic.Id)).AlcancadoNome);
 
         // Um passo do Básico opcional para o órgão (ajuste) continua contando na régua
-        await AjustarPassosAsync(OrgaoSes, ("preparacao.equipe", "opcional"));
+        await AjustarPassosAsync(OrgaoSes, ("preparacao.abrangencia", "opcional"));
         var equipe = (await Registros.ListarAsync(PeDono.DoPdtic(pdtic.Id), "equipe_elaboracao", await Orgao())).Registros.Single();
         await Registros.ExcluirAsync(PeDono.DoPdtic(pdtic.Id), "equipe_elaboracao", equipe.Id, await Orgao());
         var nivel = await NivelAsync(pdtic.Id);
         Assert.Null(nivel.AlcancadoId);
-        Assert.Contains(nivel.Faltam, f => f.PassoId == Passo("preparacao.equipe").Id);
+        Assert.Contains(nivel.Faltam, f => f.PassoId == Passo("preparacao.abrangencia").Id);
         await AjustarPassosAsync(OrgaoSes);
         await IncluirNoPdticAsync(pdtic.Id, "equipe_elaboracao", new { nome = "Ana Souza" });
 
-        // O comentário aberto num passo que conta não tira o nível: a régua mede o conteúdo. A
-        // situação do passo continua "atencao" no passo a passo e no próximo passo
-        var comentario = await Comentarios.CriarAsync(pdtic.Id,
-            new PeComentarioCriarDTO { PassoId = Passo("diagnostico.ativos").Id, Texto = "Faltou o sistema de RH." }, await Sgdi());
+        // Para o Intermediário, os ativos faltam pelo conteúdo (os campos que ele pede a mais)
         var situacao = await SituacaoAsync(pdtic.Id);
-        var ativos = situacao.Passos.Single(p => p.PassoId == Passo("diagnostico.ativos").Id);
-        Assert.Equal(PeDominios.SituacaoPasso.Atencao, ativos.Situacao);
-        Assert.Equal(ativos.Numero, situacao.ProximoPasso);
         Assert.Equal("Básico", situacao.Nivel.AlcancadoNome);
-        Assert.DoesNotContain(situacao.Nivel.Faltam, f => f.Motivo == PePdticService.FaltaComentarioAberto);
-        // Para o Intermediário, os ativos faltam pelo conteúdo (os campos que ele pede a mais), não pelo comentário
         Assert.StartsWith("AT01: preencha", Assert.Single(situacao.Nivel.Faltam, f => f.PassoId == Passo("diagnostico.ativos").Id).Motivo);
-
-        await Comentarios.ResolverAsync(comentario.Id, await Orgao());
-        Assert.Equal("Básico", (await NivelAsync(pdtic.Id)).AlcancadoNome);
     }
 
     [Fact]

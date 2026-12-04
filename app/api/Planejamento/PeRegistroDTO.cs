@@ -39,6 +39,12 @@ public class PeRegistroSecaoResponse
     // Desde a E7 (rodada B): monitoramento ou avaliacao quando os registros são de um ciclo, ou nulo
     public string? PorCiclo { get; set; }
 
+    // Desde 2026-12-03, só no PDTIC: a seção aceita o "não se aplica" (opcional e não travada) e está
+    // marcada (os campos trazem os mesmos dois, AceitaNaoSeAplica e NaoSeAplica)
+    public bool AceitaNaoSeAplica { get; set; }
+
+    public bool NaoSeAplica { get; set; }
+
     // Mesma forma dos campos da trilha (Obrigatorio já resolvido; Opcoes só as ativas)
     public List<PeTrilhaCampo> Campos { get; set; } = new();
 }

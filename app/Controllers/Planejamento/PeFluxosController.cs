@@ -12,8 +12,8 @@ namespace Controllers.Planejamento;
 /// <summary>
 /// Fluxos (E6): os fluxos do guia como modelo (o administrador do módulo edita; todo papel lê),
 /// a cópia que o órgão adapta no PDTIC (a equipe do órgão edita, com o PDTIC em elaboração ou
-/// devolvido), o desenho automático em SVG (image/svg+xml) e o cronograma sugerido do plano de
-/// trabalho. Desde a E9, a geometria do mesmo desenho (JSON), de onde o SVG sai, para o editor
+/// devolvido) e o desenho automático em SVG (image/svg+xml); o cronograma sugerido do plano de
+/// trabalho saiu em 2026-12-03. Desde a E9, a geometria do mesmo desenho (JSON), de onde o SVG sai, para o editor
 /// visual. Definição inválida: 400 { Code, Message, Erros } (na geometria, só a ilegível). Sem
 /// as tabelas pe_fluxo (o PR publica o código antes da migration) ou antes de o carregador
 /// trazer os fluxos: 409 com corpo. Erros como { Code, Message } (<see cref="PeRespostas"/>).
@@ -111,13 +111,6 @@ public class PeFluxosController : ControllerBase
     [HttpGet("fluxos/nomes")]
     public Task<IActionResult> Nomes([FromQuery] long? pdticId) =>
         Executar(async ctx => Ok(await _fluxos.NomesAsync(pdticId, ctx)));
-
-    // ── Cronograma do plano de trabalho ─────────────────────────────────────
-
-    /// <summary>Cria as linhas sugeridas do cronograma (só no cronograma vazio); 201 com os registros.</summary>
-    [HttpPost("pdtic/{id:long}/cronograma/sugerir")]
-    public Task<IActionResult> SugerirCronograma(long id) =>
-        Executar(async ctx => StatusCode(StatusCodes.Status201Created, await _fluxos.SugerirCronogramaAsync(id, ctx)));
 
     // ── Apoio ───────────────────────────────────────────────────────────────
 

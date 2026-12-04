@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using System.Text.Json.Serialization;
 
 namespace api.Pgia;
 
@@ -153,6 +154,25 @@ public class PgiaSistemaBaseDTO
 
     // Remessa ao Inventário Centralizado (arts. 9º, III e 10, II)
     public DateOnly? ComunicadoSgdiEm { get; set; }
+
+    // ── Necessidade do PDTIC (opcional) ──────────────────────────────────────
+    // Id do registro da necessidade no PDTIC do órgão (GET api/pgia/orgao/{orgaoId}/necessidades-pdtic).
+    // Ausente no corpo = não muda (o front antigo não manda); nulo = tira a ligação.
+    private long? _necessidadePdticId;
+
+    public long? NecessidadePdticId
+    {
+        get => _necessidadePdticId;
+        set
+        {
+            _necessidadePdticId = value;
+            NecessidadePdticIdInformada = true;
+        }
+    }
+
+    // O System.Text.Json só chama o setter quando a propriedade vem no corpo (com valor ou nulo)
+    [JsonIgnore]
+    public bool NecessidadePdticIdInformada { get; private set; }
 }
 
 /// <summary>
@@ -252,6 +272,16 @@ public class PgiaSistemaResponse
     public string? AvaliadoPorNome { get; set; }
 
     public DateTime? AvaliadoEm { get; set; }
+
+    // Necessidade do PDTIC ligada: o id do registro e o retrato gravado na ligação
+    // (código, descrição e versão do PDTIC); tudo nulo sem ligação
+    public long? NecessidadePdticId { get; set; }
+
+    public string? NecessidadePdticCodigo { get; set; }
+
+    public string? NecessidadePdticDescricao { get; set; }
+
+    public string? NecessidadePdticVersao { get; set; }
 
     public DateTime CriadoEm { get; set; }
 }

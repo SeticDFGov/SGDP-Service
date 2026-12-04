@@ -20,18 +20,31 @@ public class PgiaSistemaService : IPgiaSistemaService
     private readonly IPgiaOrgaoRepositorio _orgaoRepositorio;
     private readonly IPgiaDesignacaoRepositorio _designacaoRepositorio;
     private readonly IPgiaPermissionService _permissionService;
+    private readonly IPgiaNecessidadesPdticService? _necessidadesPdtic;
 
+    /// <param name="necessidadesPdtic">
+    /// Leitura das necessidades do PDTIC, para a ligação opcional (sempre injetada pela DI; os
+    /// testes que não tratam da ligação constroem o serviço sem ela).
+    /// </param>
     public PgiaSistemaService(
         IPgiaSistemaRepositorio sistemaRepositorio,
         IPgiaOrgaoRepositorio orgaoRepositorio,
         IPgiaDesignacaoRepositorio designacaoRepositorio,
-        IPgiaPermissionService permissionService)
+        IPgiaPermissionService permissionService,
+        IPgiaNecessidadesPdticService? necessidadesPdtic = null)
     {
         _sistemaRepositorio = sistemaRepositorio;
         _orgaoRepositorio = orgaoRepositorio;
         _designacaoRepositorio = designacaoRepositorio;
         _permissionService = permissionService;
+        _necessidadesPdtic = necessidadesPdtic;
     }
+
+    /// <summary>Ligação opcional com a necessidade do PDTIC do mesmo órgão (ausente = não muda; nulo = tira).</summary>
+    private Task AplicarNecessidadePdticAsync(PgiaSistemaIa sistema, PgiaSistemaBaseDTO dto) =>
+        PgiaNecessidadesPdticService.AplicarLigacaoAsync(sistema, dto.NecessidadePdticIdInformada, dto.NecessidadePdticId,
+            registroId => (_necessidadesPdtic ?? throw new InvalidOperationException("Leitura das necessidades do PDTIC não configurada."))
+                .ResolverAsync(registroId, sistema.OrgaoId));
 
     // ── Inventário ────────────────────────────────────────────────────────────
 
@@ -117,6 +130,7 @@ public class PgiaSistemaService : IPgiaSistemaService
             CriadoPor = ctx.Email
         };
         AplicarDadosInventario(sistema, dto, denominacao);
+        await AplicarNecessidadePdticAsync(sistema, dto);
 
         var classificacao = new PgiaClassificacaoRisco
         {
@@ -174,6 +188,7 @@ public class PgiaSistemaService : IPgiaSistemaService
         ValidarEAjustarCondicionais(dto, sistema.ClassificacaoRiscoAtual);
 
         AplicarDadosInventario(sistema, dto, denominacao);
+        await AplicarNecessidadePdticAsync(sistema, dto);
         sistema.AlteradoEm = DateTime.UtcNow;
         sistema.AlteradoPor = ctx.Email;
 
@@ -957,6 +972,10 @@ public class PgiaSistemaService : IPgiaSistemaService
             AvaliadoEm = s.AvaliadoEm,
             PublicadoRegistroPublico = s.PublicadoRegistroPublico,
             DataPublicacaoRegistro = s.DataPublicacaoRegistro,
+            NecessidadePdticId = s.NecessidadePdticRegistroId,
+            NecessidadePdticCodigo = s.NecessidadePdticCodigo,
+            NecessidadePdticDescricao = s.NecessidadePdticDescricao,
+            NecessidadePdticVersao = s.NecessidadePdticVersao,
             CriadoEm = s.CriadoEm
         };
     }

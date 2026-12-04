@@ -129,6 +129,8 @@ builder.Services.AddScoped<IPgiaContratoService, service.Pgia.PgiaContratoServic
 builder.Services.AddScoped<IPgiaRelatorioService, service.Pgia.PgiaRelatorioService>();
 builder.Services.AddScoped<IPgiaPublicoService, service.Pgia.PgiaPublicoService>();
 builder.Services.AddScoped<IPgiaDocumentoService, service.Pgia.PgiaDocumentoService>();
+// Leitura das necessidades do PDTIC (Governança Estratégica) para a ligação de sistemas e contratos de IA
+builder.Services.AddScoped<IPgiaNecessidadesPdticService, service.Pgia.PgiaNecessidadesPdticService>();
 // Anexos gravados no próprio banco (bytea em pgia_documento_arquivo), por decisão
 // do responsável pelo sistema. Trocar pelo futuro servidor de arquivos da Infra é
 // só registrar outra implementação de IPgiaArquivoStorage aqui.
@@ -158,13 +160,11 @@ builder.Services.AddScoped<IPePlanilhaService, service.Planejamento.PePlanilhaSe
 // PDTIC dos órgãos (E4): o PDTIC, a situação dos passos, o "não se aplica", os temas, o PGIA
 // (só leitura) e os comentários
 builder.Services.AddScoped<IPePdticService, service.Planejamento.PePdticService>();
-builder.Services.AddScoped<IPeComentarioService, service.Planejamento.PeComentarioService>();
 // Documento do PDTIC (E5): a prévia resolvida, a cópia do órgão, o PDF com as versões e o
 // modelo do documento do administrador
 builder.Services.AddScoped<IPeDocumentoService, service.Planejamento.PeDocumentoService>();
 builder.Services.AddScoped<IPeDocModeloService, service.Planejamento.PeDocModeloService>();
-// Fluxos (E6): os fluxos do guia como modelo, a cópia do órgão, o desenho em SVG e o
-// cronograma sugerido do plano de trabalho
+// Fluxos (E6): os fluxos do guia como modelo, a cópia do órgão e o desenho em SVG
 builder.Services.AddScoped<IPeFluxoService, service.Planejamento.PeFluxoService>();
 // Aprovação (E7): o envio ao CGTIC, a publicação, o encerramento, a revisão e o PDTIC
 // aprovado fora do sistema (a decisão do CGTIC fica no serviço das deliberações)

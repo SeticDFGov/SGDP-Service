@@ -18,76 +18,76 @@ namespace test.planejamento;
 public class PeCarregadorModeloTest : PeModeloTestBase
 {
     /// <summary>
-    /// A trilha do órgão desde a versão 9 do modelo inicial (a seção 7 do plano com os passos
-    /// juntados: 31 no Avançado), na ordem: chave, título e a situação em Básico, Intermediário e
+    /// A trilha do órgão desde a versão 10 do modelo inicial (a seção 7 do plano com os passos
+    /// juntados na versão 9 e o passo do SGTIC e da equipe no 1.1 na versão 10: 30 no Avançado), na ordem: chave, título e a situação em Básico, Intermediário e
     /// Avançado (o = obrigatório, d = desligado). O passo juntado é obrigatório num nível quando
     /// algum dos passos de origem era.
     /// </summary>
     public static readonly (string Chave, string Titulo, string Niveis)[] TrilhaDoPlano =
     {
-        ("preparacao.abrangencia", "Defina o escopo e os nomes", "o o o"),
-        ("preparacao.equipe", "Registre o SGTIC e a equipe", "o o o"),
-        ("preparacao.metodologia", "Planeje a elaboração", "o o o"),
-        ("preparacao.estrategias", "Liste referências e estratégias", "o o o"),
-        ("preparacao.principios", "Escolha princípios e diretrizes", "o o o"),
-        ("diagnostico.pdtic-anterior", "Analise o PDTIC anterior", "d o o"),
-        ("diagnostico.referencial-estrategico", "Descreva o referencial estratégico da TIC", "d o o"),
-        ("diagnostico.ambiente-tecnologico", "Descreva a organização e a capacidade da TIC", "o o o"),
-        ("diagnostico.ativos", "Liste as soluções e os ativos de TIC", "o o o"),
-        ("diagnostico.swot", "Faça a análise SWOT da TIC", "d o o"),
-        ("diagnostico.necessidades-tic", "Levante as necessidades", "o o o"),
-        ("diagnostico.sistemas-ia", "Confira os sistemas de IA e planeje aquisições", "o o o"),
-        ("planejamento.criterios-priorizacao", "Confirme os critérios de priorização", "d o o"),
-        ("planejamento.priorizacao", "Priorize as necessidades", "o o o"),
-        ("planejamento.metas-acoes", "Defina as metas e as ações", "o o o"),
-        ("planejamento.acoes-tematicas", "Confira os temas do decreto", "o o o"),
-        ("planejamento.contratacoes", "Planeje as contratações de TIC", "o o o"),
-        ("planejamento.pessoas", "Planeje as pessoas e o orçamento", "d o o"),
-        ("planejamento.fatores-criticos", "Liste os fatores críticos de sucesso", "d d o"),
-        ("planejamento.riscos", "Planeje os riscos", "d o o"),
-        ("planejamento.documento", "Confira a prévia do documento", "o o o"),
-        ("planejamento.aprovacao-sgtic", "Registre a aprovação do SGTIC e envie ao CGTIC", "o o o"),
-        ("planejamento.deliberacao-cgtic", "Acompanhe a deliberação do CGTIC", "o o o"),
-        ("planejamento.publicacao", "Registre a publicação", "o o o"),
-        ("plano-acompanhamento.quem-acompanha", "Defina quem acompanha e os projetos", "o o o"),
-        ("plano-acompanhamento.plano-monitoramento", "Planeje o monitoramento e a avaliação", "d o o"),
-        ("monitoramento.ciclo-monitoramento", "Registre o andamento do ciclo", "o o o"),
-        ("monitoramento.relatorio-acompanhamento", "Feche o ciclo e gere o relatório", "d o o"),
-        ("avaliacao-intermediaria.avaliacao-comite", "Faça a avaliação intermediária", "d o o"),
-        ("fechamento.licoes-aprendidas", "Registre os resultados finais", "o o o"),
-        ("fechamento.aprovacao-autoridade", "Registre as aprovações finais", "o o o"),
+        ("preparacao.abrangencia", "Definir o escopo e as nomenclaturas", "o o o"),
+        ("preparacao.metodologia", "Planejar a elaboração", "o o o"),
+        ("preparacao.estrategias", "Listar as referências e as estratégias", "o o o"),
+        ("preparacao.principios", "Escolher os princípios e as diretrizes", "o o o"),
+        ("diagnostico.pdtic-anterior", "Analisar o PDTIC anterior", "d o o"),
+        ("diagnostico.referencial-estrategico", "Descrever o referencial estratégico da TIC", "d o o"),
+        ("diagnostico.ambiente-tecnologico", "Descrever a organização e a capacidade da TIC", "o o o"),
+        ("diagnostico.ativos", "Listar as soluções e os ativos de TIC", "o o o"),
+        ("diagnostico.swot", "Fazer a análise SWOT da TIC", "d o o"),
+        ("diagnostico.necessidades-tic", "Levantar as necessidades", "o o o"),
+        ("diagnostico.sistemas-ia", "Conferir os sistemas de IA e planejar as aquisições", "o o o"),
+        ("planejamento.criterios-priorizacao", "Confirmar os critérios de priorização", "d o o"),
+        ("planejamento.priorizacao", "Priorizar as necessidades", "o o o"),
+        ("planejamento.metas-acoes", "Definir as metas e as ações", "o o o"),
+        ("planejamento.acoes-tematicas", "Conferir os temas do decreto", "o o o"),
+        ("planejamento.contratacoes", "Planejar as contratações de TIC", "o o o"),
+        ("planejamento.pessoas", "Planejar as pessoas e o orçamento", "d o o"),
+        ("planejamento.fatores-criticos", "Listar os fatores críticos de sucesso", "d d o"),
+        ("planejamento.riscos", "Planejar os riscos", "d o o"),
+        ("planejamento.documento", "Conferir a prévia do documento", "o o o"),
+        ("planejamento.aprovacao-sgtic", "Registrar a aprovação do SGTIC e enviar ao CGTIC", "o o o"),
+        ("planejamento.deliberacao-cgtic", "Acompanhar a deliberação do CGTIC", "o o o"),
+        ("planejamento.publicacao", "Registrar a publicação", "o o o"),
+        ("plano-acompanhamento.quem-acompanha", "Definir quem acompanha e os projetos", "o o o"),
+        ("plano-acompanhamento.plano-monitoramento", "Planejar o monitoramento e a avaliação", "d o o"),
+        ("monitoramento.ciclo-monitoramento", "Registrar o andamento do ciclo", "o o o"),
+        ("monitoramento.relatorio-acompanhamento", "Fechar o ciclo e gerar o relatório", "d o o"),
+        ("avaliacao-intermediaria.avaliacao-comite", "Fazer a avaliação intermediária", "d o o"),
+        ("fechamento.licoes-aprendidas", "Registrar os resultados finais", "o o o"),
+        ("fechamento.aprovacao-autoridade", "Registrar as aprovações finais", "o o o"),
     };
 
     // ── Conteúdo ──────────────────────────────────────────────────────────────
 
     [Fact]
-    public void Carga_TresNiveis_SeteEtapas_TrintaEUmPassos_ESecoesCamposEOpcoesDaSecao8()
+    public void Carga_TresNiveis_SeteEtapas_TrintaPassos_ESecoesCamposEOpcoesDaSecao8()
     {
         Assert.Equal(new[] { "basico", "intermediario", "avancado" },
             Context.PeNiveis.OrderBy(n => n.Ordem).Select(n => n.Codigo));
         Assert.Equal(new[] { "Básico", "Intermediário", "Avançado" },
             Context.PeNiveis.OrderBy(n => n.Ordem).Select(n => n.Nome));
 
-        Assert.Equal(new[] { "Prepare o PDTIC", "Faça o diagnóstico", "Planeje", "Planeje o acompanhamento", "Monitore",
-                "Avalie no meio do caminho", "Encerre o PDTIC" },
+        Assert.Equal(new[] { "Preparar o PDTIC", "Fazer o diagnóstico", "Planejar", "Planejar o acompanhamento", "Monitorar",
+                "Avaliar no meio da vigência", "Encerrar o PDTIC" },
             Context.PeEtapas.OrderBy(e => e.Ordem).Select(e => e.Titulo));
         var etapas = Context.PeEtapas.OrderBy(e => e.Ordem).ToList();
-        // Versão 9: os passos juntados (eram 10, 12, 13, 6, 2, 3 e 4, 50 no total)
-        Assert.Equal(new[] { 5, 7, 12, 2, 2, 1, 2 }, etapas.Select(e => Context.PePassos.Count(p => p.EtapaId == e.Id)));
+        // Versão 9: os passos juntados (eram 10, 12, 13, 6, 2, 3 e 4, 50 no total); versão 10: o SGTIC e a equipe no 1.1
+        Assert.Equal(new[] { 4, 7, 12, 2, 2, 1, 2 }, etapas.Select(e => Context.PePassos.Count(p => p.EtapaId == e.Id)));
 
-        Assert.Equal(31, Context.PePassos.Count());
-        // Do PDTIC; as seções do DF e do PETIC-DF (versão 2) têm teste próprio no PeReferenciaisCargaTest
-        Assert.Equal(68, Context.PeSecoes.Count(s => s.Escopo == PeDominios.Escopo.Pdtic));
-        // 345 da E2 e o logotipo do dicionário de nomes (versão 3, E5)
-        Assert.Equal(346, Context.PeCampos.Count(c => c.Secao!.Escopo == PeDominios.Escopo.Pdtic));
-        Assert.Equal(262, Context.PeOpcoes.Count(o => o.Campo!.Secao!.Escopo == PeDominios.Escopo.Pdtic));
+        Assert.Equal(30, Context.PePassos.Count());
+        // Do PDTIC; as seções do DF e do PETIC-DF (versão 2) têm teste próprio no PeReferenciaisCargaTest. Versão 10:
+        // saem o plano de trabalho, as partes interessadas, o cronograma e a aprovação do plano (eram 68 seções), os
+        // campos deles e o modelo adotado e os métodos complementares da metodologia (eram 346 campos e 262 opções)
+        Assert.Equal(64, Context.PeSecoes.Count(s => s.Escopo == PeDominios.Escopo.Pdtic));
+        Assert.Equal(324, Context.PeCampos.Count(c => c.Secao!.Escopo == PeDominios.Escopo.Pdtic));
+        Assert.Equal(248, Context.PeOpcoes.Count(o => o.Campo!.Secao!.Escopo == PeDominios.Escopo.Pdtic));
         Assert.All(Context.PePassos.ToList(), p => Assert.True(p.Sistema));
         Assert.All(Context.PeCampos.ToList(), c => Assert.True(c.Sistema));
 
         // Cada item tem uma linha por nível
-        Assert.Equal(31 * 3, Context.PePassosNivel.Count());
-        Assert.Equal(68 * 3, Context.PeSecoesNivel.Count());
-        Assert.Equal(346 * 3, Context.PeCamposNivel.Count());
+        Assert.Equal(30 * 3, Context.PePassosNivel.Count());
+        Assert.Equal(64 * 3, Context.PeSecoesNivel.Count());
+        Assert.Equal(324 * 3, Context.PeCamposNivel.Count());
     }
 
     [Fact]
@@ -105,9 +105,8 @@ public class PeCarregadorModeloTest : PeModeloTestBase
     }
 
     [Theory]
-    [InlineData("preparacao.abrangencia", "1.1", null, "dados")]
-    [InlineData("preparacao.equipe", "1.2", "art. 8º, §§ 1º e 2º", "dados")]
-    [InlineData("preparacao.metodologia", "1.3, 1.7 e 1.8", null, "dados")]
+    [InlineData("preparacao.abrangencia", "1.1 e 1.2", "art. 8º, §§ 1º e 2º", "dados")]
+    [InlineData("preparacao.metodologia", "1.3", null, "dados")]
     [InlineData("preparacao.estrategias", "1.4 e 1.5", "art. 9º, § 1º, do Decreto nº 48.899/2026", "dados")]
     [InlineData("diagnostico.ambiente-tecnologico", "2.3 e 2.5", "art. 12, § 2º, I", "dados")]
     [InlineData("diagnostico.ativos", "Anexo X, item 19", "art. 12, § 2º, II", "dados")]
@@ -263,10 +262,10 @@ public class PeCarregadorModeloTest : PeModeloTestBase
     [Fact]
     public void Configuracoes_VersaoDoModeloEPeriodicidadeTrimestral()
     {
-        // Versão 9: a trilha com os passos juntados (a 8, da F3, trouxe o modo dos níveis; a 7, da F1, as
+        // Versão 10: as considerações da SBGP (a 9 trouxe a trilha com os passos juntados; a 8, da F3, o modo dos níveis; a 7, da F1, as
         // correções da revisão final; a 6, da E7 rodada B, as seções por ciclo, os modelos do RA e do RR
         // e as configurações do acompanhamento)
-        Assert.Equal("9", Context.PeConfiguracoes.Single(c => c.Chave == PeConfiguracao.ChaveVersaoModelo).Valor);
+        Assert.Equal("10", Context.PeConfiguracoes.Single(c => c.Chave == PeConfiguracao.ChaveVersaoModelo).Valor);
         // E o resumo do JSON carregado (a mesma versão com outro JSON regrava os textos)
         Assert.Equal(System.Text.Json.JsonSerializer.Serialize(PeCarregadorModelo.Resumo(PeCarregadorModelo.LerSeed())),
             Context.PeConfiguracoes.Single(c => c.Chave == PeConfiguracao.ChaveHashModelo).Valor);
@@ -285,7 +284,7 @@ public class PeCarregadorModeloTest : PeModeloTestBase
 
         Assert.DoesNotContain('\u2014', texto);
         Assert.DoesNotContain('\u2013', texto);
-        Assert.Equal(PeCarregadorModelo.VersaoDaReestruturacao, PeCarregadorModelo.LerSeed(texto).Versao);
+        Assert.Equal(PeCarregadorModelo.VersaoDasConsideracoes, PeCarregadorModelo.LerSeed(texto).Versao);
     }
 
     // ── Idempotência e "nunca sobrescreve" ────────────────────────────────────
@@ -296,10 +295,10 @@ public class PeCarregadorModeloTest : PeModeloTestBase
         var resultado = await new PeCarregadorModelo(Context).CarregarAsync();
 
         Assert.False(resultado.Executou);
-        Assert.Equal(PeCarregadorModelo.VersaoDaReestruturacao, resultado.VersaoAnterior);
-        Assert.Equal(31, Context.PePassos.Count());
-        // 346 do PDTIC (com o logotipo da versão 3) e 33 do DF e do PETIC-DF (versão 2)
-        Assert.Equal(379, Context.PeCampos.Count());
+        Assert.Equal(PeCarregadorModelo.VersaoDasConsideracoes, resultado.VersaoAnterior);
+        Assert.Equal(30, Context.PePassos.Count());
+        // 324 do PDTIC (com o logotipo da versão 3; versão 10 sem os 22 que saíram) e 33 do DF e do PETIC-DF (versão 2)
+        Assert.Equal(357, Context.PeCampos.Count());
         Assert.Equal(3, Context.PeNiveis.Count());
     }
 
@@ -428,10 +427,10 @@ public class PeCarregadorModeloTest : PeModeloTestBase
             NullLogger<PeCarregadorModeloHostedService>.Instance);
 
         Assert.True(await servico.TentarAsync(CancellationToken.None));
-        Assert.Equal(31, vazio.Context.PePassos.Count());
+        Assert.Equal(30, vazio.Context.PePassos.Count());
         // A segunda tentativa (outra réplica subindo) é só a leitura da versão
         Assert.True(await servico.TentarAsync(CancellationToken.None));
-        Assert.Equal(31, vazio.Context.PePassos.Count());
+        Assert.Equal(30, vazio.Context.PePassos.Count());
     }
 
     [Fact]

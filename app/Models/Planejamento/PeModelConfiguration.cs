@@ -1310,44 +1310,10 @@ public static class PeModelConfiguration
         });
     }
 
-    // ── Retorno do dono do produto (F3): a forma dos passos e a validação da equipe ────
+    // ── Retorno do dono do produto (F3): a validação da equipe; considerações da SBGP: o "não se aplica" de seção e campo ────
 
     private static void ApplyPeModoLivreConfiguration(this ModelBuilder modelBuilder)
     {
-        // A forma de cada passo escolhida pelo órgão (modo livre dos níveis)
-        modelBuilder.Entity<PeOrgaoPassoDetalhe>(entity =>
-        {
-            entity.ToTable("pe_orgao_passo_detalhe");
-
-            entity.HasKey(d => new { d.OrgaoId, d.PassoId }).HasName("pk_pe_orgao_passo_detalhe");
-            entity.Property(d => d.OrgaoId).HasColumnName("orgao_id");
-            entity.Property(d => d.PassoId).HasColumnName("passo_id");
-            entity.Property(d => d.NivelId).HasColumnName("nivel_id");
-            entity.Property(d => d.AlteradoEm).HasColumnName("alterado_em");
-            entity.Property(d => d.AlteradoPor).HasColumnName("alterado_por").HasMaxLength(200).IsRequired();
-
-            entity.HasIndex(d => d.PassoId).HasDatabaseName("ix_pe_orgao_passo_detalhe_passo");
-            entity.HasIndex(d => d.NivelId).HasDatabaseName("ix_pe_orgao_passo_detalhe_nivel");
-
-            // Órgão do PGIA não é apagado (só desativado), o passo tem exclusão lógica e o nível
-            // é desativado: as FKs só impedem apagar por engano
-            entity.HasOne(d => d.Orgao)
-                .WithMany()
-                .HasForeignKey(d => d.OrgaoId)
-                .OnDelete(DeleteBehavior.Restrict)
-                .HasConstraintName("fk_pe_orgao_passo_detalhe_orgao");
-            entity.HasOne(d => d.Passo)
-                .WithMany()
-                .HasForeignKey(d => d.PassoId)
-                .OnDelete(DeleteBehavior.Restrict)
-                .HasConstraintName("fk_pe_orgao_passo_detalhe_passo");
-            entity.HasOne(d => d.Nivel)
-                .WithMany()
-                .HasForeignKey(d => d.NivelId)
-                .OnDelete(DeleteBehavior.Restrict)
-                .HasConstraintName("fk_pe_orgao_passo_detalhe_nivel");
-        });
-
         // pe_pdtic_passo.validado_em, validado_por e validacao_alterada_em (table splitting com o
         // "não se aplica": as consultas de sempre não selecionam as colunas novas)
         modelBuilder.Entity<PePdticPassoValidacao>(entity =>
@@ -1366,6 +1332,49 @@ public static class PeModelConfiguration
             entity.Property(v => v.ValidadoPor).HasColumnName("validado_por").HasMaxLength(200).IsRequired();
             entity.Property(v => v.AlteradaEm).HasColumnName("validacao_alterada_em");
             entity.HasOne(v => v.Linha).WithOne().HasForeignKey<PePdticPassoValidacao>(v => new { v.PdticId, v.PassoId });
+        });
+
+        // O "não se aplica" de uma seção (campo_id nulo) ou de um campo num PDTIC (2026-12-03)
+        modelBuilder.Entity<PePdticNaoSeAplica>(entity =>
+        {
+            entity.ToTable("pe_pdtic_nao_se_aplica");
+
+            entity.HasKey(n => n.Id).HasName("pk_pe_pdtic_nao_se_aplica");
+            entity.Property(n => n.Id).HasColumnName("id").UseIdentityByDefaultColumn();
+            entity.Property(n => n.PdticId).HasColumnName("pdtic_id");
+            entity.Property(n => n.SecaoId).HasColumnName("secao_id");
+            entity.Property(n => n.CampoId).HasColumnName("campo_id");
+            entity.Property(n => n.MarcadoEm).HasColumnName("marcado_em");
+            entity.Property(n => n.MarcadoPor).HasColumnName("marcado_por").HasMaxLength(200).IsRequired();
+
+            // Uma marca por seção e uma por campo em cada PDTIC (duas marcas ao mesmo tempo: a segunda cai no índice)
+            entity.HasIndex(n => new { n.PdticId, n.SecaoId })
+                .IsUnique()
+                .HasFilter("campo_id IS NULL")
+                .HasDatabaseName("ux_pe_pdtic_nao_se_aplica_secao");
+            entity.HasIndex(n => new { n.PdticId, n.CampoId })
+                .IsUnique()
+                .HasFilter("campo_id IS NOT NULL")
+                .HasDatabaseName("ux_pe_pdtic_nao_se_aplica_campo");
+            entity.HasIndex(n => n.SecaoId).HasDatabaseName("ix_pe_pdtic_nao_se_aplica_secao");
+            entity.HasIndex(n => n.CampoId).HasDatabaseName("ix_pe_pdtic_nao_se_aplica_campo");
+
+            entity.HasOne(n => n.Pdtic)
+                .WithMany()
+                .HasForeignKey(n => n.PdticId)
+                .OnDelete(DeleteBehavior.Cascade)
+                .HasConstraintName("fk_pe_pdtic_nao_se_aplica_pdtic");
+            // Seção e campo não são apagados de verdade (exclusão lógica): as FKs só impedem apagar por engano
+            entity.HasOne(n => n.Secao)
+                .WithMany()
+                .HasForeignKey(n => n.SecaoId)
+                .OnDelete(DeleteBehavior.Restrict)
+                .HasConstraintName("fk_pe_pdtic_nao_se_aplica_secao");
+            entity.HasOne(n => n.Campo)
+                .WithMany()
+                .HasForeignKey(n => n.CampoId)
+                .OnDelete(DeleteBehavior.Restrict)
+                .HasConstraintName("fk_pe_pdtic_nao_se_aplica_campo");
         });
     }
 }

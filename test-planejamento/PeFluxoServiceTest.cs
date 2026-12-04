@@ -13,7 +13,7 @@ namespace test.planejamento;
 /// geral mudam, com histórico), a cópia do órgão (só existe quando ele muda; igual ao modelo
 /// volta a seguir o modelo; "restaurar"; o aviso de que o modelo mudou; só a equipe do órgão
 /// grava, com o PDTIC aberto), os desenhos com os nomes do dicionário (padrão no modelo, do
-/// órgão no PDTIC), a prévia do editor e o cronograma sugerido do plano de trabalho.
+/// órgão no PDTIC) e a prévia do editor (o cronograma sugerido do plano de trabalho saiu em 2026-12-03).
 /// </summary>
 public class PeFluxoServiceTest : PeFluxoTestBase
 {
@@ -29,10 +29,10 @@ public class PeFluxoServiceTest : PeFluxoTestBase
     private PeFluxoDefinicao PreparacaoComTarefaExtra()
     {
         var definicao = DefinicaoDoModelo("preparacao");
-        var d1 = definicao.Elementos.Single(e => e.Id == "d1");
-        definicao.Elementos.Add(new PeFluxoElemento { Id = "extra", Tipo = "tarefa", RaiaId = "r1", Nome = "Publicar o plano de trabalho no portal" });
-        var sim = definicao.Ligacoes.Single(l => l.De == d1.Id && l.Rotulo == "Sim");
-        sim.Para = "extra";
+        // Desde 2026-12-03, a preparação termina nos princípios (t6), sem o plano de trabalho
+        definicao.Elementos.Add(new PeFluxoElemento { Id = "extra", Tipo = "tarefa", RaiaId = "r1", Nome = "Publicar a portaria da equipe no portal" });
+        var ultima = definicao.Ligacoes.Single(l => l.De == "t6" && l.Para == "fim");
+        ultima.Para = "extra";
         definicao.Ligacoes.Add(new PeFluxoLigacao { Id = "lextra", De = "extra", Para = "fim" });
         return definicao;
     }
@@ -82,10 +82,10 @@ public class PeFluxoServiceTest : PeFluxoTestBase
     [Fact]
     public async Task SalvarModelo_Invalido_400ComOsErros_ENaoExiste_404()
     {
-        var definicao = DefinicaoDoModelo("preparacao");
+        var definicao = DefinicaoDoModelo("planejamento");
         definicao.Ligacoes.RemoveAll(l => l.De == "d1" && l.Rotulo == "Não");
-        var ex = await Assert.ThrowsAsync<PeFluxoInvalidoException>(async () => await Fluxos.SalvarModeloAsync("preparacao", Corpo(definicao), await Admin()));
-        Assert.Contains("A decisão \"Plano de trabalho aprovado?\" precisa de pelo menos duas saídas (por exemplo, Sim e Não).", ex.Erros);
+        var ex = await Assert.ThrowsAsync<PeFluxoInvalidoException>(async () => await Fluxos.SalvarModeloAsync("planejamento", Corpo(definicao), await Admin()));
+        Assert.Contains("A decisão \"Minuta aprovada?\" precisa de pelo menos duas saídas (por exemplo, Sim e Não).", ex.Erros);
 
         Assert.Equal((int)ErrorCode.PeFluxoNaoEncontrado, await ErroAsync(async () =>
             await Fluxos.SalvarModeloAsync("nao_existe", Corpo(DefinicaoDoModelo("preparacao")), await Admin())));
@@ -115,7 +115,7 @@ public class PeFluxoServiceTest : PeFluxoTestBase
         Assert.True(fluxo.PodeEditar);
         Assert.Equal("Preparação", fluxo.Nome);
         Assert.Equal("Figura 6", fluxo.FiguraGuia);
-        Assert.Equal(11, fluxo.Definicao.Elementos.Count);
+        Assert.Equal(8, fluxo.Definicao.Elementos.Count);
 
         Assert.False((await Fluxos.ObterAsync(id, "preparacao", await ContextoDe(UserConsultaSes))).PodeEditar);
         Assert.False((await Fluxos.ObterAsync(id, "preparacao", await ContextoDe(UserPeSgdi))).PodeEditar);
@@ -138,7 +138,7 @@ public class PeFluxoServiceTest : PeFluxoTestBase
         var salvo = await Fluxos.SalvarAsync(id, "preparacao", Corpo(PreparacaoComTarefaExtra(), "Preparação do PDTIC da Saúde"), ctx);
         Assert.True(salvo.Personalizado);
         Assert.Equal("Preparação do PDTIC da Saúde", salvo.Nome);
-        Assert.Equal("1.9", salvo.Definicao.Elementos.Single(e => e.Id == "extra").Numero);
+        Assert.Equal("1.7", salvo.Definicao.Elementos.Single(e => e.Id == "extra").Numero);
         Assert.Equal(UserOrgaoSes.Email, salvo.AlteradoPor);
         Assert.Single(Context.PeFluxos.AsNoTracking());
         var lista = await Fluxos.DoPdticAsync(id, ctx);
@@ -237,7 +237,7 @@ public class PeFluxoServiceTest : PeFluxoTestBase
         var definicao = PreparacaoComTarefaExtra();
         definicao.Elementos.Single(e => e.Id == "extra").Nome = "Enviar o plano ao {nomes.comite}";
         await Fluxos.SalvarAsync(id, "preparacao", Corpo(definicao), await Orgao());
-        Assert.Contains("1.9 Enviar o plano ao Subcomitê Gestor de TIC da Saúde (Subcomitê Gestor de TIC da Saúde)",
+        Assert.Contains("1.7 Enviar o plano ao Subcomitê Gestor de TIC da Saúde (Subcomitê Gestor de TIC da Saúde)",
             Desc(await Fluxos.SvgAsync(id, "preparacao", await ContextoDe(UserPeSgdi))));
     }
 
@@ -294,67 +294,5 @@ public class PeFluxoServiceTest : PeFluxoTestBase
         Assert.Equal("Maria da Silva", doOrgao.Single(n => n.Marcador == "{nomes.autoridade}").Nome);
         Assert.Equal("SES", doOrgao.Single(n => n.Marcador == "{orgao.sigla}").Nome);
         Assert.Equal((int)ErrorCode.PeSemPermissao, await ErroAsync(async () => await Fluxos.NomesAsync(id, await ContextoDe(UserOrgaoSeec))));
-    }
-
-    // ── Cronograma sugerido ───────────────────────────────────────────────────
-
-    [Fact]
-    public async Task Cronograma_UmaLinhaPorTarefa_ComResponsavelEPredecessora()
-    {
-        await DefinirNivelDoOrgaoAsync(OrgaoSes, "avancado");
-        var id = await PdticSesAsync();
-        await PreencherNomesAsync(id);
-
-        var linhas = await Fluxos.SugerirCronogramaAsync(id, await Orgao());
-
-        Assert.Equal(8 + 14 + 10, linhas.Count);
-        string Atividade(PeRegistroResponse r) => r.Rotulos["atividade"];
-        Assert.Equal("1.1 Definir a abrangência e o período do PDTIC", Atividade(linhas[0]));
-        Assert.Equal("3.10 Publicar o PDTIC", Atividade(linhas[^1]));
-        Assert.Equal("Subcomitê Gestor de TIC da Saúde", linhas[0].Rotulos["responsavel"]);
-        Assert.Equal("Equipe de Elaboração do PDTIC", linhas[2].Rotulos["responsavel"]);
-        Assert.Equal("Secretária de Estado de Saúde", linhas[^1].Rotulos["responsavel"]);
-
-        List<string> Antes(string numero)
-        {
-            var linha = linhas.Single(l => Atividade(l).StartsWith(numero + " "));
-            return linha.Vinculos["predecessoras"].Select(v => linhas.Single(l => l.Id == v.RegistroId)).Select(l => Atividade(l).Split(' ')[0]).ToList();
-        }
-        Assert.Empty(Antes("1.1"));
-        Assert.Equal(new[] { "1.1" }, Antes("1.2"));
-        // A primeira tarefa do diagnóstico vem depois da última da preparação (como no Anexo IV do guia)
-        Assert.Equal(new[] { "1.8" }, Antes("2.1"));
-        Assert.Equal(new[] { "2.8" }, Antes("2.9"));
-        Assert.Equal(new[] { "2.8" }, Antes("2.11"));
-        Assert.Equal(new[] { "2.9", "2.10", "2.11" }, Antes("2.12"));
-        Assert.Equal(new[] { "2.14" }, Antes("3.1"));
-        Assert.Equal(new[] { "3.9" }, Antes("3.10"));
-
-        // As datas ficam para o órgão: o passo do plano de trabalho fica pendente
-        Assert.All(linhas, l => Assert.False(l.Dados.ContainsKey("inicio")));
-        Assert.Equal(PeDominios.SituacaoPasso.Pendente, (await PassoAsync(id, "preparacao.metodologia")).Situacao);
-
-        // Só no cronograma vazio
-        Assert.Equal((int)ErrorCode.PeCronogramaPreenchido, await ErroAsync(async () => await Fluxos.SugerirCronogramaAsync(id, await Orgao())));
-    }
-
-    [Fact]
-    public async Task Cronograma_UsaACopiaDoOrgao_ESoAEquipeNoAvancado()
-    {
-        var idBasico = await PdticSesAsync();
-        // No Básico o plano de trabalho não aparece
-        Assert.Equal((int)ErrorCode.PeSecaoIndisponivel, await ErroAsync(async () => await Fluxos.SugerirCronogramaAsync(idBasico, await Orgao())));
-
-        await DefinirNivelDoOrgaoAsync(OrgaoSes, "avancado");
-        await Fluxos.SalvarAsync(idBasico, "preparacao", Corpo(PreparacaoComTarefaExtra()), await Orgao());
-        foreach (var user in new[] { UserConsultaSes, UserPeSgdi, UserOrgaoSeec })
-            Assert.Equal((int)ErrorCode.PeSemPermissao, await ErroAsync(async () => await Fluxos.SugerirCronogramaAsync(idBasico, await ContextoDe(user))));
-
-        var linhas = await Fluxos.SugerirCronogramaAsync(idBasico, await Orgao());
-        Assert.Equal(9 + 14 + 10, linhas.Count);
-        var extra = linhas.Single(l => l.Rotulos["atividade"] == "1.9 Publicar o plano de trabalho no portal");
-        // Agora a última da preparação é a tarefa nova: o diagnóstico começa depois dela
-        var primeiraDoDiagnostico = linhas.Single(l => l.Rotulos["atividade"].StartsWith("2.1 "));
-        Assert.Equal(new[] { extra.Id }, primeiraDoDiagnostico.Vinculos["predecessoras"].Select(v => v.RegistroId));
     }
 }

@@ -87,9 +87,6 @@ public class PeRevisaoTest : PeAprovacaoTestBase
             new PeDocCapituloOrgaoDTO { Oculto = true, Informados = new HashSet<string> { "Oculto" } }, orgao);
         await Pdtics.MarcarNaoSeAplicaAsync(pdtic.Id, Passo("diagnostico.pdtic-anterior").Id,
             new PeNaoSeAplicaDTO { Justificativa = "Sem documentos além do PPA." }, orgao);
-        var comentario = await Comentarios.CriarAsync(pdtic.Id, new PeComentarioCriarDTO { PassoId = Passo("diagnostico.ativos").Id, Texto = "Confira." },
-            await ContextoDe(UserPeSgdi));
-        await Comentarios.ResolverAsync(comentario.Id, orgao);
 
         await EnviarAsync(pdtic.Id);
         await AprovarNoCgticAsync(pdtic.Id);

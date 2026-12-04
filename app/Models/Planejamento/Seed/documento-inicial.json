@@ -149,12 +149,22 @@
             {
               "tipo": "texto",
               "texto": [
-                "O PDTIC foi elaborado pela equipe de elaboração ({nomes.equipe}), com o apoio das áreas do órgão, no modelo da SGDI, que parte do Guia de PDTIC do Sistema de Administração dos Recursos de Tecnologia da Informação (SISP).",
+                "O PDTIC foi elaborado pela equipe de elaboração ({nomes.equipe}), com o apoio das áreas do órgão, no modelo da SGDI.",
                 "O trabalho teve três etapas:",
-                "1. Preparação: definição da abrangência, da equipe e das referências.",
+                "1. Preparação: definição do escopo, das nomenclaturas, da equipe e das referências.",
                 "2. Diagnóstico: levantamento da situação atual da TIC e das necessidades do órgão.",
                 "3. Planejamento: priorização das necessidades e definição de metas, ações, contratações, pessoas, orçamento e riscos.",
                 "O quadro abaixo resume a metodologia adotada."
+              ],
+              "antes": [
+                [
+                  "O PDTIC foi elaborado pela equipe de elaboração ({nomes.equipe}), com o apoio das áreas do órgão, no modelo da SGDI, que parte do Guia de PDTIC do Sistema de Administração dos Recursos de Tecnologia da Informação (SISP).",
+                  "O trabalho teve três etapas:",
+                  "1. Preparação: definição da abrangência, da equipe e das referências.",
+                  "2. Diagnóstico: levantamento da situação atual da TIC e das necessidades do órgão.",
+                  "3. Planejamento: priorização das necessidades e definição de metas, ações, contratações, pessoas, orçamento e riscos.",
+                  "O quadro abaixo resume a metodologia adotada."
+                ]
               ]
             },
             {"tipo": "tabela_secao", "secao": "metodologia"},
@@ -587,17 +597,6 @@
                   "colunas": ["descricao", "tipo", "areas", "prioridade", "valor_estimado"],
                   "filtro": {"Campo": "priorizada", "Valor": false}
                 }
-              ]
-            },
-            {
-              "chave": "anexo_plano_trabalho",
-              "titulo": "Plano de trabalho e cronograma",
-              "numerado": false,
-              "passo": "preparacao.metodologia",
-              "blocos": [
-                {"tipo": "tabela_secao", "secao": "plano_trabalho"},
-                {"tipo": "tabela_secao", "secao": "partes_interessadas"},
-                {"tipo": "tabela_secao", "secao": "cronograma_elaboracao"}
               ]
             },
             {

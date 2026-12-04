@@ -193,7 +193,7 @@ public abstract class PeDocumentoTestBase : PePdticTestBase
         await IncluirNoPdticAsync(id, "equipe_elaboracao", new { nome = "Bruno Lima", papel = "membro", cargo = "Assessor", area = "Atenção Primária", tipo_area = "finalistica" });
         await IncluirNoPdticAsync(id, "equipe_elaboracao", new { nome = "Carla Dias", papel = "membro", area = "Vigilância em Saúde", tipo_area = "finalistica" });
         await IncluirNoPdticAsync(id, "equipe_designacao", new { ato_numero = "123/2026", ato_tipo = "portaria", ato_data = "2026-02-10", sei = "00060-00000001/2026-11" });
-        await IncluirNoPdticAsync(id, "metodologia", new { metodologia_adotada = "guia_sisp", descricao = "Oficinas com as áreas, questionário e análise das demandas dos últimos dois anos.", tecnicas = new[] { "comite", "questionarios" } });
+        await IncluirNoPdticAsync(id, "metodologia", new { descricao = "Oficinas com as áreas, questionário e análise das demandas dos últimos dois anos.", tecnicas = new[] { "comite", "questionarios" } });
         await IncluirNoPdticAsync(id, "documentos_referencia", new { identificacao = "Plano Plurianual 2024 a 2027", tipo = "ppa" });
         await IncluirNoPdticAsync(id, "documentos_referencia", new { identificacao = "Estratégia de Governança Digital do DF", tipo = "egd", link = "https://www.df.gov.br/egd" });
         await IncluirNoPdticAsync(id, "principios_diretrizes", new { principio = "Priorizar soluções corporativas do GDF.", origem = "art4" });
@@ -277,9 +277,6 @@ public abstract class PeDocumentoTestBase : PePdticTestBase
         }, new { ameaca = new[] { ameaca.Id } });
         // As seções do plano de acompanhamento (etapa 4) só se gravam depois da publicação (E7):
         // na minuta, o capítulo de revisão e acompanhamento sai com os quadros vazios
-        await IncluirNoPdticAsync(id, "plano_trabalho", new { objetivo = "Elaborar o PDTIC 2026 a 2029.", justificativa = "O PDTIC anterior venceu.", premissas_restricoes = "Participação das áreas finalísticas." });
-        await IncluirNoPdticAsync(id, "partes_interessadas", new { nome = "Gabinete da Secretária", orgao = "SES" });
-        await IncluirNoPdticAsync(id, "cronograma_elaboracao", new { atividade = "Levantar as necessidades", responsavel = "Equipe de elaboração", inicio = "2026-02-15", termino = "2026-04-30" });
         SistemaPgia(OrgaoSes, "Triagem de exames de imagem");
         SistemaPgia(OrgaoSes, "Chatbot de agendamento", "Baixo Risco", "Implantado (em uso)", null);
 

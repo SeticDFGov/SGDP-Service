@@ -37,27 +37,29 @@ public class PeSituacaoAprovacaoTest : PeAprovacaoTestBase
     {
         await DefinirNivelDoOrgaoAsync(OrgaoSes, "avancado");
         var pdtic = await AbrirSesAsync();
-        // Desde a versão 9, a aprovação do plano de trabalho é a última seção do passo da metodologia:
-        // primeiro falta o que é de dados; com os dados completos, a decisão
-        const string chave = "preparacao.metodologia";
+        // Desde a versão 9, a aprovação do inventário é a última seção do passo das necessidades (desde a
+        // versão 10, o plano de trabalho e a aprovação dele saíram): primeiro falta o que é de dados; com
+        // os dados completos, a decisão
+        const string chave = "diagnostico.necessidades-tic";
         Assert.Equal(PeDominios.SituacaoPasso.Pendente, (await PassoDaSituacaoAsync(pdtic.Id, chave)).Situacao);
         async Task<string> Falta() =>
             (await Aprovacao.EnvioAsync(pdtic.Id, await Orgao())).Pendencias.Single(p => p.PassoId == Passo(chave).Id).Motivo;
-        Assert.StartsWith("Preencha \"Metodologia\".", await Falta());
-        await Modelo.DefinirSituacaoSecaoAsync(Secao("cronograma_elaboracao").Id, Todos("opcional"), EmailAdmin);
-        await IncluirNoPdticAsync(pdtic.Id, "metodologia", new { metodologia_adotada = "guia_sisp", descricao = "Oficinas com as áreas." });
-        await IncluirNoPdticAsync(pdtic.Id, "plano_trabalho", new
+        Assert.DoesNotContain("decisão", await Falta());
+        await Modelo.DefinirSituacaoSecaoAsync(Secao("plano_levantamento").Id, Todos("opcional"), EmailAdmin);
+        await Modelo.DefinirSituacaoSecaoAsync(Secao("necessidades_informacao").Id, Todos("opcional"), EmailAdmin);
+        await IncluirNoPdticAsync(pdtic.Id, "necessidades", new
         {
-            objetivo = "Elaborar o PDTIC 2027 a 2030.", justificativa = "O PDTIC anterior terminou.", premissas_restricoes = "Dedicação parcial."
+            descricao = "Substituir o sistema de regulação.", tipo = "servico", origem = "swot", areas = "Regulação", gravidade = 5, urgencia = 4,
+            tendencia = 4, priorizada = true
         });
         Assert.Equal("Registre a decisão e a data.", await Falta());
 
-        var registro = await IncluirNoPdticAsync(pdtic.Id, "aprovacao_plano_trabalho", new { decisao = "devolvido", data = "2026-03-01", observacao = "Rever o cronograma." });
+        var registro = await IncluirNoPdticAsync(pdtic.Id, "aprovacao_inventario", new { decisao = "devolvido", data = "2026-03-01", observacao = "Rever as prioridades." });
         var devolvido = await PassoDaSituacaoAsync(pdtic.Id, chave);
         Assert.Equal(PeDominios.SituacaoPasso.Pendente, devolvido.Situacao);
         Assert.Equal("Devolvido: ajuste e registre a nova decisão.", Assert.Single(devolvido.Avisos));
 
-        await Registros.AtualizarAsync(PeDono.DoPdtic(pdtic.Id), "aprovacao_plano_trabalho", registro.Id,
+        await Registros.AtualizarAsync(PeDono.DoPdtic(pdtic.Id), "aprovacao_inventario", registro.Id,
             Salvar(new { decisao = "aprovado", data = "2026-03-10" }), await Orgao());
         var aprovado = await PassoDaSituacaoAsync(pdtic.Id, chave);
         Assert.Equal(PeDominios.SituacaoPasso.Feito, aprovado.Situacao);
@@ -161,22 +163,6 @@ public class PeSituacaoAprovacaoTest : PeAprovacaoTestBase
     }
 
     [Fact]
-    public async Task Comentario_NumPassoAguardando_PassaNaFrente()
-    {
-        var pdtic = await AbrirSesAsync();
-        await Comentarios.CriarAsync(pdtic.Id, new PeComentarioCriarDTO
-        {
-            PassoId = Passo("plano-acompanhamento.quem-acompanha").Id,
-            Texto = "Pense já em quem vai acompanhar."
-        }, await ContextoDe(UserPeSgdi));
-
-        var passo = await PassoDaSituacaoAsync(pdtic.Id, "plano-acompanhamento.quem-acompanha");
-        Assert.Equal(PeDominios.SituacaoPasso.Atencao, passo.Situacao);
-        Assert.Null(passo.Motivo);
-        Assert.Equal(passo.Numero, (await SituacaoAsync(pdtic.Id)).ProximoPasso);
-    }
-
-    [Fact]
     public async Task CalcularSituacao_SemQuemChama_PodeEditarFalso()
     {
         var pdtic = await AbrirSesAsync();
@@ -184,7 +170,7 @@ public class PeSituacaoAprovacaoTest : PeAprovacaoTestBase
         var trilha = await PeTrilhaOrgao.CarregarAsync(Context, OrgaoSes.Id, soAtivo: false);
         var situacao = await Pdtics.CalcularSituacaoAsync(entidade, trilha);
         // Versão 9: 21 passos no Básico (eram 23)
-        Assert.Equal(21, situacao.Passos.Count);
+        Assert.Equal(20, situacao.Passos.Count);
         Assert.All(situacao.Passos, p => Assert.False(p.PodeEditar));
         Assert.Equal("1.1", situacao.ProximoPasso);
     }

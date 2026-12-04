@@ -176,7 +176,8 @@ public sealed record PeCarregamentoResultado(
 /// valor no campo), e grava a versão.</item>
 /// <item>Não sobrescreve a estrutura: item que já existe não muda de situação, de ordem nem
 /// de config (inclusive o que o administrador mudou ou desativou), salvo a reestruturação
-/// única da versão 9 (<see cref="VersaoDaReestruturacao"/>). Os textos, desde a versão 9,
+/// das versões 9 e 10 (<see cref="VersaoDaReestruturacao"/> e <see cref="VersaoDasConsideracoes"/>),
+/// que roda uma vez, na carga que vem de uma versão anterior à 10. Os textos, desde a versão 9,
 /// são regravados a partir do JSON sempre que ele muda (versão nova ou o mesmo número com
 /// outro conteúdo). Itens do sistema nunca são apagados de verdade, então não voltam por
 /// engano.</item>
@@ -251,6 +252,21 @@ public sealed class PeCarregadorModelo
     /// JSON (<see cref="SincronizarTextosAsync"/>).
     /// </summary>
     public const int VersaoDaReestruturacao = 9;
+
+    /// <summary>
+    /// Versão do modelo inicial das considerações da SBGP (2026-12-03): o passo do SGTIC e da equipe
+    /// entra no 1.1 ("Definir o escopo e as nomenclaturas"), saem as seções do plano de trabalho, das
+    /// partes interessadas, do cronograma e da aprovação do plano de trabalho (e os campos
+    /// metodologia_adotada e metodos_complementares: a descrição vira o principal da metodologia), o
+    /// nome da equipe de acompanhamento deixa de ser obrigatório e os títulos vão para o infinitivo. A
+    /// reestruturação (<see cref="ReestruturarAsync"/>) também apaga (exclusão lógica) as seções e os
+    /// campos do sistema que o JSON não traz mais, regrava o principal e a situação dos campos, tira do
+    /// modelo do documento os capítulos e os blocos que só serviam às seções que saíram e troca o fluxo
+    /// do guia que ninguém mudou (os "antes" do fluxos-inicial.json). Só carrega com a migration
+    /// PeNaoSeAplicaItens aplicada (lê a tabela pe_pdtic_nao_se_aplica): é a marca que liga o "não se
+    /// aplica" de seção e de campo na API (<see cref="PeNaoSeAplicaItens"/>).
+    /// </summary>
+    public const int VersaoDasConsideracoes = 10;
 
     // Trava do carregador no PostgreSQL: segura até o fim da transação
     private const string SqlTrava = "SELECT pg_advisory_xact_lock(4890020260924)";
@@ -484,15 +500,14 @@ public sealed class PeCarregadorModelo
             return new PeCarregamentoResultado(versaoAnterior, versaoAnterior, true, 0, 0, 0, 0, 0, 0, 0, Textos: nTextosMesmaVersao);
         }
 
-        // Versão 8 (F3): lê a tabela nova e as colunas novas de pe_pdtic_passo. No intervalo do
-        // deploy (o código novo sem a migration), a leitura falha antes de qualquer gravação e o
-        // carregador tenta de novo: a marca da versão 8 (o modo livre, a forma de cada passo e a
-        // validação da equipe) só entra com a migration aplicada
+        // Versão 8 (F3): lê as colunas novas de pe_pdtic_passo; versão 10 (considerações da SBGP):
+        // lê a tabela nova do "não se aplica" de seção e de campo. No intervalo do deploy (o código
+        // novo sem a migration), a leitura falha antes de qualquer gravação e o carregador tenta de
+        // novo: a marca de cada versão só entra com a migration dela aplicada
         if (seed.Versao >= VersaoDoModoLivre)
-        {
-            await _context.PeOrgaosPassoDetalhe.AsNoTracking().AnyAsync(ct);
             await _context.PePdticPassosValidacao.AsNoTracking().AnyAsync(ct);
-        }
+        if (seed.Versao >= VersaoDasConsideracoes)
+            await _context.PePdticNaoSeAplica.AsNoTracking().AnyAsync(ct);
 
         var agora = DateTime.UtcNow;
         int nNiveis = 0, nEtapas = 0, nPassos = 0, nSecoes = 0, nCampos = 0, nOpcoes = 0, nConfig = 0, nCorrecoes = 0;
@@ -522,10 +537,13 @@ public sealed class PeCarregadorModelo
         var codigos = seed.Niveis.Select(n => n.Codigo).ToList();
         var nivelPorCodigo = niveis.ToDictionary(n => n.Codigo);
 
-        // Versão 9: o banco com a trilha de antes passa à trilha do JSON (os passos juntados)
-        var nReestruturados = versaoAnterior > 0 && versaoAnterior < VersaoDaReestruturacao && seed.Versao >= VersaoDaReestruturacao
+        // Versões 9 e 10: o banco com a trilha de antes passa à trilha do JSON (na 9, os passos juntados;
+        // na 10, o SGTIC e a equipe no 1.1, as seções e os campos que saíram, o principal e a situação dos
+        // campos). Só vindo de uma versão anterior à 10: depois dela, versão nova volta a só acrescentar
+        var reestruturar = versaoAnterior > 0 && versaoAnterior < VersaoDasConsideracoes && seed.Versao >= VersaoDaReestruturacao;
+        var (nReestruturados, secoesApagadas) = reestruturar
             ? await ReestruturarAsync(seed, nivelPorCodigo, agora, ct)
-            : 0;
+            : (0, new HashSet<string>());
 
         // Configurações gerais (pela chave)
         foreach (var (chave, valor) in seed.Configuracoes)
@@ -832,12 +850,17 @@ public sealed class PeCarregadorModelo
             ? await CarregarDocumentosAsync(documentos ?? PeDocSeed.Ler(), passos, secoes, campos, opcoes, agora, ct)
             : (0, 0, 0, 0);
         nCorrecoes += nBlocosCorrigidos;
+        // Versão 10: o que no modelo do documento só servia às seções que saíram (no banco que já tinha o modelo)
+        if (reestruturar && seed.Versao >= VersaoDoDocumento)
+            nReestruturados += await ReestruturarDocumentoAsync(documentos ?? PeDocSeed.Ler(), secoesApagadas, agora, ct);
 
         // Fluxos do guia (versão 4, E6): os que faltam, achados pela chave; o que já existe
-        // (inclusive o que o administrador mudou) não é tocado
-        var nFluxos = seed.Versao >= VersaoDosFluxos
+        // (inclusive o que o administrador mudou) não é tocado, salvo o fluxo do sistema que ainda é
+        // o que o carregador gravou antes (os "antes" do JSON, desde a versão 10), que passa ao de hoje
+        var (nFluxos, nFluxosCorrigidos) = seed.Versao >= VersaoDosFluxos
             ? await CarregarFluxosAsync(fluxos ?? PeFluxoSeed.Ler(), agora, ct)
-            : 0;
+            : (0, 0);
+        nCorrecoes += nFluxosCorrigidos;
 
         // Versão 9: os textos de todos os itens do sistema, a partir do JSON (no banco que já tinha o
         // modelo; no banco novo, tudo acabou de entrar com os textos do JSON)
@@ -1018,15 +1041,18 @@ public sealed class PeCarregadorModelo
     /// conteúdo deles mudou). Passo criado pelo administrador fica, depois dos do sistema na etapa.
     /// Idempotente: num banco que já está como o JSON, não muda nada. Devolve quantos itens mudaram.
     /// </summary>
-    private async Task<int> ReestruturarAsync(PeSeedModelo seed, Dictionary<string, PeNivel> nivelPorCodigo, DateTime agora,
-        CancellationToken ct)
+    private async Task<(int Mudados, HashSet<string> SecoesApagadas)> ReestruturarAsync(PeSeedModelo seed,
+        Dictionary<string, PeNivel> nivelPorCodigo, DateTime agora, CancellationToken ct)
     {
         var codigos = seed.Niveis.Select(n => n.Codigo).ToList();
         var etapas = await _context.PeEtapas.ToListAsync(ct);
         var passos = await _context.PePassos.Include(p => p.Niveis).ToListAsync(ct);
         var secoes = await _context.PeSecoes.Include(s => s.Niveis).Where(s => s.Escopo == PeDominios.Escopo.Pdtic).ToListAsync(ct);
+        var idsSecoes = secoes.Select(s => s.Id).ToList();
+        var campos = await _context.PeCampos.Include(c => c.Niveis).Where(c => idsSecoes.Contains(c.SecaoId)).ToListAsync(ct);
         var passoAntes = secoes.ToDictionary(s => s.Id, s => s.PassoId);
         var mudados = new HashSet<IPeAuditavel>();
+        var secoesDoSeed = new HashSet<string>();
 
         void Marcar(IPeAuditavel item, bool mudou)
         {
@@ -1077,12 +1103,36 @@ public sealed class PeCarregadorModelo
                                   nivelId => new PePassoNivel { PassoId = passo.Id, NivelId = nivelId }));
                 foreach (var (ss, iss) in sp.Secoes.Select((s, i) => (s, i)))
                 {
+                    secoesDoSeed.Add(ss.Chave);
                     var secao = secoes.FirstOrDefault(s => s.Chave == ss.Chave);
                     if (secao == null) continue;
+                    var sitSecao = Situacoes(ss.Niveis, codigos, null, ss.Chave);
                     Marcar(secao, Trocar(secao.PassoId, passo.Id, v => secao.PassoId = v)
                                   | Trocar(secao.Ordem, iss + 1, v => secao.Ordem = v)
-                                  | Niveis(secao.Niveis, Situacoes(ss.Niveis, codigos, null, ss.Chave),
+                                  | Trocar(secao.ExcluidoEm, null, v => secao.ExcluidoEm = v)
+                                  | Niveis(secao.Niveis, sitSecao,
                                       nivelId => new PeSecaoNivel { SecaoId = secao.Id, NivelId = nivelId }));
+
+                    // Versão 10: os campos do sistema que o JSON traz ficam com o principal, a ordem e a
+                    // situação de cada nível do JSON; os que o JSON não traz mais saem (exclusão lógica)
+                    var camposDoSeed = new HashSet<string>();
+                    foreach (var (sc, ic) in ss.Campos.Select((c, i) => (c, i)))
+                    {
+                        camposDoSeed.Add(sc.Chave);
+                        var campo = campos.FirstOrDefault(c => c.SecaoId == secao.Id && c.Chave == sc.Chave);
+                        if (campo == null) continue;
+                        Marcar(campo, Trocar(campo.Principal, sc.Principal, v => campo.Principal = v)
+                                      | Trocar(campo.Ordem, ic + 1, v => campo.Ordem = v)
+                                      | Trocar(campo.ExcluidoEm, null, v => campo.ExcluidoEm = v)
+                                      | Niveis(campo.Niveis, Situacoes(sc.Niveis, codigos, sitSecao, $"{ss.Chave}.{sc.Chave}"),
+                                          nivelId => new PeCampoNivel { CampoId = campo.Id, NivelId = nivelId }));
+                    }
+                    foreach (var campo in campos.Where(c => c.SecaoId == secao.Id && c.Sistema && c.ExcluidoEm == null && !camposDoSeed.Contains(c.Chave)))
+                    {
+                        campo.ExcluidoEm = agora;
+                        campo.Principal = false;
+                        mudados.Add(campo);
+                    }
                 }
             }
             // O passo criado pelo administrador fica depois dos do sistema, na ordem de antes
@@ -1110,6 +1160,16 @@ public sealed class PeCarregadorModelo
                 mudados.Add(resto);
             }
         }
+        // Versão 10: as seções do sistema que o JSON não traz mais saem (exclusão lógica; os registros
+        // dos PDTICs ficam guardados, fora de qualquer tela, como os campos escondidos)
+        var secoesApagadas = new HashSet<string>();
+        foreach (var secao in secoes.Where(s => s.Sistema && s.ExcluidoEm == null && !secoesDoSeed.Contains(s.Chave)))
+        {
+            secao.ExcluidoEm = agora;
+            mudados.Add(secao);
+            secoesApagadas.Add(secao.Chave);
+        }
+
         foreach (var item in mudados)
         {
             item.AlteradoEm = agora;
@@ -1119,11 +1179,10 @@ public sealed class PeCarregadorModelo
         // Os passos que receberam seções de outro passo (o conteúdo deles mudou)
         var receberam = secoes.Where(s => s.PassoId != null && s.PassoId != passoAntes[s.Id]).Select(s => s.PassoId!.Value).ToHashSet();
         var velhos = sumiram.Select(p => p.Id).ToList();
-        if (velhos.Count == 0 && receberam.Count == 0) return mudados.Count;
+        if (velhos.Count == 0 && receberam.Count == 0) return (mudados.Count, secoesApagadas);
 
-        // O que é do órgão: os comentários e o passo dos capítulos do documento vão para o passo novo
-        foreach (var comentario in await _context.PeComentarios.Where(c => velhos.Contains(c.PassoId)).ToListAsync(ct))
-            if (destino.TryGetValue(comentario.PassoId, out var alvo)) comentario.PassoId = alvo.Id;
+        // O que é do órgão: o passo dos capítulos do documento vai para o passo novo (os comentários
+        // saíram em 2026-12-03 e a tabela pe_comentario ficou sem uso: não é mais tocada)
         var chaves = sumiram.Where(p => destino.ContainsKey(p.Id)).ToDictionary(p => p.Chave, p => destino[p.Id].Chave);
         if (chaves.Count > 0)
         {
@@ -1136,15 +1195,81 @@ public sealed class PeCarregadorModelo
             }
         }
 
-        // O que valia só para o passo que sumiu: o "não se aplica", a validação, a forma e o ajuste; e
-        // a validação dos passos que receberam seções
+        // O que valia só para o passo que sumiu: o "não se aplica", a validação e o ajuste; e a
+        // validação dos passos que receberam seções (a forma escolhida saiu com a tabela dela, na versão 10)
         var semValidacao = velhos.Concat(receberam).ToList();
         _context.PePdticPassosValidacao.RemoveRange(await _context.PePdticPassosValidacao.Where(v => semValidacao.Contains(v.PassoId)).ToListAsync(ct));
         _context.PePdticPassos.RemoveRange(await _context.PePdticPassos.Where(m => velhos.Contains(m.PassoId)).ToListAsync(ct));
-        _context.PeOrgaosPassoDetalhe.RemoveRange(await _context.PeOrgaosPassoDetalhe.Where(d => velhos.Contains(d.PassoId)).ToListAsync(ct));
         _context.PeOrgaosAjuste.RemoveRange(await _context.PeOrgaosAjuste
             .Where(a => a.AlvoTipo == PeDominios.AlvoAjuste.Passo && velhos.Contains(a.AlvoId)).ToListAsync(ct));
-        return mudados.Count;
+        return (mudados.Count, secoesApagadas);
+    }
+
+    /// <summary>
+    /// Versão 10, no banco que já tinha o modelo do documento: os blocos do sistema que mostravam uma
+    /// seção que saiu do modelo (tabela da seção) e os capítulos do sistema que o JSON não traz mais
+    /// (com os subcapítulos) saem por exclusão lógica, como o módulo apaga. O que o administrador
+    /// criou e a cópia do órgão não são tocados. Devolve quantos itens mudaram.
+    /// </summary>
+    private async Task<int> ReestruturarDocumentoAsync(PeSeedDocumentos documentos, IReadOnlySet<string> secoesApagadas, DateTime agora,
+        CancellationToken ct)
+    {
+        var modelos = await _context.PeDocModelos.ToListAsync(ct);
+        var capitulos = await _context.PeDocCapitulos.ToListAsync(ct);
+        var blocos = await _context.PeDocBlocos.ToListAsync(ct);
+        var mudados = 0;
+
+        void Apagar(IPeAuditavel item, Action apagar)
+        {
+            apagar();
+            item.AlteradoEm = agora;
+            item.AlteradoPor = Autor;
+            mudados++;
+        }
+
+        if (secoesApagadas.Count > 0)
+            foreach (var bloco in blocos.Where(b => b.Sistema && b.ExcluidoEm == null && b.Tipo == PeDominios.TipoBloco.TabelaSecao))
+                if (PeValores.Texto(bloco.Config, "Secao") is string secao && secoesApagadas.Contains(secao))
+                    Apagar(bloco, () => bloco.ExcluidoEm = agora);
+
+        foreach (var sm in documentos.Modelos)
+        {
+            var modelo = modelos.FirstOrDefault(m => m.Tipo == sm.Tipo && m.Ativo) ?? modelos.FirstOrDefault(m => m.Tipo == sm.Tipo);
+            if (modelo == null) continue;
+            var chaves = Todos(sm.Capitulos).Select(c => c.Chave).ToHashSet();
+            var sairam = capitulos.Where(c => c.ModeloId == modelo.Id && c.Sistema && c.ExcluidoEm == null && !chaves.Contains(c.Chave)).ToList();
+            // Os subcapítulos de um capítulo que saiu vão junto
+            var ids = sairam.Select(c => c.Id).ToHashSet();
+            foreach (var filho in capitulos.Where(c => c.PaiId != null && ids.Contains(c.PaiId.Value) && c.ExcluidoEm == null && !ids.Contains(c.Id)))
+                sairam.Add(filho);
+            foreach (var capitulo in sairam) Apagar(capitulo, () => capitulo.ExcluidoEm = agora);
+            // Os irmãos que ficam passam a ordem sem buraco (como o banco novo)
+            foreach (var grupo in sairam.Select(c => c.PaiId).Distinct())
+            {
+                var ordem = 0;
+                foreach (var irmao in capitulos.Where(c => c.ModeloId == modelo.Id && c.PaiId == grupo && c.ExcluidoEm == null)
+                             .OrderBy(c => c.Ordem).ThenBy(c => c.Id))
+                    if (Trocar(irmao.Ordem, ++ordem, v => irmao.Ordem = v))
+                    {
+                        irmao.AlteradoEm = agora;
+                        irmao.AlteradoPor = Autor;
+                        mudados++;
+                    }
+            }
+        }
+        // Os blocos que ficam nos capítulos que perderam um bloco também passam a ordem sem buraco
+        foreach (var capituloId in blocos.Where(b => b.ExcluidoEm == agora).Select(b => b.CapituloId).Distinct().ToList())
+        {
+            var ordem = 0;
+            foreach (var bloco in blocos.Where(b => b.CapituloId == capituloId && b.ExcluidoEm == null).OrderBy(b => b.Ordem).ThenBy(b => b.Id))
+                if (Trocar(bloco.Ordem, ++ordem, v => bloco.Ordem = v))
+                {
+                    bloco.AlteradoEm = agora;
+                    bloco.AlteradoPor = Autor;
+                    mudados++;
+                }
+        }
+        return mudados;
     }
 
     // ── Correções da versão 7 (F1) ──────────────────────────────────────────
@@ -1264,14 +1389,31 @@ public sealed class PeCarregadorModelo
     /// Acrescenta os fluxos do guia que faltam (pela chave), com a definição conferida pela
     /// validação da API e numerada. Erro no JSON = modelo inicial inválido e nada é gravado.
     /// </summary>
-    private async Task<int> CarregarFluxosAsync(PeSeedFluxos fluxos, DateTime agora, CancellationToken ct)
+    private async Task<(int Novos, int Corrigidos)> CarregarFluxosAsync(PeSeedFluxos fluxos, DateTime agora, CancellationToken ct)
     {
         var validos = PeFluxoSeed.Validar(fluxos);
-        var existentes = await _context.PeFluxosModelo.Select(f => f.Chave).ToListAsync(ct);
+        var existentes = await _context.PeFluxosModelo.ToListAsync(ct);
         var novos = 0;
+        var corrigidos = 0;
         foreach (var ((seed, definicao), i) in validos.Select((v, i) => (v, i)))
         {
-            if (existentes.Contains(seed.Chave)) continue;
+            if (existentes.FirstOrDefault(f => f.Chave == seed.Chave) is { } existente)
+            {
+                // Desde a versão 10: a definição que ainda é uma das que o carregador gravou (ninguém
+                // mudou) passa à de hoje; a que o administrador mudou fica
+                var atual = Canonico(existente.Definicao);
+                var nova = PeFluxoDefinicaoLeitor.ParaJson(definicao);
+                if (seed.Antes is { Count: > 0 } && Canonico(nova) != atual
+                    && seed.Antes.Any(antiga => PeFluxoDefinicaoLeitor.Ler(antiga) is { Valida: true } lida
+                                                && Canonico(PeFluxoDefinicaoLeitor.ParaJson(lida.Definicao!)) == atual))
+                {
+                    existente.Definicao = nova;
+                    existente.AlteradoEm = agora;
+                    existente.AlteradoPor = Autor;
+                    corrigidos++;
+                }
+                continue;
+            }
             _context.PeFluxosModelo.Add(new PeFluxoModelo
             {
                 Chave = seed.Chave,
@@ -1284,7 +1426,7 @@ public sealed class PeCarregadorModelo
             });
             novos++;
         }
-        return novos;
+        return (novos, corrigidos);
     }
 
     /// <summary>

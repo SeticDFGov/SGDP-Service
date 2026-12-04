@@ -32,7 +32,7 @@ public class PeEnvioTest : PeAprovacaoTestBase
         Assert.Equal("feito", situacao.Passos.Single(p => p.Chave == "preparacao.principios").Situacao);
         Assert.Equal(new[]
         {
-            Numero("preparacao.abrangencia"), Numero("preparacao.equipe"),
+            Numero("preparacao.abrangencia"),
             Numero("preparacao.metodologia"), Numero("preparacao.estrategias"),
             Numero("diagnostico.ambiente-tecnologico"), Numero("diagnostico.ativos"), Numero("diagnostico.necessidades-tic"),
             Numero("planejamento.metas-acoes"), Numero("planejamento.acoes-tematicas"), Numero("planejamento.contratacoes"),
@@ -41,8 +41,8 @@ public class PeEnvioTest : PeAprovacaoTestBase
         var abrangencia = envio.Pendencias[0];
         Assert.Equal(Passo("preparacao.abrangencia").Id, abrangencia.PassoId);
         Assert.Equal(Passo("preparacao.abrangencia").Titulo, abrangencia.PassoTitulo);
-        // Versão 9: a abrangência e o dicionário de nomes no mesmo passo
-        Assert.Equal("Preencha \"Abrangência e vigência\". Preencha \"Nomes do órgão\".", abrangencia.Motivo);
+        // Versão 10: a abrangência, as nomenclaturas, o SGTIC e a equipe no mesmo passo (duas frases e o resto contado)
+        Assert.Equal("Preencha \"Abrangência e vigência\". Preencha \"Nomenclaturas\". E mais 3 pendências neste passo.", abrangencia.Motivo);
         Assert.Equal("Inclua pelo menos um item em \"Soluções e ativos de TIC\".",
             envio.Pendencias.Single(p => p.PassoId == Passo("diagnostico.ativos").Id).Motivo);
         Assert.StartsWith("Inclua uma ação com o tema ou justifique o tema sem ação:",
@@ -143,21 +143,6 @@ public class PeEnvioTest : PeAprovacaoTestBase
         Assert.Equal(PeDominios.SituacaoPdtic.EmElaboracao, PdticNoBanco(pdtic.Id).Situacao);
         Assert.Empty(Context.PeDeliberacoes.Where(d => d.ObjetoTipo == "pdtic"));
         Assert.Empty(Context.PeDocVersoes.Where(v => v.PdticId == pdtic.Id));
-    }
-
-    [Fact]
-    public async Task Envio_ComentarioAbertoNumPassoObrigatorio_Pende()
-    {
-        var pdtic = await ProntoParaEnviarAsync();
-        var comentario = await Comentarios.CriarAsync(pdtic.Id,
-            new PeComentarioCriarDTO { PassoId = Passo("diagnostico.ativos").Id, Texto = "Inclua a rede." }, await ContextoDe(UserPeSgdi));
-
-        var pendencia = Assert.Single((await Aprovacao.EnvioAsync(pdtic.Id, await Orgao())).Pendencias);
-        Assert.Equal(Passo("diagnostico.ativos").Id, pendencia.PassoId);
-        Assert.Equal("Há comentário aberto neste passo: responda e marque como resolvido.", pendencia.Motivo);
-
-        await Comentarios.ResolverAsync(comentario.Id, await Orgao());
-        Assert.True((await Aprovacao.EnvioAsync(pdtic.Id, await Orgao())).PodeEnviar);
     }
 
     [Fact]

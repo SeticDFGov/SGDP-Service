@@ -31,7 +31,7 @@ public abstract class PeAprovacaoTestBase : PeDocumentoTestBase
         await IncluirNoPdticAsync(id, "sgtic", new { forma = "subcomite", ato_tipo = "portaria", ato_numero = "12/2026", ato_data = "2026-01-10" });
         await IncluirNoPdticAsync(id, "sgtic_membros", new { nome = "Maria da Silva", papel = "presidente" });
         await IncluirNoPdticAsync(id, "equipe_elaboracao", new { nome = "Ana Souza" });
-        await IncluirNoPdticAsync(id, "metodologia", new { metodologia_adotada = "guia_sisp" });
+        await IncluirNoPdticAsync(id, "metodologia", new { descricao = "Oficinas com as áreas, no modelo da SGDI." });
         await IncluirNoPdticAsync(id, "alinhamento_petic", new { });
         await IncluirNoPdticAsync(id, "principios_diretrizes", new { principio = "Priorizar soluções corporativas.", origem = "art4" });
         await IncluirNoPdticAsync(id, "diagnostico_ambiente", new Dictionary<string, object> { ["diagnostico"] = Rico("A TIC atende todas as unidades.") });

@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using System.Text.Json.Serialization;
 
 namespace api.Pgia;
 
@@ -59,6 +60,25 @@ public class PgiaContratoCreateDTO
     public string? SlaPenalidades { get; set; }
 
     public bool? ConformeGuiaContratacoes { get; set; }
+
+    // ── Necessidade do PDTIC (opcional) ──────────────────────────────────────
+    // Id do registro da necessidade no PDTIC do órgão (GET api/pgia/orgao/{orgaoId}/necessidades-pdtic).
+    // Ausente no corpo = não muda (o front antigo não manda); nulo = tira a ligação.
+    private long? _necessidadePdticId;
+
+    public long? NecessidadePdticId
+    {
+        get => _necessidadePdticId;
+        set
+        {
+            _necessidadePdticId = value;
+            NecessidadePdticIdInformada = true;
+        }
+    }
+
+    // O System.Text.Json só chama o setter quando a propriedade vem no corpo (com valor ou nulo)
+    [JsonIgnore]
+    public bool NecessidadePdticIdInformada { get; private set; }
 }
 
 public class PgiaContratoUpdateDTO : PgiaContratoCreateDTO
@@ -76,6 +96,13 @@ public class PgiaContratoResponse : PgiaContratoCreateDTO
     public string? SistemaDenominacao { get; set; }
 
     public string? SistemaClassificacao { get; set; }
+
+    // Retrato da necessidade do PDTIC ligada (o id vem em NecessidadePdticId); nulos sem ligação
+    public string? NecessidadePdticCodigo { get; set; }
+
+    public string? NecessidadePdticDescricao { get; set; }
+
+    public string? NecessidadePdticVersao { get; set; }
 
     public DateTime CriadoEm { get; set; }
 }

@@ -333,6 +333,8 @@ public static class PgiaModelConfiguration
                     "classificacao_risco_atual IN ('Risco Excessivo','Alto Risco','Risco Moderado','Baixo Risco')");
                 t.HasCheckConstraint("ck_pgia_sistema_homologacao",
                     "situacao_homologacao IN ('Aguardando avaliação da SGDI','Aguardando deliberação do CGTIC','Aprovado','Vetado')");
+                // Ligação com a necessidade do PDTIC: sem o id não há retrato; com ele, descrição e versão
+                t.HasCheckConstraint("ck_pgia_sistema_necessidade_pdtic", PgiaModelChecks.NecessidadePdtic);
                 t.HasCheckConstraint("ck_pgia_sistema_base_legal",
                     "base_legal_lgpd IN ('Execução de políticas públicas','Cumprimento de obrigação legal ou regulatória','Consentimento do titular','Proteção da vida','Tutela da saúde','Exercício regular de direitos','Outra hipótese dos arts. 7º e 11 da LGPD')");
             });
@@ -379,6 +381,11 @@ public static class PgiaModelConfiguration
             entity.Property(s => s.DeliberacaoHomologacaoId).HasColumnName("deliberacao_homologacao_id");
             entity.Property(s => s.PublicadoRegistroPublico).HasColumnName("publicado_registro_publico").HasDefaultValue(false);
             entity.Property(s => s.DataPublicacaoRegistro).HasColumnName("data_publicacao_registro");
+            // Necessidade do PDTIC (Governança Estratégica): id do registro sem FK entre módulos + retrato
+            entity.Property(s => s.NecessidadePdticRegistroId).HasColumnName("necessidade_pdtic_registro_id");
+            entity.Property(s => s.NecessidadePdticCodigo).HasColumnName("necessidade_pdtic_codigo").HasMaxLength(20);
+            entity.Property(s => s.NecessidadePdticDescricao).HasColumnName("necessidade_pdtic_descricao");
+            entity.Property(s => s.NecessidadePdticVersao).HasColumnName("necessidade_pdtic_versao").HasMaxLength(10);
             entity.Property(s => s.CriadoEm).HasColumnName("criado_em").HasDefaultValueSql("NOW()");
             entity.Property(s => s.CriadoPor).HasColumnName("criado_por").HasMaxLength(200);
             entity.Property(s => s.AlteradoEm).HasColumnName("alterado_em");
@@ -1026,6 +1033,7 @@ public static class PgiaModelConfiguration
             entity.ToTable("pgia_contrato_ia", t =>
             {
                 t.HasCheckConstraint("ck_pgia_contrato_status", "status IN ('Vigente','Suspenso','Encerrado')");
+                t.HasCheckConstraint("ck_pgia_contrato_necessidade_pdtic", PgiaModelChecks.NecessidadePdtic);
             });
 
             entity.HasKey(c => c.Id).HasName("pk_pgia_contrato_ia");
@@ -1055,6 +1063,11 @@ public static class PgiaModelConfiguration
             entity.Property(c => c.SlaDisponibilidade).HasColumnName("sla_disponibilidade");
             entity.Property(c => c.SlaPenalidades).HasColumnName("sla_penalidades");
             entity.Property(c => c.ConformeGuiaContratacoes).HasColumnName("conforme_guia_contratacoes");
+            // Necessidade do PDTIC (Governança Estratégica): id do registro sem FK entre módulos + retrato
+            entity.Property(c => c.NecessidadePdticRegistroId).HasColumnName("necessidade_pdtic_registro_id");
+            entity.Property(c => c.NecessidadePdticCodigo).HasColumnName("necessidade_pdtic_codigo").HasMaxLength(20);
+            entity.Property(c => c.NecessidadePdticDescricao).HasColumnName("necessidade_pdtic_descricao");
+            entity.Property(c => c.NecessidadePdticVersao).HasColumnName("necessidade_pdtic_versao").HasMaxLength(10);
             entity.Property(c => c.CriadoEm).HasColumnName("criado_em").HasDefaultValueSql("NOW()");
             entity.Property(c => c.CriadoPor).HasColumnName("criado_por").HasMaxLength(200);
             entity.Property(c => c.AlteradoEm).HasColumnName("alterado_em");
@@ -1383,4 +1396,15 @@ public static class PgiaModelChecks
         "ato_pendente OR (ato_tipo IS NOT NULL AND ato_numero IS NOT NULL AND ato_data IS NOT NULL " +
         "AND processo_sei_comunicacao IS NOT NULL AND data_comunicacao_sgdi IS NOT NULL " +
         "AND inicio_vigencia IS NOT NULL)";
+
+    /// <summary>
+    /// Ligação com a necessidade do PDTIC (sistema de IA e contrato de IA): sem o id do
+    /// registro, nada do retrato; com ele, a descrição e a versão do PDTIC (o código pode
+    /// faltar: a seção é configurável e o prefixo não é garantido).
+    /// </summary>
+    public const string NecessidadePdtic =
+        "(necessidade_pdtic_registro_id IS NULL AND necessidade_pdtic_codigo IS NULL " +
+        "AND necessidade_pdtic_descricao IS NULL AND necessidade_pdtic_versao IS NULL) " +
+        "OR (necessidade_pdtic_registro_id IS NOT NULL AND necessidade_pdtic_descricao IS NOT NULL " +
+        "AND necessidade_pdtic_versao IS NOT NULL)";
 }

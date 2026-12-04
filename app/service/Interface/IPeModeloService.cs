@@ -1,5 +1,6 @@
 using api.Common;
 using api.Planejamento;
+using service.Planejamento;
 
 namespace service.Interface;
 
@@ -17,6 +18,12 @@ public interface IPeModeloService
 
     /// <summary>Trilha resolvida do órgão (nível escolhido ou o padrão, ajustes, travados).</summary>
     Task<PeTrilhaResponse> TrilhaAsync(long orgaoId);
+
+    /// <summary>
+    /// Desde 2026-12-03: o passo a passo do órgão de um PDTIC (com as regras próprias dele), com as
+    /// seções e os campos marcados "não se aplica" nele (quem vê o órgão; senão 403; sem o PDTIC, 404).
+    /// </summary>
+    Task<PeTrilhaResponse> TrilhaDoPdticAsync(long pdticId, PeUserContext ctx, IPePermissionService permissoes);
 
     Task<PagedResponse<PeHistoricoResponse>> HistoricoAsync(PeHistoricoConsulta consulta);
 
@@ -96,6 +103,4 @@ public interface IPeOrgaoService
     /// <summary>Grava a lista inteira: o que não vem na lista (ou vem com Situacao nula) sai.</summary>
     Task<List<PeOrgaoAjusteResponse>> DefinirAjustesAsync(long orgaoId, List<PeOrgaoAjusteDTO> ajustes, string autor);
 
-    /// <summary>F3: escolhe a forma de um passo para o órgão no modo livre (nulo volta à padrão); devolve o passo a passo do órgão.</summary>
-    Task<PeTrilhaResponse> DefinirDetalheAsync(long orgaoId, long passoId, PePassoDetalheDTO dto, string autor);
 }

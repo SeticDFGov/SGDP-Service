@@ -36,12 +36,12 @@ public sealed class PeSituacaoDetalhada
 /// globais), as versões do órgão, a situação de cada passo da trilha com os avisos do guia, o
 /// "não se aplica", a conferência dos temas das ações (incisos V, VI e IX) e os sistemas de IA
 /// do PGIA (inciso VIII, só leitura). Os registros das seções ficam no motor
-/// (PeRegistroService, dono PDTIC); os comentários, no PeComentarioService; o caminho da
-/// aprovação (enviar, publicar, encerrar, revisar e registrar fora do sistema), no
+/// (PeRegistroService, dono PDTIC); os comentários saíram em 2026-12-03 (a tabela pe_comentario
+/// ficou no banco, sem uso); o caminho da aprovação (enviar, publicar, encerrar, revisar e registrar fora do sistema), no
 /// PePdticAprovacaoService.
 /// <list type="bullet">
-/// <item>Situação do passo, nesta ordem: "atencao" quando há comentário aberto; "nao_se_aplica"
-/// quando o órgão marcou (e a marca ainda vale); "externo" nas etapas 1 a 3 do PDTIC
+/// <item>Situação do passo, nesta ordem (desde 2026-12-03 sem a atenção por comentário):
+/// "nao_se_aplica" quando o órgão marcou (e a marca ainda vale); "externo" nas etapas 1 a 3 do PDTIC
 /// registrado fora do sistema (menos 3.3 e 3.9); "aguardando" nas etapas 4 a 7 antes da
 /// publicação; senão, pelo tipo: dados e conferência de temas (feito ou pendente pelos
 /// obrigatórios), documento (feito com um PDF gerado), aprovação (feito com a decisão
@@ -227,7 +227,8 @@ public class PePdticService : IPePdticService
         var calculados = pdtics.Where(p => !p.RegistradoExternamente).ToDictionary(p => p.Id);
         if (calculados.Count == 0) return;
         var dados = await PeModeloDados.CarregarAsync(_context);
-        var leitura = await PeLeituraDaSituacao.CarregarAsync(_context, calculados.Keys.ToList(), dados.Acompanhamento.Ativo);
+        var leitura = await PeLeituraDaSituacao.CarregarAsync(_context, calculados.Keys.ToList(), dados.Acompanhamento.Ativo,
+            naoSeAplicaAtivo: dados.NaoSeAplicaItensAtivo);
         foreach (var item in itens)
         {
             if (!calculados.TryGetValue(item.Id, out var pdtic) || PeNivelAlcancado.Alcancado(pdtic, dados, leitura) is not { } nivel)
@@ -261,7 +262,7 @@ public class PePdticService : IPePdticService
 
         // O mesmo caminho da situação de vários PDTICs de uma vez (E8), com uma lista de um
         var leitura = await PeLeituraDaSituacao.CarregarAsync(_context, new[] { pdtic.Id }, trilha.Dados.Acompanhamento.Ativo,
-            trilha.Dados.ModoNiveis.Ativo);
+            trilha.Dados.ModoNiveis.Ativo, trilha.Dados.NaoSeAplicaItensAtivo);
         return Detalhar(pdtic, trilha, leitura, ctx != null && _permissoes.PodeEditarPdtic(ctx, pdtic.OrgaoId));
     }
 
@@ -274,8 +275,10 @@ public class PePdticService : IPePdticService
     internal static PeSituacaoDetalhada Detalhar(PePdtic pdtic, PeTrilhaOrgao trilha, PeLeituraDaSituacao leitura, bool papelEdita)
     {
         var marcas = leitura.Marcas(pdtic.Id);
-        var abertos = leitura.Abertos(pdtic.Id);
-        var analise = leitura.Analisar(pdtic.Id, trilha.SecoesMontadas());
+        // O "não se aplica" de seção e de campo (2026-12-03): a seção marcada não pede nada e o campo
+        // marcado não é exigido, na situação, no envio e na régua do nível
+        var naoSeAplica = PeNaoSeAplicaItens.Validas(leitura.NaoSeAplicaItens(pdtic.Id), trilha);
+        var analise = leitura.Analisar(pdtic.Id, PeNaoSeAplicaItens.Aplicar(trilha.SecoesMontadas(), naoSeAplica));
         var porSecao = analise.Secoes.ToDictionary(s => s.Secao.Secao.Id);
 
         // Acompanhamento (E7, rodada B; com a versão 6 do modelo inicial carregada): os ciclos (os
@@ -288,7 +291,8 @@ public class PePdticService : IPePdticService
         var avaliacao = ciclos.Where(c => c.Tipo == PeDominios.TipoCiclo.Avaliacao).OrderByDescending(c => c.Numero).FirstOrDefault();
         if (avaliacao != null)
         {
-            var daAvaliacao = trilha.SecoesMontadas().Where(s => s.PorCiclo == PeDominios.TipoCiclo.Avaliacao).ToList();
+            var daAvaliacao = PeNaoSeAplicaItens.Aplicar(
+                trilha.SecoesMontadas().Where(s => s.PorCiclo == PeDominios.TipoCiclo.Avaliacao).ToList(), naoSeAplica);
             foreach (var secao in leitura.Analisar(pdtic.Id, daAvaliacao, avaliacao.Id).Secoes)
                 porSecao[secao.Secao.Secao.Id] = secao;
         }
@@ -317,19 +321,13 @@ public class PePdticService : IPePdticService
         {
             var grupo = PeEdicaoPdtic.GrupoDe(etapas.GetValueOrDefault(passo.Id), passo.Tipo);
             if (PeEdicaoPdtic.Editavel(pdtic, grupo, passo.Chave)) editaveis.Add(passo.Id);
-            var comentarios = abertos.GetValueOrDefault(passo.Id);
             var marcado = NaoSeAplica(passo);
             var doPasso = avisos.GetValueOrDefault(passo.Id) ?? new List<string>();
             string? motivo = null;
             string? falta = null;
             string situacao;
 
-            if (comentarios > 0)
-            {
-                situacao = PeDominios.SituacaoPasso.Atencao;
-                falta = FaltaComentarioAberto;
-            }
-            else if (marcado)
+            if (marcado)
             {
                 situacao = PeDominios.SituacaoPasso.NaoSeAplica;
             }
@@ -413,14 +411,15 @@ public class PePdticService : IPePdticService
                         MarcadoPor = marca.MarcadoPor,
                         MarcadoPorNome = leitura.Nomes.DeObrigatorio(marca.MarcadoPor)
                     },
-                ComentariosAbertos = comentarios,
+                NaoSeAplicaItens = PeNaoSeAplicaItens.DoPasso(passo, naoSeAplica, leitura.Nomes),
                 Avisos = doPasso
             };
         }).ToList();
 
         var resposta = ComProximoPasso(new PePdticSituacaoResponse { Passos = passos }, ProximoPasso(pdtic, trilha, passos, editaveis));
-        // F3: o nível que o PDTIC alcançou, pela régua dos níveis, sobre os mesmos dados lidos
-        resposta.Nivel = PeNivelAlcancado.Calcular(pdtic, trilha, leitura);
+        // F3: o nível que o PDTIC alcançou, pela régua dos níveis, sobre os mesmos dados lidos (com as
+        // marcas de "não se aplica" de seção e de campo contando como atendidas)
+        resposta.Nivel = PeNivelAlcancado.Calcular(pdtic, trilha, leitura, naoSeAplica);
         return new PeSituacaoDetalhada
         {
             Resposta = resposta,
@@ -566,9 +565,6 @@ public class PePdticService : IPePdticService
         return $"Disponível a partir de {PeCiclos.Data(abre)}, {dias.ToString(CultureInfo.InvariantCulture)} dias antes do fim da vigência ({PeCiclos.Data(fim)})";
     }
 
-    /// <summary>O que falta num passo em atenção (há comentário aberto nele).</summary>
-    public const string FaltaComentarioAberto = "Há comentário aberto neste passo: responda e marque como resolvido.";
-
     /// <summary>
     /// O que falta na conferência dos temas (3.4): cada tema do decreto com ação ou com a
     /// justificativa de tema sem ação, e as seções do passo completas; ou nulo.
@@ -645,7 +641,11 @@ public class PePdticService : IPePdticService
         string? semDecisao = null;
         foreach (var secao in passo.Secoes.Where(EhSecaoDeDecisao))
         {
-            var decisao = Decisao(porSecao.GetValueOrDefault(secao.Id));
+            // Desde 2026-12-03 (campo a campo): a seção de decisão opcional (a do Avançado no passo a passo
+            // livre) ou marcada "não se aplica" só pede a decisão quando tem registro
+            var analisada = porSecao.GetValueOrDefault(secao.Id);
+            if (analisada is { Secao.Obrigatoria: false, Registros.Count: 0 }) continue;
+            var decisao = Decisao(analisada);
             if (decisao == null || !PeDominios.Decisao.Tomadas.Contains(decisao))
                 semDecisao = devolvido
                     ? "Registre a nova decisão depois de ajustar o que foi pedido."
@@ -680,8 +680,8 @@ public class PePdticService : IPePdticService
     }
 
     /// <summary>
-    /// O passo recomendado: o primeiro atrasado, senão o primeiro em atenção (responder ao
-    /// comentário ou à devolução sempre se faz), senão (na revisão que ninguém mexeu ainda) o
+    /// O passo recomendado: o primeiro atrasado, senão o primeiro em atenção (responder à devolução
+    /// do CGTIC sempre se faz; o comentário saiu em 2026-12-03), senão (na revisão que ninguém mexeu ainda) o
     /// primeiro passo da etapa 2, com o motivo próprio (<see cref="MotivoInicioDaRevisao"/>),
     /// senão o primeiro pendente que a situação do PDTIC deixa fazer agora (o pendente de uma
     /// etapa fechada não é recomendado: por exemplo, um passo opcional da elaboração depois do envio).
@@ -708,7 +708,8 @@ public class PePdticService : IPePdticService
 
     /// <summary>
     /// Avisos do guia, por passo: fraqueza da SWOT sem necessidade ligada e ameaça sem risco
-    /// ligado (no passo da SWOT, quando o campo de ligação aparece para o órgão) e equipe de
+    /// ligado (no passo da SWOT, quando o campo de ligação aparece para o órgão), a vigência que
+    /// passa de 4 anos depois do início (no passo da abrangência, desde 2026-12-03) e equipe de
     /// elaboração só de TIC (no passo da equipe). Passo marcado "não se aplica" não avisa.
     /// </summary>
     private static Dictionary<long, List<string>> Avisos(PeTrilhaOrgao trilha, PeAnaliseDono analise, Func<PeTrilhaPasso, bool> naoSeAplica)
@@ -747,6 +748,18 @@ public class PePdticService : IPePdticService
             "As ameaças {0} ainda não têm risco ligado.",
             "O guia recomenda tratar cada ameaça no plano de riscos: faça a ligação no passo {0}.");
 
+        // A vigência que passa de 4 anos (considerações da SBGP, 2026-12-03): aviso que não bloqueia
+        var abrangencia = trilha.Secao(PeDominios.ChavePdtic.SecaoAbrangencia);
+        if (abrangencia != null && !naoSeAplica(abrangencia.Value.Passo)
+            && analise.Secao(PeDominios.ChavePdtic.SecaoAbrangencia)?.Registros.FirstOrDefault() is { } vigencia)
+        {
+            var dados = PeRegistroDados.Ler(vigencia.Dados);
+            if (PeValores.DataGuardada(dados[PeDominios.ChavePdtic.CampoVigenciaInicio]) is DateOnly inicio
+                && PeValores.DataGuardada(dados[PeDominios.ChavePdtic.CampoVigenciaFim]) is DateOnly fim
+                && fim > inicio.AddYears(AnosDeVigenciaSemAviso))
+                Avisar(abrangencia.Value.Passo.Id, AvisoVigencia(inicio, fim));
+        }
+
         // Equipe de elaboração só de TIC (o guia pede também as áreas finalísticas)
         var equipe = trilha.Secao(PeDominios.ChavePdtic.SecaoEquipe);
         if (equipe != null && trilha.Campo(PeDominios.ChavePdtic.SecaoEquipe, PeDominios.ChavePdtic.CampoTipoArea) != null
@@ -762,6 +775,13 @@ public class PePdticService : IPePdticService
         }
         return avisos;
     }
+
+    /// <summary>A vigência acima deste número de anos recebe o aviso no passo da abrangência (não bloqueia).</summary>
+    public const int AnosDeVigenciaSemAviso = 4;
+
+    /// <summary>O aviso da vigência que passa de 4 anos depois do início.</summary>
+    public static string AvisoVigencia(DateOnly inicio, DateOnly fim) =>
+        $"A vigência informada ({PeCiclos.Data(inicio)} a {PeCiclos.Data(fim)}) passa de {AnosDeVigenciaSemAviso} anos. Confira as datas.";
 
     /// <summary>"D01", "D01 e D02", "D01, D02 e D03", até cinco e depois "e mais N".</summary>
     internal static string Lista(IReadOnlyList<string> itens)
@@ -836,6 +856,102 @@ public class PePdticService : IPePdticService
         if (passo.Situacao != PeDominios.Situacao.Opcional)
             return "Este passo é obrigatório para o órgão e não pode ficar como \"não se aplica\".";
         return null;
+    }
+
+    // ── Não se aplica de seção e de campo (considerações da SBGP, 2026-12-03) ─
+
+    public async Task<PePassoSituacaoResponse> MarcarItemNaoSeAplicaAsync(long id, string secaoChave, string? campoChave, PeUserContext ctx)
+    {
+        var (pdtic, trilha, passo, secao, campo) = await ItemParaMarcarAsync(id, secaoChave, campoChave, ctx);
+        if (RecusaDoItem(secao, campo) is string recusa) throw new ApiException(ErrorCode.PeNaoSeAplicaRecusado, recusa);
+
+        var campoId = campo?.Id;
+        var existe = await _context.PePdticNaoSeAplica
+            .AnyAsync(n => n.PdticId == id && n.SecaoId == secao.Id && n.CampoId == campoId);
+        if (!existe)
+        {
+            var agora = DateTime.UtcNow;
+            _context.PePdticNaoSeAplica.Add(new PePdticNaoSeAplica
+            {
+                PdticId = id,
+                SecaoId = secao.Id,
+                CampoId = campoId,
+                MarcadoEm = agora,
+                MarcadoPor = ctx.Email
+            });
+            pdtic.AlteradoEm = agora;
+            pdtic.AlteradoPor = ctx.Email;
+            await _context.SaveChangesAsync();
+            // O que o passo pede mudou: conta como mudança depois da validação da equipe
+            await PeValidacaoDaEquipe.MarcarMudancaAsync(_context, pdtic, trilha, new[] { passo.Id }, agora);
+        }
+        return (await CalcularSituacaoAsync(pdtic, trilha, ctx)).Passos.Single(p => p.PassoId == passo.Id);
+    }
+
+    public async Task<PePassoSituacaoResponse> DesmarcarItemNaoSeAplicaAsync(long id, string secaoChave, string? campoChave, PeUserContext ctx)
+    {
+        var (pdtic, trilha, passo, secao, campo) = await ItemParaMarcarAsync(id, secaoChave, campoChave, ctx);
+        var campoId = campo?.Id;
+        var marca = await _context.PePdticNaoSeAplica
+            .FirstOrDefaultAsync(n => n.PdticId == id && n.SecaoId == secao.Id && n.CampoId == campoId);
+        if (marca != null)
+        {
+            var agora = DateTime.UtcNow;
+            _context.PePdticNaoSeAplica.Remove(marca);
+            pdtic.AlteradoEm = agora;
+            pdtic.AlteradoPor = ctx.Email;
+            await _context.SaveChangesAsync();
+            await PeValidacaoDaEquipe.MarcarMudancaAsync(_context, pdtic, trilha, new[] { passo.Id }, agora);
+        }
+        return (await CalcularSituacaoAsync(pdtic, trilha, ctx)).Passos.Single(p => p.PassoId == passo.Id);
+    }
+
+    /// <summary>
+    /// O motivo de a seção (campo nulo) ou o campo não aceitar o "não se aplica", ou nulo quando
+    /// aceita: o travado (os nove conteúdos mínimos), o obrigatório para o órgão (o mínimo do
+    /// decreto), o principal da seção e o calculado.
+    /// </summary>
+    public static string? RecusaDoItem(PeTrilhaSecao secao, PeTrilhaCampo? campo)
+    {
+        if (campo == null)
+        {
+            if (secao.Travada)
+                return "Esta seção é um dos nove conteúdos mínimos do PDTIC (art. 12, § 2º, do Decreto nº 48.900/2026) e não pode ficar como \"não se aplica\".";
+            return secao.AceitaNaoSeAplica ? null : "Esta seção é obrigatória e não pode ficar como \"não se aplica\".";
+        }
+        if (campo.Travado)
+            return "Este campo é um dos nove conteúdos mínimos do PDTIC (art. 12, § 2º, do Decreto nº 48.900/2026) e não pode ficar como \"não se aplica\".";
+        if (campo.Obrigatorio) return "Este campo é obrigatório e não pode ficar como \"não se aplica\".";
+        if (campo.Principal) return "O campo principal da seção não fica como \"não se aplica\". Se for o caso, marque a seção inteira.";
+        if (campo.Tipo == PeDominios.TipoCampo.Calculado) return "Este campo é calculado pelo sistema e não fica como \"não se aplica\".";
+        return null;
+    }
+
+    /// <summary>
+    /// A seção e o campo para marcar ou desfazer o "não se aplica": a versão 10 carregada (senão 409
+    /// PeModeloIndisponivel), a equipe do PDTIC (senão 403), a seção no passo a passo do órgão (404
+    /// PeSecaoIndisponivel), o campo visível nela (404 PeCampoIndisponivel) e o passo editável pela
+    /// situação do PDTIC e pela etapa (409 PePdticFechado).
+    /// </summary>
+    private async Task<(PePdtic Pdtic, PeTrilhaOrgao Trilha, PeTrilhaPasso Passo, PeTrilhaSecao Secao, PeTrilhaCampo? Campo)> ItemParaMarcarAsync(
+        long id, string secaoChave, string? campoChave, PeUserContext ctx)
+    {
+        var pdtic = await LerAsync(_context, _permissoes, id, ctx, rastrear: true);
+        var trilha = await PeTrilhaOrgao.DoPdticAsync(_context, pdtic);
+        PeNaoSeAplicaItens.Exigir(trilha.Dados);
+        if (!_permissoes.PodeEditarPdtic(ctx, pdtic.OrgaoId))
+            throw new ApiException(ErrorCode.PeSemPermissao, "Só a equipe do PDTIC marca uma seção ou um campo como \"não se aplica\".");
+
+        var visivel = trilha.Secao(secaoChave)
+            ?? throw new ApiException(ErrorCode.PeSecaoIndisponivel, "Esta seção não aparece para o órgão. Atualize a tela.");
+        var (passo, secao) = visivel;
+        PeTrilhaCampo? campo = null;
+        if (campoChave != null)
+            campo = secao.Campos.FirstOrDefault(c => c.Chave == campoChave)
+                    ?? throw new ApiException(ErrorCode.PeCampoIndisponivel, "Este campo não aparece para o órgão. Atualize a tela.");
+        if (PeEdicaoPdtic.Recusa(pdtic, PeEdicaoPdtic.GrupoDoPasso(trilha, passo), passo.Chave) is string fechado)
+            throw PeEdicaoPdtic.Fechado(fechado);
+        return (pdtic, trilha, passo, secao, campo);
     }
 
     /// <summary>O passo para marcar ou desfazer o "não se aplica": a equipe do PDTIC, com o passo editável pela situação e pela etapa.</summary>
@@ -1119,142 +1235,4 @@ public class PePdticService : IPePdticService
             };
         }).ToList();
     }
-}
-
-/// <summary>
-/// Comentários dos passos do PDTIC (E4), pelo quadro de papéis do plano (seção 4.1): o
-/// administrador do módulo, a SGDI e o admin geral comentam (a Secretaria do CGTIC não); a
-/// equipe do órgão responde e marca como resolvido; quem comentou também resolve. Um nível
-/// de resposta. Quem vê o órgão lê.
-/// </summary>
-public class PeComentarioService : IPeComentarioService
-{
-    public const int MaximoTexto = 2000;
-
-    private readonly AppDbContext _context;
-    private readonly IPePermissionService _permissoes;
-
-    public PeComentarioService(AppDbContext context, IPePermissionService permissoes)
-    {
-        _context = context;
-        _permissoes = permissoes;
-    }
-
-    public async Task<List<PeComentarioResponse>> ListarAsync(long pdticId, long? passoId, PeUserContext ctx)
-    {
-        await PePdticService.LerAsync(_context, _permissoes, pdticId, ctx);
-        var query = _context.PeComentarios.AsNoTracking().Where(c => c.PdticId == pdticId);
-        if (passoId != null) query = query.Where(c => c.PassoId == passoId);
-        var todos = await query.OrderBy(c => c.CriadoEm).ThenBy(c => c.Id).ToListAsync();
-        var respostas = todos.Where(c => c.PaiId != null).ToLookup(c => c.PaiId!.Value);
-        var nomes = await PeNomes.CarregarAsync(_context, todos.Select(c => c.ResolvidoPor));
-        return todos.Where(c => c.PaiId == null).Select(c => Resposta(c, respostas[c.Id], nomes)).ToList();
-    }
-
-    public async Task<PeComentarioResponse> CriarAsync(long pdticId, PeComentarioCriarDTO dto, PeUserContext ctx)
-    {
-        var pdtic = await PePdticService.LerAsync(_context, _permissoes, pdticId, ctx);
-        var texto = dto.Texto?.Trim();
-        if (string.IsNullOrEmpty(texto)) throw Invalido("Escreva o comentário.");
-        if (texto.Length > MaximoTexto) throw Invalido($"O comentário tem no máximo {MaximoTexto} caracteres (o texto tem {texto.Length}).");
-
-        long passoId;
-        long? paiId = null;
-        if (dto.PaiId != null)
-        {
-            var pai = await _context.PeComentarios.AsNoTracking().FirstOrDefaultAsync(c => c.Id == dto.PaiId && c.PdticId == pdticId)
-                ?? throw new ApiException(ErrorCode.PeComentarioNaoEncontrado, "O comentário respondido não foi encontrado. Atualize a tela.");
-            if (pai.PaiId != null) throw Invalido("Responda ao comentário principal, não a uma resposta.");
-            if (dto.PassoId != null && dto.PassoId != pai.PassoId) throw Invalido("A resposta precisa ser do mesmo passo do comentário.");
-            // Responde a equipe do órgão (e o admin geral, que tem tudo)
-            if (!_permissoes.PodeEditarPdtic(ctx, pdtic.OrgaoId))
-                throw new ApiException(ErrorCode.PeSemPermissao, "Quem responde aos comentários é a equipe do PDTIC.");
-            if (pai.ResolvidoEm != null)
-                throw new ApiException(ErrorCode.PeComentarioResolvido,
-                    "Este comentário já foi resolvido. Para continuar a conversa, faça um comentário novo.");
-            passoId = pai.PassoId;
-            paiId = pai.Id;
-        }
-        else
-        {
-            if (!_permissoes.PodeComentarPdtic(ctx))
-                throw new ApiException(ErrorCode.PeSemPermissao,
-                    "Só a SGDI e o administrador do módulo comentam os passos. A equipe do PDTIC responde aos comentários.");
-            if (dto.PassoId == null) throw Invalido("Diga em que passo é o comentário.");
-            var trilha = await PeTrilhaOrgao.CarregarAsync(_context, pdtic.OrgaoId, soAtivo: false);
-            if (trilha.Passo(dto.PassoId.Value) == null)
-                throw PePdticService.PassoIndisponivel();
-            passoId = dto.PassoId.Value;
-        }
-
-        var nome = await _context.Users.AsNoTracking().Where(u => u.Id == ctx.UserId).Select(u => u.Nome).FirstOrDefaultAsync();
-        var comentario = new PeComentario
-        {
-            PdticId = pdticId,
-            PassoId = passoId,
-            PaiId = paiId,
-            Texto = texto,
-            AutorEmail = ctx.Email,
-            AutorNome = string.IsNullOrWhiteSpace(nome) ? ctx.Email : nome.Trim(),
-            CriadoEm = DateTime.UtcNow
-        };
-        _context.PeComentarios.Add(comentario);
-        await _context.SaveChangesAsync();
-        return await ConversaAsync(paiId ?? comentario.Id);
-    }
-
-    public async Task<PeComentarioResponse> ResolverAsync(long id, PeUserContext ctx)
-    {
-        var comentario = await _context.PeComentarios.FirstOrDefaultAsync(c => c.Id == id)
-            ?? throw new ApiException(ErrorCode.PeComentarioNaoEncontrado, "Comentário não encontrado. Atualize a tela.");
-        var pdtic = await PePdticService.LerAsync(_context, _permissoes, comentario.PdticId, ctx);
-        if (comentario.PaiId != null) throw Invalido("Só o comentário principal é resolvido: a resposta acompanha o dele.");
-
-        var autor = string.Equals(comentario.AutorEmail.Trim(), ctx.Email.Trim(), StringComparison.OrdinalIgnoreCase);
-        if (!autor && !_permissoes.PodeEditarPdtic(ctx, pdtic.OrgaoId))
-            throw new ApiException(ErrorCode.PeSemPermissao, "Quem resolve o comentário é a equipe do PDTIC ou quem comentou.");
-
-        // Já resolvido: fica como estava (dois cliques não mudam quem resolveu)
-        if (comentario.ResolvidoEm == null)
-        {
-            comentario.ResolvidoEm = DateTime.UtcNow;
-            comentario.ResolvidoPor = ctx.Email;
-            await _context.SaveChangesAsync();
-        }
-        return await ConversaAsync(comentario.Id);
-    }
-
-    /// <summary>O comentário principal com as respostas, em ordem.</summary>
-    private async Task<PeComentarioResponse> ConversaAsync(long id)
-    {
-        var linhas = await _context.PeComentarios.AsNoTracking()
-            .Where(c => c.Id == id || c.PaiId == id)
-            .OrderBy(c => c.CriadoEm).ThenBy(c => c.Id)
-            .ToListAsync();
-        var nomes = await PeNomes.CarregarAsync(_context, linhas.Select(c => c.ResolvidoPor));
-        return Resposta(linhas.Single(c => c.Id == id), linhas.Where(c => c.PaiId == id), nomes);
-    }
-
-    private static PeComentarioResponse Resposta(PeComentario c, IEnumerable<PeComentario> respostas, PeNomes nomes) => new()
-    {
-        Id = c.Id,
-        PassoId = c.PassoId,
-        Texto = c.Texto,
-        AutorNome = c.AutorNome,
-        AutorEmail = c.AutorEmail,
-        CriadoEm = c.CriadoEm,
-        ResolvidoEm = c.ResolvidoEm,
-        ResolvidoPor = c.ResolvidoPor,
-        ResolvidoPorNome = nomes.De(c.ResolvidoPor),
-        Respostas = respostas.Select(r => new PeComentarioRespostaResponse
-        {
-            Id = r.Id,
-            Texto = r.Texto,
-            AutorNome = r.AutorNome,
-            AutorEmail = r.AutorEmail,
-            CriadoEm = r.CriadoEm
-        }).ToList()
-    };
-
-    private static ApiException Invalido(string mensagem) => new(ErrorCode.PeComentarioInvalido, mensagem);
 }

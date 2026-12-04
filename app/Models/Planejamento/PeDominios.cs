@@ -731,10 +731,7 @@ public static class PeDominios
         public static bool EhEvento(string? tipo) => tipo is Inicio or Fim or Ligacao;
     }
 
-    /// <summary>
-    /// Os fluxos do guia que o carregador semeia (figuras 4 a 22) e os que viram o cronograma
-    /// sugerido do plano de trabalho (preparação, diagnóstico e planejamento, na ordem).
-    /// </summary>
+    /// <summary>Os fluxos do guia que o carregador semeia (figuras 4 a 22). O cronograma sugerido saiu em 2026-12-03.</summary>
     public static class FluxoGuia
     {
         public const string Macroprocesso = "macroprocesso";
@@ -747,15 +744,6 @@ public static class PeDominios
         public const string Monitoramento = "monitoramento";
         public const string AvaliacaoIntermediaria = "avaliacao_intermediaria";
         public const string AvaliacaoFinal = "avaliacao_final";
-
-        // As tarefas destes fluxos viram as linhas sugeridas do cronograma (passo do plano de trabalho)
-        public static readonly string[] DoCronograma = { Preparacao, Diagnostico, Planejamento };
-
-        // A seção do cronograma do plano de trabalho e os campos que a sugestão preenche
-        public const string SecaoCronograma = "cronograma_elaboracao";
-        public const string CampoAtividade = "atividade";
-        public const string CampoResponsavel = "responsavel";
-        public const string CampoPredecessoras = "predecessoras";
     }
 
     /// <summary>As quatro seções da análise SWOT (passo 2.5) e o campo do texto de cada item.</summary>

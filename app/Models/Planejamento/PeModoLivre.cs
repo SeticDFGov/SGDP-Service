@@ -1,34 +1,34 @@
-using Models.Pgia;
-
 namespace Models.Planejamento;
 
 /// <summary>
-/// A forma de um passo escolhida pelo órgão no modo livre dos níveis (F3): o nível cujas seções
-/// e campos valem para o passo (a escolha só vale quando é um nível ativo em que o passo está
-/// ligado; senão, a forma padrão). Uma linha por órgão e passo; sem linha, a forma padrão (o
-/// nível base, quando o passo está ligado nele, ou o primeiro nível ativo em que está). No modo
-/// definido, a tabela é ignorada (fica guardada e volta a valer se o modo mudar). Só é lida com a
-/// versão 8 do modelo inicial carregada (regra do deploy). Tabela pe_orgao_passo_detalhe;
-/// mapeamento em PeModelConfiguration.
+/// O "não se aplica" de uma seção ou de um campo num PDTIC (considerações da SBGP, 2026-12-03:
+/// campo a campo, sem a forma do passo). Uma linha por PDTIC e seção (CampoId nulo: a seção
+/// inteira) ou por PDTIC e campo (com o SecaoId do campo). Só seção ou campo opcional para o órgão
+/// aceita (o obrigatório no nível base, o travado e o principal da seção, não). A marca não exige o
+/// item no envio, na situação do passo nem no nível alcançado (conta como atendido na régua).
+/// Desfazer apaga a linha. Só é lida e gravada com a versão 10 do modelo inicial carregada (regra
+/// do deploy). Tabela pe_pdtic_nao_se_aplica; mapeamento em PeModelConfiguration.
 /// </summary>
-public class PeOrgaoPassoDetalhe
+public class PePdticNaoSeAplica
 {
-    public long OrgaoId { get; set; }
+    public long Id { get; set; }
 
-    public PgiaOrgao? Orgao { get; set; }
+    public long PdticId { get; set; }
 
-    public long PassoId { get; set; }
+    public PePdtic? Pdtic { get; set; }
 
-    public PePasso? Passo { get; set; }
+    public long SecaoId { get; set; }
 
-    // O nível da forma escolhida
-    public long NivelId { get; set; }
+    public PeSecao? Secao { get; set; }
 
-    public PeNivel? Nivel { get; set; }
+    // Nulo: a seção inteira
+    public long? CampoId { get; set; }
 
-    public DateTime AlteradoEm { get; set; }
+    public PeCampo? Campo { get; set; }
 
-    public string AlteradoPor { get; set; } = string.Empty;
+    public DateTime MarcadoEm { get; set; }
+
+    public string MarcadoPor { get; set; } = string.Empty;
 }
 
 /// <summary>

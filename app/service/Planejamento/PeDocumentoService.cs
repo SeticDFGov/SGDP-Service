@@ -803,6 +803,14 @@ public partial class PeDocumentoService : IPeDocumentoService
         // capítulo deles (e os subcapítulos) e os blocos de dados das seções deles não aparecem
         public HashSet<string> PassosOpcionaisVazios { get; init; } = new();
 
+        // Desde 2026-12-03: as seções (pela chave) que não aparecem nos blocos de dados, além das dos
+        // passos acima: as marcadas "não se aplica" no PDTIC e as opcionais ainda sem registro (nos dois
+        // modos, como o passo opcional sem conteúdo); e os campos (id) marcados "não se aplica", que
+        // saem das colunas
+        public HashSet<string> SecoesVazias { get; init; } = new();
+
+        public HashSet<long> CamposNaoSeAplica { get; init; } = new();
+
         /// <summary>
         /// O capítulo aparece para o órgão: o passo dele está na trilha (e, desde a F3, não é um passo
         /// opcional ainda sem conteúdo) e o pai aparece sem estar oculto.
@@ -835,7 +843,8 @@ public partial class PeDocumentoService : IPeDocumentoService
                 if (doBloco.Count == 0) return false;
                 secoes.AddRange(doBloco);
             }
-            return secoes.Count > 0 && secoes.All(s => Trilha.Secao(s) == null);
+            // Desde 2026-12-03, a seção marcada "não se aplica" (e a opcional sem registro) conta como não vista
+            return secoes.Count > 0 && secoes.All(s => Trilha.Secao(s) == null || SecoesVazias.Contains(s));
         }
 
         /// <summary>Oculto pelo órgão (só vale no capítulo opcional; o obrigatório sempre aparece).</summary>
@@ -848,8 +857,8 @@ public partial class PeDocumentoService : IPeDocumentoService
         /// </summary>
         public bool SoDePassosVazios(IEnumerable<string> secoes)
         {
-            var passos = secoes.Select(s => Trilha.Secao(s)?.Passo.Chave).Where(c => c != null).ToList();
-            return passos.Count > 0 && passos.All(c => PassosOpcionaisVazios.Contains(c!));
+            var visiveis = secoes.Select(s => (Chave: s, Passo: Trilha.Secao(s)?.Passo.Chave)).Where(x => x.Passo != null).ToList();
+            return visiveis.Count > 0 && visiveis.All(x => PassosOpcionaisVazios.Contains(x.Passo!) || SecoesVazias.Contains(x.Chave));
         }
 
         /// <summary>O capítulo (ou o pai dele) é de um passo da avaliação intermediária (etapa 6).</summary>
@@ -881,9 +890,22 @@ public partial class PeDocumentoService : IPeDocumentoService
             .ToListAsync();
         // F3 (C4): o passo opcional sem conteúdo não aparece no documento (nem no RA e no RR)
         var comConteudo = await PeConteudoDosPassos.ComConteudoAsync(_context, trilha.Dados, pdtic.Id);
+        // Desde 2026-12-03: a seção marcada "não se aplica" e a seção opcional sem registro não aparecem
+        // (como o passo opcional sem conteúdo, nos dois modos); o campo marcado sai das colunas
+        var marcas = trilha.Dados.NaoSeAplicaItensAtivo
+            ? PeNaoSeAplicaItens.Validas(await _context.PePdticNaoSeAplica.AsNoTracking().Where(n => n.PdticId == pdtic.Id).ToListAsync(), trilha)
+            : PeMarcasNaoSeAplica.Nenhuma;
+        var secoesComRegistro = (await _context.PeRegistros.AsNoTracking().Where(r => r.PdticId == pdtic.Id).Select(r => r.SecaoId).Distinct()
+            .ToListAsync()).ToHashSet();
+        var secoesVazias = trilha.Passos.SelectMany(p => p.Secoes)
+            .Where(s => marcas.Secoes.Contains(s.Id) || (s.Situacao == PeDominios.Situacao.Opcional && !secoesComRegistro.Contains(s.Id)))
+            .Select(s => s.Chave)
+            .ToHashSet();
         return new Base
         {
             PassosOpcionaisVazios = trilha.Passos.Where(p => PeConteudoDosPassos.OpcionalSemConteudo(p, comConteudo)).Select(p => p.Chave).ToHashSet(),
+            SecoesVazias = secoesVazias,
+            CamposNaoSeAplica = marcas.Campos,
             Pdtic = pdtic,
             Orgao = orgao,
             Trilha = trilha,
@@ -1248,7 +1270,8 @@ public partial class PeDocumentoService : IPeDocumentoService
     {
         var config = PeDocConfig.Ler(bloco.Config);
         // F3 (C4): o bloco de tabela ou de lista cujas seções são de passos opcionais sem conteúdo não aparece
-        if (ctx.Base.PassosOpcionaisVazios.Count > 0 && ctx.Base.SoDePassosVazios(SecoesDoBloco(bloco.Tipo, config))) return null;
+        if ((ctx.Base.PassosOpcionaisVazios.Count > 0 || ctx.Base.SecoesVazias.Count > 0) && ctx.Base.SoDePassosVazios(SecoesDoBloco(bloco.Tipo, config)))
+            return null;
         var resposta = new PeDocBlocoResponse
         {
             Id = bloco.Id,
@@ -1265,7 +1288,7 @@ public partial class PeDocumentoService : IPeDocumentoService
             case PeDominios.TipoBloco.TabelaSecao:
                 resposta.Tabela = PeDocConfig.Secao(config) == PeDocConfig.SecaoPgia
                     ? TabelaDoPgia(config, ctx.Base.Trilha, ctx.SistemasIa)
-                    : Tabela(config, ctx.Base.Trilha, ctx.Dados, ctx.Documento);
+                    : Tabela(config, ctx.Base.Trilha, ctx.Dados, ctx.Documento, ctx.Base.CamposNaoSeAplica);
                 if (resposta.Tabela == null) return null;
                 break;
             case PeDominios.TipoBloco.ListaTema:
@@ -1347,7 +1370,7 @@ public partial class PeDocumentoService : IPeDocumentoService
     /// no RR, as de todos os ciclos, com a coluna do ciclo.
     /// </summary>
     private static PeDocTabelaResponse? Tabela(JsonObject config, PeTrilhaOrgao trilha, IReadOnlyDictionary<string, PeSecaoExportada> dados,
-        PeDocContexto documento)
+        PeDocContexto documento, IReadOnlySet<long>? camposNaoSeAplica = null)
     {
         var chave = PeDocConfig.Secao(config);
         if (chave == null) return null;
@@ -1361,6 +1384,8 @@ public partial class PeDocumentoService : IPeDocumentoService
             ? exportada.Colunas.Where(v => v.Campo.NoDocumento).Select(v => v.Campo).ToList()
             : escolhidas.Select(k => exportada.Colunas.FirstOrDefault(v => v.Campo.Chave == k)?.Campo)
                 .Where(c => c != null).Select(c => c!).ToList();
+        // Desde 2026-12-03: o campo marcado "não se aplica" no PDTIC sai das colunas
+        if (camposNaoSeAplica is { Count: > 0 }) colunas = colunas.Where(c => !camposNaoSeAplica.Contains(c.Id)).ToList();
 
         IEnumerable<PeRegistroResponse> registros = exportada.Registros;
         if (exportada.Modelo.PorCiclo != null && !todos)

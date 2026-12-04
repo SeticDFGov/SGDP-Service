@@ -92,8 +92,15 @@ public class PePlanilhaService : IPePlanilhaService
         // F3 (C4): a seção de passo opcional para o órgão e ainda sem conteúdo fica de fora da completa
         var trilha = await PeTrilhaOrgao.DoPdticAsync(_context, pdtic);
         var comConteudo = await PeConteudoDosPassos.ComConteudoAsync(_context, trilha.Dados, pdtic.Id);
+        // Desde 2026-12-03: também a seção marcada "não se aplica" e a seção opcional sem registro (nos dois modos)
+        var marcas = trilha.Dados.NaoSeAplicaItensAtivo
+            ? PeNaoSeAplicaItens.Validas(await _context.PePdticNaoSeAplica.AsNoTracking().Where(n => n.PdticId == pdtic.Id).ToListAsync(), trilha)
+            : PeMarcasNaoSeAplica.Nenhuma;
         secoes = secoes
-            .Where(s => trilha.Secao(s.Modelo.Secao.Id) is not { } visivel || !PeConteudoDosPassos.OpcionalSemConteudo(visivel.Passo, comConteudo))
+            .Where(s => trilha.Secao(s.Modelo.Secao.Id) is not { } visivel
+                        || (!PeConteudoDosPassos.OpcionalSemConteudo(visivel.Passo, comConteudo)
+                            && !marcas.Secoes.Contains(visivel.Secao.Id)
+                            && !(visivel.Secao.Situacao == PeDominios.Situacao.Opcional && s.Registros.Count == 0)))
             .ToList();
 
         var orgao = await OrgaoDaPlanilhaAsync(pdtic);
@@ -172,7 +179,8 @@ public class PePlanilhaService : IPePlanilhaService
         if (livre)
         {
             trilha ??= await PeTrilhaOrgao.DoPdticAsync(_context, pdtic);
-            var leitura = await PeLeituraDaSituacao.CarregarAsync(_context, new[] { pdtic.Id }, trilha.Dados.Acompanhamento.Ativo);
+            var leitura = await PeLeituraDaSituacao.CarregarAsync(_context, new[] { pdtic.Id }, trilha.Dados.Acompanhamento.Ativo,
+                naoSeAplicaAtivo: trilha.Dados.NaoSeAplicaItensAtivo);
             var alcancado = PeNivelAlcancado.Calcular(pdtic, trilha, leitura);
             return ("Nível alcançado", alcancado.AlcancadoNome ?? alcancado.Motivo ?? "-");
         }
@@ -284,13 +292,11 @@ public class PePlanilhaService : IPePlanilhaService
             .ToDictionaryAsync(c => c.OrgaoId, c => c.NivelId);
         var ajustes = (await _context.PeOrgaosAjuste.AsNoTracking().Where(a => ids.Contains(a.OrgaoId)).ToListAsync())
             .ToLookup(a => a.OrgaoId);
-        // F3: no modo livre, a forma de cada passo de cada órgão (uma consulta)
-        var detalhes = await PeTrilhaOrgao.DetalhesDosOrgaosAsync(_context, dados, ids);
 
         var pdtics = atuais.Select(a => (Pdtic: a.Pdtic, Trilha: PeTrilhaOrgao.Resolver(dados, a.Orgao,
                 escolhidos.TryGetValue(a.Orgao.Id, out var nivel) ? nivel : null,
                 ajustes[a.Orgao.Id].ToDictionary(x => (x.AlvoTipo, x.AlvoId), x => x.Situacao),
-                semVigente, detalhes.GetValueOrDefault(a.Orgao.Id))))
+                semVigente)))
             .ToList();
         var niveis = dados.Niveis.Select(n => PeTrilhaOrgao.DoNivel(dados, n.Id)).ToList();
 
@@ -299,7 +305,8 @@ public class PePlanilhaService : IPePlanilhaService
         Dictionary<long, string?>? alcancados = null;
         if (dados.ModoNiveis.Livre)
         {
-            var leitura = await PeLeituraDaSituacao.CarregarAsync(_context, pdtics.Select(p => p.Pdtic.Id).ToList(), dados.Acompanhamento.Ativo);
+            var leitura = await PeLeituraDaSituacao.CarregarAsync(_context, pdtics.Select(p => p.Pdtic.Id).ToList(), dados.Acompanhamento.Ativo,
+                naoSeAplicaAtivo: dados.NaoSeAplicaItensAtivo);
             alcancados = pdtics.ToDictionary(p => p.Pdtic.Id, p => PeNivelAlcancado.Calcular(p.Pdtic, p.Trilha, leitura).AlcancadoNome);
         }
         return new PeBaseConsolidada(dados, pdtics, niveis, alcancados);

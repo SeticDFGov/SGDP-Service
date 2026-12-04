@@ -94,8 +94,8 @@ public class PeF2FluxoMensagensTest : PeFluxoTestBase
         {
             "O fluxo tem 2 inícios. Deixe só um.",
             "O paralelo sem nome, na raia \"Comitê de Governança Digital\", precisa de entrada e de saída.",
-            "A tarefa 1.9 \"Tarefa nomeada\" não tem de onde vir: diga o que vem antes dela.",
-            "A tarefa 1.9 \"Tarefa nomeada\" não leva a lugar nenhum: diga o que vem depois.",
+            "A tarefa 1.7 \"Tarefa nomeada\" não tem de onde vir: diga o que vem antes dela.",
+            "A tarefa 1.7 \"Tarefa nomeada\" não leva a lugar nenhum: diga o que vem depois.",
             "Ligue o 2º início da raia \"Comitê de Governança Digital\" ao primeiro passo do fluxo.",
             "O 2º fim da raia \"Comitê de Governança Digital\" está solto: ligue o último passo a ele.",
             "O 3º fim da raia \"Comitê de Governança Digital\" está solto: ligue o último passo a ele."

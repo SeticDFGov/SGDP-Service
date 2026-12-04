@@ -210,8 +210,10 @@ public class PeOpcaoResponse
 /// <summary>
 /// A trilha resolvida de um órgão (a tela diz "passo a passo"): só os itens visíveis (situação
 /// diferente de desligado), já na ordem e numerados pela posição (etapa N, passo N.M). Desde a
-/// F3, com o modo dos níveis; no modo livre, o nível é o base (o padrão) e cada passo traz a forma
-/// em uso e as formas oferecidas.
+/// F3, com o modo dos níveis; no modo livre, o nível é o base (o padrão) e, desde as considerações
+/// da SBGP (2026-12-03), cada passo traz as seções e os campos de todos os níveis em que está ligado,
+/// com o obrigatório do nível mínimo (sem a forma do passo). Com o pdticId, cada seção e cada campo
+/// dizem se estão marcados "não se aplica" naquele PDTIC.
 /// </summary>
 public class PeTrilhaResponse
 {
@@ -236,26 +238,6 @@ public class PeTrilhaResponse
     public bool NivelAtivo { get; set; } = true;
 
     public List<PeTrilhaEtapa> Etapas { get; set; } = new();
-}
-
-/// <summary>A forma de um passo no modo livre (F3): o nível cujas seções e campos valem para ele.</summary>
-public class PeTrilhaDetalhe
-{
-    public long NivelId { get; set; }
-
-    public string NivelNome { get; set; } = string.Empty;
-}
-
-/// <summary>Uma forma oferecida para o passo no modo livre (F3), com as seções e os campos visíveis nela.</summary>
-public class PeTrilhaOpcaoDetalhe
-{
-    public long NivelId { get; set; }
-
-    public string NivelNome { get; set; } = string.Empty;
-
-    public int Secoes { get; set; }
-
-    public int Campos { get; set; }
 }
 
 public class PeTrilhaEtapa
@@ -305,19 +287,6 @@ public class PeTrilhaPasso
 
     public bool AjustadoParaOrgao { get; set; }
 
-    // F3, modo livre: a forma em uso (o nível cujas seções e campos valem); nulo no modo definido
-    public PeTrilhaDetalhe? Detalhe { get; set; }
-
-    // F3: o órgão escolheu a forma (não é a forma padrão)
-    public bool DetalheEscolhido { get; set; }
-
-    // F3: as formas oferecidas, do nível mais baixo para o mais alto (vazia sem escolha ou no modo definido)
-    public List<PeTrilhaOpcaoDetalhe> OpcoesDetalhe { get; set; } = new();
-
-    // F3, só no servidor: o nível de cada forma (nível em que o passo está ligado → o mais baixo com a mesma forma)
-    [JsonIgnore]
-    public Dictionary<long, long> FormaPorNivel { get; set; } = new();
-
     public List<PeTrilhaSecao> Secoes { get; set; } = new();
 }
 
@@ -348,6 +317,12 @@ public class PeTrilhaSecao
     // conta por ela quantas seções o CSV do passo leva (uma: o CSV; mais de uma: o .zip)
     public bool NaPlanilha { get; set; }
 
+    // Desde 2026-12-03: a seção aceita o "não se aplica" no PDTIC (opcional para o órgão e não travada)
+    public bool AceitaNaoSeAplica => Situacao == "opcional" && !Travada;
+
+    // Desde 2026-12-03, só com o pdticId: a seção está marcada "não se aplica" no PDTIC
+    public bool NaoSeAplica { get; set; }
+
     public List<PeTrilhaCampo> Campos { get; set; } = new();
 }
 
@@ -369,7 +344,21 @@ public class PeTrilhaCampo
 
     public bool Principal { get; set; }
 
+    // Só no servidor: travado (ou principal de seção travada) e campo de uma seção do PDTIC
+    [JsonIgnore]
+    public bool Travado { get; set; }
+
+    [JsonIgnore]
+    public bool DoPdtic { get; set; }
+
     public string? Largura { get; set; }
+
+    // Desde 2026-12-03: o campo aceita o "não se aplica" no PDTIC (opcional para o órgão, não travado,
+    // não é o principal da seção nem calculado)
+    public bool AceitaNaoSeAplica => DoPdtic && !Obrigatorio && !Travado && !Principal && Tipo != "calculado";
+
+    // Desde 2026-12-03, só com o pdticId: o campo está marcado "não se aplica" no PDTIC
+    public bool NaoSeAplica { get; set; }
 
     // Só as opções ativas, na ordem
     public List<PeTrilhaOpcao> Opcoes { get; set; } = new();
@@ -698,12 +687,6 @@ public class PeModoNiveisDTO
 public class PeModoNiveisResponse
 {
     public string ModoNiveis { get; set; } = string.Empty;
-}
-
-/// <summary>PUT orgaos/{orgaoId}/passos/{passoId}/detalhe (F3): { NivelId } (nulo volta à forma padrão).</summary>
-public class PePassoDetalheDTO
-{
-    public long? NivelId { get; set; }
 }
 
 public class PeOrgaoNivelDTO
