@@ -258,7 +258,7 @@ public class DecProcessoPublico
     public string? Licitacao { get; set; }
     public string? Modalidade { get; set; }
     public string Objeto { get; set; } = string.Empty;
-    public decimal? ValorEstimado { get; set; }
+    // Sem o valor estimado, de propósito (pedido de 2026-12-04: o valor não é divulgado na página pública)
     public string? Relator { get; set; }
     public List<string> Tecnologias { get; set; } = new();
     public List<string> Temas { get; set; } = new();
