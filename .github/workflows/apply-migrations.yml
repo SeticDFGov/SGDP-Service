@@ -33,7 +33,10 @@ jobs:
     - name: Install EF Core tools
       run: |
         export PATH="$PATH:$HOME/.dotnet/tools"
-        dotnet tool install --global dotnet-ef || dotnet tool update --global dotnet-ef
+        # Versão fixa, a mesma do EF Core do projeto (Microsoft.EntityFrameworkCore.Design 8.0.13):
+        # sem versão, o update baixava a mais nova (dotnet-ef 11, só .NET 10), que não instala no
+        # .NET 8 do runner. --allow-downgrade volta de uma versão mais nova que já esteja instalada.
+        dotnet tool install --global dotnet-ef --version 8.0.13 || dotnet tool update --global dotnet-ef --version 8.0.13 --allow-downgrade
 
     - name: Build project
       working-directory: ./app
