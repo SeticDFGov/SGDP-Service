@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsTestProject>true</IsTestProject>
+    <RootNamespace>test.decisoes</RootNamespace>
+    <AssemblyName>test-decisoes</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Include="xunit" Version="2.6.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.5.3" />
+    <PackageReference Include="coverlet.collector" Version="6.0.2" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\app\demanda_service.csproj" />
+  </ItemGroup>
+
+  <!-- O taxonomia.js do índice antigo (cópia fiel): a carga inicial do vocabulário é conferida contra ele -->
+  <ItemGroup>
+    <None Include="Fixtures\taxonomia.js" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

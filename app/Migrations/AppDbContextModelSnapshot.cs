@@ -68,7 +68,7 @@ namespace demanda_service.Migrations
 
                     b.ToTable("acesso_modulo", null, t =>
                         {
-                            t.HasCheckConstraint("ck_acesso_modulo_modulo", "modulo IN ('demandas','pgia','contratacoes','planejamento','administracao')");
+                            t.HasCheckConstraint("ck_acesso_modulo_modulo", "modulo IN ('demandas','pgia','contratacoes','planejamento','decisoes','administracao')");
 
                             t.HasCheckConstraint("ck_acesso_modulo_origem", "origem IN ('sistema','keycloak')");
                         });
@@ -143,7 +143,7 @@ namespace demanda_service.Migrations
 
                     b.ToTable("pedido_acesso", null, t =>
                         {
-                            t.HasCheckConstraint("ck_pedido_acesso_modulo", "modulo IN ('demandas','pgia','contratacoes','planejamento')");
+                            t.HasCheckConstraint("ck_pedido_acesso_modulo", "modulo IN ('demandas','pgia','contratacoes','planejamento','decisoes')");
 
                             t.HasCheckConstraint("ck_pedido_acesso_situacao", "situacao IN ('pendente','aprovado','recusado')");
                         });
@@ -703,6 +703,479 @@ namespace demanda_service.Migrations
                             t.HasCheckConstraint("ck_ctr_risco_declarado_consequencia", "consequencia IN ('Desprezível','Menor','Moderada','Maior','Catastrófica')");
 
                             t.HasCheckConstraint("ck_ctr_risco_declarado_probabilidade", "probabilidade IN ('Improvável','Raro','Possível','Provável','Quase certo')");
+                        });
+                });
+
+            modelBuilder.Entity("Models.Decisoes.DecDocumento", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime>("AtualizadoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("atualizado_em");
+
+                    b.Property<DateTime?>("BloqueadoAte")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("bloqueado_ate");
+
+                    b.Property<Guid?>("BloqueioId")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid")
+                        .HasColumnName("bloqueio_id");
+
+                    b.Property<DateOnly?>("Data")
+                        .HasColumnType("date")
+                        .HasColumnName("data");
+
+                    b.Property<DateTime>("EnviadoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("enviado_em");
+
+                    b.Property<string>("EnviadoPor")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("enviado_por");
+
+                    b.Property<bool>("Importado")
+                        .HasColumnType("boolean")
+                        .HasColumnName("importado");
+
+                    b.Property<bool>("IndiciosConferidos")
+                        .HasColumnType("boolean")
+                        .HasColumnName("indicios_conferidos");
+
+                    b.Property<bool>("LeituraParcial")
+                        .HasColumnType("boolean")
+                        .HasColumnName("leitura_parcial");
+
+                    b.Property<DateTime?>("LidoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("lido_em");
+
+                    b.Property<string>("Mensagem")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("mensagem");
+
+                    b.Property<string>("ModeloIa")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("modelo_ia");
+
+                    b.Property<string>("NomeArquivo")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("character varying(255)")
+                        .HasColumnName("nome_arquivo");
+
+                    b.Property<string>("Numero")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("numero");
+
+                    b.Property<string>("NumeroProcessoTexto")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("numero_processo_texto");
+
+                    b.Property<string>("Pontos")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("pontos");
+
+                    b.Property<long?>("ProcessoId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("processo_id");
+
+                    b.Property<DateTime?>("ProximaTentativaEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("proxima_tentativa_em");
+
+                    b.Property<DateTime?>("PublicadoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("publicado_em");
+
+                    b.Property<string>("PublicadoPor")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("publicado_por");
+
+                    b.Property<string>("RespostaIa")
+                        .HasColumnType("text")
+                        .HasColumnName("resposta_ia");
+
+                    b.Property<string>("Resumo")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("resumo");
+
+                    b.Property<string>("Sessao")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("sessao");
+
+                    b.Property<string>("Sha256")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("sha256");
+
+                    b.Property<DateTime?>("SigiloLiberadoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("sigilo_liberado_em");
+
+                    b.Property<string>("SigiloLiberadoPor")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("sigilo_liberado_por");
+
+                    b.Property<string>("Situacao")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("situacao");
+
+                    b.Property<string>("Sugestao")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("sugestao");
+
+                    b.Property<long?>("TamanhoBytes")
+                        .HasColumnType("bigint")
+                        .HasColumnName("tamanho_bytes");
+
+                    b.Property<int>("Tentativas")
+                        .HasColumnType("integer")
+                        .HasColumnName("tentativas");
+
+                    b.Property<string>("TermosForaDoVocabulario")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("termos_fora_vocabulario");
+
+                    b.Property<long?>("TipoId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("tipo_id");
+
+                    b.Property<string>("TrechoSigilo")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("trecho_sigilo");
+
+                    b.Property<string>("Unidade")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("unidade");
+
+                    b.HasKey("Id")
+                        .HasName("pk_dec_documento");
+
+                    b.HasIndex("ProcessoId")
+                        .HasDatabaseName("ix_dec_documento_processo");
+
+                    b.HasIndex("ProcessoId", "NomeArquivo")
+                        .IsUnique()
+                        .HasDatabaseName("ux_dec_documento_processo_nome")
+                        .HasFilter("importado");
+
+                    b.HasIndex("Sha256")
+                        .IsUnique()
+                        .HasDatabaseName("ux_dec_documento_sha256")
+                        .HasFilter("sha256 IS NOT NULL");
+
+                    b.HasIndex("TipoId")
+                        .HasDatabaseName("ix_dec_documento_tipo");
+
+                    b.HasIndex("Situacao", "EnviadoEm")
+                        .HasDatabaseName("ix_dec_documento_situacao");
+
+                    b.ToTable("dec_documento", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_dec_documento_arquivo", "situacao = 'aguardando_pdf' OR (tamanho_bytes IS NOT NULL AND sha256 IS NOT NULL)");
+
+                            t.HasCheckConstraint("ck_dec_documento_situacao", "situacao IN ('recebido','lendo','aguardando_conferencia','retido_sigilo','sem_texto','falhou','publicado','despublicado','aguardando_pdf')");
+                        });
+                });
+
+            modelBuilder.Entity("Models.Decisoes.DecDocumentoArquivo", b =>
+                {
+                    b.Property<long>("DocumentoId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("documento_id");
+
+                    b.Property<byte[]>("Conteudo")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("conteudo");
+
+                    b.HasKey("DocumentoId")
+                        .HasName("pk_dec_documento_arquivo");
+
+                    b.ToTable("dec_documento_arquivo", (string)null);
+                });
+
+            modelBuilder.Entity("Models.Decisoes.DecDocumentoDesfecho", b =>
+                {
+                    b.Property<long>("DocumentoId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("documento_id");
+
+                    b.Property<long>("TermoId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("termo_id");
+
+                    b.Property<int>("Ordem")
+                        .HasColumnType("integer")
+                        .HasColumnName("ordem");
+
+                    b.HasKey("DocumentoId", "TermoId")
+                        .HasName("pk_dec_documento_desfecho");
+
+                    b.HasIndex("TermoId")
+                        .HasDatabaseName("ix_dec_documento_desfecho_termo");
+
+                    b.ToTable("dec_documento_desfecho", (string)null);
+                });
+
+            modelBuilder.Entity("Models.Decisoes.DecDocumentoTexto", b =>
+                {
+                    b.Property<long>("DocumentoId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("documento_id");
+
+                    b.Property<DateTime>("ExtraidoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("extraido_em");
+
+                    b.Property<string>("Texto")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("texto");
+
+                    b.HasKey("DocumentoId")
+                        .HasName("pk_dec_documento_texto");
+
+                    b.ToTable("dec_documento_texto", (string)null);
+                });
+
+            modelBuilder.Entity("Models.Decisoes.DecEnvioDiario", b =>
+                {
+                    b.Property<string>("Usuario")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("usuario");
+
+                    b.Property<DateOnly>("Dia")
+                        .HasColumnType("date")
+                        .HasColumnName("dia");
+
+                    b.Property<int>("Quantidade")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer")
+                        .HasColumnName("quantidade");
+
+                    b.HasKey("Usuario", "Dia")
+                        .HasName("pk_dec_envio_diario");
+
+                    b.ToTable("dec_envio_diario", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_dec_envio_diario_quantidade", "quantidade >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("Models.Decisoes.DecProcesso", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime>("AlteradoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("alterado_em");
+
+                    b.Property<string>("AlteradoPor")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("alterado_por");
+
+                    b.Property<DateTime>("CriadoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("criado_em");
+
+                    b.Property<string>("CriadoPor")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("criado_por");
+
+                    b.Property<long>("EmissorId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("emissor_id");
+
+                    b.Property<string>("Licitacao")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("licitacao");
+
+                    b.Property<string>("Modalidade")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("modalidade");
+
+                    b.Property<string>("Numero")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("numero");
+
+                    b.Property<string>("NumeroNormalizado")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("numero_normalizado");
+
+                    b.Property<string>("Objeto")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("objeto");
+
+                    b.Property<string>("OrgaoNome")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("orgao_nome");
+
+                    b.Property<string>("OrgaoSigla")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("orgao_sigla");
+
+                    b.Property<string>("Relator")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("relator");
+
+                    b.Property<string>("Situacao")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("situacao");
+
+                    b.Property<decimal?>("ValorEstimado")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("valor_estimado");
+
+                    b.HasKey("Id")
+                        .HasName("pk_dec_processo");
+
+                    b.HasIndex("EmissorId")
+                        .HasDatabaseName("ix_dec_processo_emissor");
+
+                    b.HasIndex("NumeroNormalizado")
+                        .IsUnique()
+                        .HasDatabaseName("ux_dec_processo_numero");
+
+                    b.ToTable("dec_processo", (string)null);
+                });
+
+            modelBuilder.Entity("Models.Decisoes.DecProcessoTermo", b =>
+                {
+                    b.Property<long>("ProcessoId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("processo_id");
+
+                    b.Property<long>("TermoId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("termo_id");
+
+                    b.Property<int>("Ordem")
+                        .HasColumnType("integer")
+                        .HasColumnName("ordem");
+
+                    b.HasKey("ProcessoId", "TermoId")
+                        .HasName("pk_dec_processo_termo");
+
+                    b.HasIndex("TermoId")
+                        .HasDatabaseName("ix_dec_processo_termo_termo");
+
+                    b.ToTable("dec_processo_termo", (string)null);
+                });
+
+            modelBuilder.Entity("Models.Decisoes.DecVocabulario", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<bool>("Ativo")
+                        .HasColumnType("boolean")
+                        .HasColumnName("ativo");
+
+                    b.Property<string>("Categoria")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("categoria");
+
+                    b.Property<bool?>("ContaComoSuspensao")
+                        .HasColumnType("boolean")
+                        .HasColumnName("conta_como_suspensao");
+
+                    b.Property<string>("Descricao")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("descricao");
+
+                    b.Property<string>("Lista")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("lista");
+
+                    b.Property<string>("Nome")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("nome");
+
+                    b.Property<string>("NomeNormalizado")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("nome_normalizado");
+
+                    b.Property<int>("Ordem")
+                        .HasColumnType("integer")
+                        .HasColumnName("ordem");
+
+                    b.HasKey("Id")
+                        .HasName("pk_dec_vocabulario");
+
+                    b.HasIndex("Lista", "NomeNormalizado")
+                        .IsUnique()
+                        .HasDatabaseName("ux_dec_vocabulario_nome");
+
+                    b.HasIndex("Lista", "Ordem")
+                        .HasDatabaseName("ix_dec_vocabulario_lista_ordem");
+
+                    b.ToTable("dec_vocabulario", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_dec_vocabulario_categoria", "categoria IS NULL OR categoria IN ('suspensao','favoravel','providencia','neutro')");
+
+                            t.HasCheckConstraint("ck_dec_vocabulario_desfecho", "(lista = 'desfechos' AND categoria IS NOT NULL AND conta_como_suspensao IS NOT NULL) OR (lista <> 'desfechos' AND categoria IS NULL AND conta_como_suspensao IS NULL)");
+
+                            t.HasCheckConstraint("ck_dec_vocabulario_lista", "lista IN ('tecnologias','temas','tipos','desfechos','emissores')");
                         });
                 });
 
@@ -6412,6 +6885,95 @@ namespace demanda_service.Migrations
                     b.Navigation("Processo");
                 });
 
+            modelBuilder.Entity("Models.Decisoes.DecDocumento", b =>
+                {
+                    b.HasOne("Models.Decisoes.DecProcesso", "Processo")
+                        .WithMany()
+                        .HasForeignKey("ProcessoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_dec_documento_processo");
+
+                    b.HasOne("Models.Decisoes.DecVocabulario", "Tipo")
+                        .WithMany()
+                        .HasForeignKey("TipoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_dec_documento_tipo");
+
+                    b.Navigation("Processo");
+
+                    b.Navigation("Tipo");
+                });
+
+            modelBuilder.Entity("Models.Decisoes.DecDocumentoArquivo", b =>
+                {
+                    b.HasOne("Models.Decisoes.DecDocumento", null)
+                        .WithOne()
+                        .HasForeignKey("Models.Decisoes.DecDocumentoArquivo", "DocumentoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_dec_documento_arquivo_documento");
+                });
+
+            modelBuilder.Entity("Models.Decisoes.DecDocumentoDesfecho", b =>
+                {
+                    b.HasOne("Models.Decisoes.DecDocumento", null)
+                        .WithMany("Desfechos")
+                        .HasForeignKey("DocumentoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_dec_documento_desfecho_documento");
+
+                    b.HasOne("Models.Decisoes.DecVocabulario", "Termo")
+                        .WithMany()
+                        .HasForeignKey("TermoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_dec_documento_desfecho_termo");
+
+                    b.Navigation("Termo");
+                });
+
+            modelBuilder.Entity("Models.Decisoes.DecDocumentoTexto", b =>
+                {
+                    b.HasOne("Models.Decisoes.DecDocumento", null)
+                        .WithOne()
+                        .HasForeignKey("Models.Decisoes.DecDocumentoTexto", "DocumentoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_dec_documento_texto_documento");
+                });
+
+            modelBuilder.Entity("Models.Decisoes.DecProcesso", b =>
+                {
+                    b.HasOne("Models.Decisoes.DecVocabulario", "Emissor")
+                        .WithMany()
+                        .HasForeignKey("EmissorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_dec_processo_emissor");
+
+                    b.Navigation("Emissor");
+                });
+
+            modelBuilder.Entity("Models.Decisoes.DecProcessoTermo", b =>
+                {
+                    b.HasOne("Models.Decisoes.DecProcesso", null)
+                        .WithMany("Termos")
+                        .HasForeignKey("ProcessoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_dec_processo_termo_processo");
+
+                    b.HasOne("Models.Decisoes.DecVocabulario", "Termo")
+                        .WithMany()
+                        .HasForeignKey("TermoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_dec_processo_termo_termo");
+
+                    b.Navigation("Termo");
+                });
+
             modelBuilder.Entity("Models.Demanda", b =>
                 {
                     b.HasOne("Models.AreaDemandante", "AREA_DEMANDANTE")
@@ -7655,6 +8217,16 @@ namespace demanda_service.Migrations
                     b.Navigation("Manifestacoes");
 
                     b.Navigation("RiscosDeclarados");
+                });
+
+            modelBuilder.Entity("Models.Decisoes.DecDocumento", b =>
+                {
+                    b.Navigation("Desfechos");
+                });
+
+            modelBuilder.Entity("Models.Decisoes.DecProcesso", b =>
+                {
+                    b.Navigation("Termos");
                 });
 
             modelBuilder.Entity("Models.Demanda", b =>

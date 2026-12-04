@@ -183,6 +183,24 @@ builder.Services.AddScoped<IPeInadimplenciaService, service.Planejamento.PeInadi
 builder.Services.AddScoped<service.Planejamento.PeCarregadorModelo>();
 builder.Services.AddHostedService<service.Planejamento.PeCarregadorModeloHostedService>();
 
+// Decisões e orientações de TIC: serviços, cliente da IA (HttpClient nomeado, sem SDK; o
+// tempo limite é o Decisoes:Ia:TempoLimiteSegundos, aplicado no próprio cliente) e a fila de
+// leitura em segundo plano. A chave da IA vem do Secret (Decisoes__Ia__Chave), nunca de arquivo
+builder.Services.Configure<service.Decisoes.DecOpcoes>(builder.Configuration.GetSection(service.Decisoes.DecOpcoes.Secao));
+builder.Services.AddHttpClient(service.Decisoes.DecIaCliente.NomeHttpClient, c => c.Timeout = Timeout.InfiniteTimeSpan);
+builder.Services.AddSingleton<service.Decisoes.IDecIaCliente, service.Decisoes.DecIaCliente>();
+builder.Services.AddSingleton<service.Decisoes.IDecExtratorPdf, service.Decisoes.DecExtratorPdf>();
+builder.Services.AddSingleton<service.Decisoes.DecLimiteDownloads>();
+// Erros de binding e de modelo nos controllers do módulo como { Code, Message } (só nele)
+builder.Services.PostConfigure<Microsoft.AspNetCore.Mvc.ApiBehaviorOptions>(Controllers.Decisoes.DecErrosModelo.Configurar);
+builder.Services.AddScoped<service.Decisoes.DecVocabularioService>();
+builder.Services.AddScoped<service.Decisoes.DecProcessoService>();
+builder.Services.AddScoped<service.Decisoes.DecDocumentoService>();
+builder.Services.AddScoped<service.Decisoes.DecPublicoService>();
+builder.Services.AddScoped<service.Decisoes.DecImportacaoService>();
+builder.Services.AddScoped<service.Decisoes.DecFilaProcessador>();
+builder.Services.AddHostedService<service.Decisoes.DecFilaHostedService>();
+
 builder.Services.AddScoped<HttpClient>();
 
 builder.Services.AddEndpointsApiExplorer();
@@ -338,7 +356,7 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
 builder.Services.AddAuthorization(ModulosSgdp.AdicionarPoliticas);
 
 // Políticas usadas SÓ pelas superfícies anônimas ([EnableRateLimiting] no
-// PgiaPublicoController e no CtrPublicoController); nenhum endpoint autenticado passa
+// PgiaPublicoController, no CtrPublicoController e no DecPublicoController); nenhum endpoint autenticado passa
 // pelo limitador. Atrás do proxy o IP real vem no X-Forwarded-For (espoofável: é
 // atrito contra abuso, não fronteira de segurança; a credencial real é a entropia do protocolo).
 static string IpDoCliente(HttpContext httpContext)
@@ -361,6 +379,15 @@ builder.Services.AddRateLimiter(options =>
     // Painel público da Supervisão Contínua: uma requisição por visita, mas a página é
     // incorporada em sites dos órgãos, com muitos visitantes atrás do mesmo IP da rede do GDF
     options.AddPolicy(Controllers.Contratacoes.CtrPublicoController.PoliticaLimite, httpContext =>
+        RateLimitPartition.GetFixedWindowLimiter(IpDoCliente(httpContext), _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = 120,
+            Window = TimeSpan.FromMinutes(1),
+            QueueLimit = 0
+        }));
+
+    // Página pública do módulo Decisões (acervo e PDFs): 120 por minuto por IP
+    options.AddPolicy(Controllers.Decisoes.DecPublicoController.PoliticaLimite, httpContext =>
         RateLimitPartition.GetFixedWindowLimiter(IpDoCliente(httpContext), _ => new FixedWindowRateLimiterOptions
         {
             PermitLimit = 120,

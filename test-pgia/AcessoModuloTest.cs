@@ -472,6 +472,10 @@ public class AcessoModuloTest : PgiaTestBase
             [typeof(PeAcompanhamentoController)] = ModulosSgdp.PoliticaPlanejamento,
             [typeof(PePaineisController)] = ModulosSgdp.PoliticaPlanejamento,
             [typeof(PeInadimplenciasController)] = ModulosSgdp.PoliticaPlanejamento,
+            [typeof(Controllers.Decisoes.DecDocumentosController)] = ModulosSgdp.PoliticaDecisoes,
+            [typeof(Controllers.Decisoes.DecProcessosController)] = ModulosSgdp.PoliticaDecisoes,
+            [typeof(Controllers.Decisoes.DecVocabularioController)] = ModulosSgdp.PoliticaDecisoes,
+            [typeof(Controllers.Decisoes.DecImportacaoController)] = "role:admin",
             [typeof(PgiaAdminController)] = "role:admin",
             [typeof(CtrAdminController)] = "role:admin",
             [typeof(AcessoController)] = "role:admin",
@@ -481,7 +485,9 @@ public class AcessoModuloTest : PgiaTestBase
             [typeof(AuthLocalController)] = "modo-local",
             [typeof(PgiaPublicoController)] = "publico",
             // Painel público da Supervisão Contínua: só as contratações assinadas, com os campos abertos
-            [typeof(CtrPublicoController)] = "publico"
+            [typeof(CtrPublicoController)] = "publico",
+            // Página pública do módulo Decisões (acervo publicado e PDFs publicados)
+            [typeof(Controllers.Decisoes.DecPublicoController)] = "publico"
         };
 
         var controllers = typeof(AcessoController).Assembly.GetTypes()
@@ -640,6 +646,38 @@ public class AcessoModuloTest : PgiaTestBase
 
     private List<PePapelUsuarioHistorico> HistoricoPlanejamentoDe(User user) =>
         Context.PePapeisUsuarioHistorico.AsNoTracking().Where(h => h.UserId == user.Id).OrderBy(h => h.Id).ToList();
+
+    // ── Decisões e orientações de TIC (2026-12-03) ──
+
+    [Fact]
+    public void Decisoes_EhConcedidoELiberavel_EAdminTem()
+    {
+        Assert.Contains(ModulosSgdp.Decisoes, ModulosSgdp.Todos);
+        Assert.Contains(ModulosSgdp.Decisoes, ModulosSgdp.Concedidos);
+        Assert.Contains(ModulosSgdp.Decisoes, ModulosSgdp.Liberaveis);
+        Assert.Equal("modulo:decisoes", ModulosSgdp.PoliticaDecisoes);
+        Assert.Equal(new[] { ModulosSgdp.Decisoes },
+            AcessoModuloService.CalcularModulos(false, false, false, null, null, new[] { ModulosSgdp.Decisoes }));
+        Assert.Contains(ModulosSgdp.Decisoes,
+            AcessoModuloService.CalcularModulos(true, false, false, null, null, Array.Empty<string>()));
+        Assert.DoesNotContain(ModulosSgdp.Decisoes,
+            AcessoModuloService.CalcularModulos(false, true, true, PapeisPgia.Sgdi, PapeisContratacoes.Analise, Array.Empty<string>()));
+    }
+
+    [Fact]
+    public async Task DefinirAcessos_Decisoes_LigaNuloNaoMexeEDesliga()
+    {
+        var ligado = await _service.DefinirAcessosAsync(UserSemPapel.Id, new AcessoUsuarioUpdateDTO { Decisoes = true }, Autor);
+        Assert.Equal(new[] { ModulosSgdp.Decisoes }, ligado.Modulos);
+        Assert.Contains(AcessosDe(UserSemPapel), a => a.Modulo == ModulosSgdp.Decisoes && a.ConcedidoPor == Autor);
+
+        // Front antigo, sem o campo: não tira
+        var mantido = await _service.DefinirAcessosAsync(UserSemPapel.Id, new AcessoUsuarioUpdateDTO { Demandas = true }, Autor);
+        Assert.Equal(new[] { ModulosSgdp.Demandas, ModulosSgdp.Decisoes }, mantido.Modulos);
+
+        var desligado = await _service.DefinirAcessosAsync(UserSemPapel.Id, new AcessoUsuarioUpdateDTO { Demandas = true, Decisoes = false }, Autor);
+        Assert.Equal(new[] { ModulosSgdp.Demandas }, desligado.Modulos);
+    }
 
     [Fact]
     public void Planejamento_VemDaConcessao_ESomaComAsOutrasFontes()

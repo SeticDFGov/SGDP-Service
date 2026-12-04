@@ -214,6 +214,19 @@ public class PedidoAcessoTest : PgiaTestBase
     }
 
     [Fact]
+    public async Task Admin_AprovaDecisoes_GravaAConcessao_ESgdiNaoDecide()
+    {
+        var pedido = await Pedir(ModulosSgdp.Decisoes, "Vou conferir as decisões do TCDF");
+        Assert.Equal(ErrorCode.PedidoAcessoForaDoEscopo,
+            await CodigoDoErro(async () => await _service.AprovarAsync(pedido.Id, new PedidoAcessoAprovarDTO(), await Sgdi())));
+
+        await _service.AprovarAsync(pedido.Id, new PedidoAcessoAprovarDTO(), await Admin());
+
+        Assert.Contains(ConcessoesDe(UserSemPapel), a => a.Modulo == ModulosSgdp.Decisoes);
+        Assert.Equal(new[] { ModulosSgdp.Decisoes }, await _acessos.ModulosDoPrincipalAsync(Solicitante));
+    }
+
+    [Fact]
     public async Task Admin_AprovaContratacoes_GravaOPapelDoModulo()
     {
         var pedido = await Pedir(ModulosSgdp.Contratacoes);

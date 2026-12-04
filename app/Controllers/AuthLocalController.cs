@@ -86,7 +86,7 @@ public class AuthLocalController : ControllerBase
         public string? PapelContratacoes { get; set; }
 
         // Módulos concedidos no sistema (ModulosSgdp.Concedidos: demandas, pgia,
-        // planejamento), como a tela de gestão de acessos faria. Ausente/null não mexe
+        // planejamento, decisoes), como a tela de gestão de acessos faria. Ausente/null não mexe
         // nas concessões atuais. "planejamento" sem PapelPlanejamento só vale para quem
         // já tem papel no módulo (o acesso anda junto com o papel).
         public List<string>? ConcederModulos { get; set; }
@@ -121,7 +121,7 @@ public class AuthLocalController : ControllerBase
             return BadRequest("Papel de supervisão contínua das contratações inválido (use ctr_analise ou deixe vazio).");
 
         if (request.ConcederModulos != null && request.ConcederModulos.Any(m => !ModulosSgdp.Concedidos.Contains(m)))
-            return BadRequest("Módulo concedível inválido (use demandas, pgia ou planejamento).");
+            return BadRequest("Módulo concedível inválido (use demandas, pgia, planejamento ou decisoes).");
 
         if (request.PapelPlanejamento != null && !PapeisPlanejamento.EhValido(request.PapelPlanejamento))
             return BadRequest("Papel na Governança Estratégica inválido (pe_admin, pe_sgdi, pe_cgtic, pe_orgao ou pe_orgao_consulta).");
