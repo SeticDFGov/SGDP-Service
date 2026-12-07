@@ -93,6 +93,20 @@ public class DecPublicoTest : DecTestBase
     }
 
     [Fact]
+    public async Task NaoPublicaOValorEstimado_MesmoGravado()
+    {
+        var p = await ProcessoAsync();
+        Context.DecProcessos.Single(x => x.Id == p).ValorEstimado = 14_850_000.50m;
+        Context.SaveChanges();
+        Context.ChangeTracker.Clear();
+        await PublicarAsync(p, "a.pdf", new DateOnly(2026, 1, 1));
+        var json = JsonSerializer.Serialize(await Publico().AcervoAsync());
+        Assert.DoesNotContain("ValorEstimado", json);
+        Assert.DoesNotContain("14850000", json);
+        Assert.Null(typeof(DecProcessoPublico).GetProperty("ValorEstimado"));
+    }
+
+    [Fact]
     public async Task Pdf_SoDoPublicado_EDespublicarTiraNaHora()
     {
         var p = await ProcessoAsync();
