@@ -128,7 +128,83 @@ public class DecImportacaoTest : DecTestBase
         Assert.Equal(new[] { "parecer.pdf" }, await Importacao().PendentesAsync());
 
         var acervo = await Publico().AcervoAsync();
-        Assert.Single(acervo.Processos);
-        Assert.Single(acervo.Processos[0].Documentos);
+        Assert.Equal("Decisão nº 1/2026", Assert.Single(acervo.Decisoes).Decisao);
+    }
+
+    private const string AcervoComDetalhe = """
+        window.ACERVO = { "processos": [ {
+          "processo": "00600-00006975/2026-11-e", "emissor": "TCDF", "orgao_sigla": "DETRAN/DF", "objeto": "Monitoramento de tráfego.",
+          "documentos": [
+            {"arquivo": "decisao.pdf", "tipo": "Decisão", "numero": "Decisão nº 1/2026", "data": "2026-06-27",
+             "resumo": "Suspende o pregão.",
+             "detalhe": {"contexto": "O certame.", "analise_tecnica": null, "relatorio_voto": "O relator.", "decisao_final": "Suspensão.",
+                         "determinacoes": ["Refazer o ETP"], "licoes": ["Planeje", "Pesquise"]}}
+          ]
+        }, {
+          "processo": "00060-00454657/2023-74", "emissor": "PGDF", "orgao_sigla": "PGDF", "objeto": "Parecer referencial.",
+          "documentos": [
+            {"arquivo": "parecer.pdf", "tipo": "Decisão", "numero": null, "data": "",
+             "resumo": "Orienta.",
+             "detalhe": {"contexto": "x", "determinacoes": ["1","2","3","4","5","6","7","8","9"], "licoes": []}}
+          ]
+        } ] };
+        """;
+
+    [Fact]
+    public async Task Acervo_DocumentoNovo_ComDetalhe_ESemDataVazia()
+    {
+        var r = await Importacao().ImportarAcervoAsync(AcervoComDetalhe, null, Email);
+        Assert.Equal(2, r.DocumentosCriados);
+        Assert.Contains(r.Avisos, a => a.Contains("parecer.pdf") && a.Contains("detalhe foi ignorado"));
+        Assert.DoesNotContain(r.Avisos, a => a.Contains("data"));
+
+        var d = Context.DecDocumentos.AsNoTracking().Single(x => x.NomeArquivo == "decisao.pdf");
+        var detalhe = DecDetalheRegras.Ler(d.Detalhe)!;
+        Assert.Equal("O certame.", detalhe.Contexto);
+        Assert.Null(detalhe.AnaliseTecnica);
+        Assert.Equal(new[] { "Planeje", "Pesquise" }, detalhe.Licoes);
+        Assert.Null(Context.DecDocumentos.AsNoTracking().Single(x => x.NomeArquivo == "parecer.pdf").Detalhe);
+    }
+
+    [Fact]
+    public async Task Acervo_SemAtualizarExistentes_NaoMexeNoQueJaExiste()
+    {
+        await Importacao().ImportarAcervoAsync(AcervoJs, ForaDoIndice, Email);
+        Context.ChangeTracker.Clear();
+
+        var r = await Importacao().ImportarAcervoAsync(AcervoComDetalhe, null, Email);
+        Assert.Equal(0, r.DocumentosAtualizados);
+        var d = Context.DecDocumentos.AsNoTracking().Single(x => x.NomeArquivo == "decisao.pdf");
+        Assert.Equal("Suspende.", d.Resumo);
+        Assert.Null(d.Detalhe);
+    }
+
+    [Fact]
+    public async Task Acervo_AtualizarExistentes_TrocaResumoDataEDetalhe_SoNoQueMudou()
+    {
+        await Importacao().ImportarAcervoAsync(AcervoJs, ForaDoIndice, Email);
+        Context.ChangeTracker.Clear();
+        var antes = Context.DecDocumentos.AsNoTracking().Single(x => x.NomeArquivo == "decisao.pdf");
+
+        var r = await Importacao().ImportarAcervoAsync(AcervoComDetalhe, null, Email, atualizarExistentes: true);
+        Assert.Equal(1, r.DocumentosAtualizados);
+        Assert.Equal(0, r.DocumentosCriados);
+        // parecer.pdf: mesmo resumo, data vazia e detalhe recusado: nada muda
+        Assert.Equal(1, r.DocumentosExistentes);
+
+        var d = Context.DecDocumentos.Include(x => x.Desfechos).AsNoTracking().Single(x => x.NomeArquivo == "decisao.pdf");
+        Assert.Equal("Suspende o pregão.", d.Resumo);
+        Assert.Equal(new DateOnly(2026, 6, 27), d.Data);
+        Assert.Equal("Suspensão.", DecDetalheRegras.Ler(d.Detalhe)!.DecisaoFinal);
+        // O resto do documento fica como estava
+        Assert.Equal(antes.Numero, d.Numero);
+        Assert.Equal(antes.Pontos, d.Pontos);
+        Assert.Equal(DesfSuspensao, Assert.Single(d.Desfechos).TermoId);
+        Assert.Equal(new DateOnly(2024, 1, 10), Context.DecDocumentos.AsNoTracking().Single(x => x.NomeArquivo == "parecer.pdf").Data);
+
+        Context.ChangeTracker.Clear();
+        var segunda = await Importacao().ImportarAcervoAsync(AcervoComDetalhe, null, Email, atualizarExistentes: true);
+        Assert.Equal(0, segunda.DocumentosAtualizados);
+        Assert.Equal(2, segunda.DocumentosExistentes);
     }
 }

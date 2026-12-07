@@ -115,6 +115,8 @@ public class DecDocumento
     // jsonb: string[]
     public string Pontos { get; set; } = "[]";
     public List<DecDocumentoDesfecho> Desfechos { get; set; } = new();
+    // jsonb: DecDetalhe (o resumo detalhado da página pública; nulo sem ele)
+    public string? Detalhe { get; set; }
 
     // ── Leitura pela IA ──
     // jsonb: SugestaoIa validada (nulo sem leitura)

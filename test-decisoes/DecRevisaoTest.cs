@@ -23,7 +23,7 @@ namespace test.decisoes;
 
 /// <summary>
 /// Correções da revisão do back-end (2026-12-03): ajuste do processo só ao publicar, PDF por
-/// stream com ETag e limite de concorrência, envio lendo um arquivo por vez e só com vaga,
+/// stream (o público saiu em 2026-12-07), envio lendo um arquivo por vez e só com vaga,
 /// tetos da extração, barreira normalizada e no nome do arquivo, desfecho desativado na
 /// página pública, importado sem tipo e data, erros de banco e de modelo com corpo.
 /// </summary>
@@ -67,18 +67,7 @@ public class DecRevisaoTest : DecTestBase
         Assert.Null(c.DecProcessos.Single(p => p.Id == processo).Situacao);
     }
 
-    // ── 2. PDF por stream, ETag, cache e limite de concorrência ──
-
-    private DecPublicoController PublicoController(DecLimiteDownloads downloads, string? seNaoBater = null)
-    {
-        var http = new DefaultHttpContext();
-        http.Response.Body = new MemoryStream();
-        if (seNaoBater != null) http.Request.Headers.IfNoneMatch = seNaoBater;
-        return new DecPublicoController(Publico(), Documentos(), downloads)
-        {
-            ControllerContext = new ControllerContext { HttpContext = http }
-        };
-    }
+    // ── 2. PDF da conferência por stream ──
 
     private async Task<long> PublicadoAsync(string nome = "Decisão nº 1.pdf")
     {
@@ -87,65 +76,6 @@ public class DecRevisaoTest : DecTestBase
         await Documentos().SalvarAsync(id, FormCompleto(processo), Email, publicar: true);
         Context.ChangeTracker.Clear();
         return id;
-    }
-
-    [Fact]
-    public async Task PdfPublico_PorStream_ComETagCacheCurtoEAnexo()
-    {
-        var id = await PublicadoAsync();
-        using var downloads = new DecLimiteDownloads(8, 16);
-        var controller = PublicoController(downloads);
-
-        var resultado = await controller.Pdf(id);
-        Assert.IsType<EmptyResult>(resultado);
-        var resposta = controller.HttpContext.Response;
-        var corpo = ((MemoryStream)resposta.Body).ToArray();
-        Assert.StartsWith("%PDF", Encoding.ASCII.GetString(corpo));
-        Assert.Equal(corpo.Length, resposta.ContentLength);
-        Assert.Equal("application/pdf", resposta.ContentType);
-        Assert.Equal("public, max-age=300", resposta.Headers.CacheControl.ToString());
-        Assert.Equal("nosniff", resposta.Headers.XContentTypeOptions.ToString());
-        Assert.Equal($"\"{DecDocumentoService.Sha256(corpo)}\"", resposta.Headers.ETag.ToString());
-        Assert.StartsWith("attachment", resposta.Headers.ContentDisposition.ToString());
-        Assert.Contains("filename*=UTF-8''Decis%C3%A3o", resposta.Headers.ContentDisposition.ToString());
-    }
-
-    [Fact]
-    public async Task PdfPublico_ComOMesmoETag_Devolve304SemCorpo()
-    {
-        var id = await PublicadoAsync();
-        var sha = Doc(id).Sha256;
-        using var downloads = new DecLimiteDownloads(8, 16);
-        var controller = PublicoController(downloads, $"\"{sha}\"");
-
-        var resultado = await controller.Pdf(id);
-        Assert.Equal(304, Assert.IsType<StatusCodeResult>(resultado).StatusCode);
-        Assert.Equal(0, controller.HttpContext.Response.Body.Length);
-        Assert.Equal($"\"{sha}\"", controller.HttpContext.Response.Headers.ETag.ToString());
-    }
-
-    [Fact]
-    public async Task PdfPublico_SemVagaNemNaFila_Devolve429ComCorpo()
-    {
-        var id = await PublicadoAsync();
-        using var downloads = new DecLimiteDownloads(1, 0);
-        using var ocupada = await downloads.EntrarAsync(default);
-        Assert.True(ocupada.IsAcquired);
-
-        var resultado = (ObjectResult)await PublicoController(downloads).Pdf(id);
-        Assert.Equal(429, resultado.StatusCode);
-        Assert.Contains("\"Code\":" + (int)ErrorCode.DecMuitosDownloads, JsonSerializer.Serialize(resultado.Value));
-    }
-
-    [Fact]
-    public async Task PdfPublico_NaoPublicado_404SemOsCabecalhosDoPdf()
-    {
-        var id = Semear(DecDominios.Situacao.AguardandoConferencia);
-        using var downloads = new DecLimiteDownloads(8, 16);
-        var controller = PublicoController(downloads);
-        var resultado = (ObjectResult)await controller.Pdf(id);
-        Assert.Equal(404, resultado.StatusCode);
-        Assert.False(controller.HttpContext.Response.Headers.ContainsKey("Content-Disposition"));
     }
 
     [Fact]
@@ -160,19 +90,6 @@ public class DecRevisaoTest : DecTestBase
         Assert.Equal("no-store", http.Response.Headers.CacheControl.ToString());
         Assert.StartsWith("inline", http.Response.Headers.ContentDisposition.ToString());
         Assert.True(http.Response.Body.Length > 0);
-    }
-
-    [Fact]
-    public async Task LimiteDeDownloads_VemDaConfiguracao()
-    {
-        var opcoes = new DecOpcoes();
-        Assert.Equal(8, opcoes.Publico.DownloadsSimultaneos);
-        Assert.Equal(16, opcoes.Publico.FilaDownloads);
-        using var limite = new DecLimiteDownloads(Options.Create(opcoes));
-        var vagas = new List<System.Threading.RateLimiting.RateLimitLease>();
-        for (var i = 0; i < 8; i++) vagas.Add(await limite.EntrarAsync(default));
-        Assert.All(vagas, v => Assert.True(v.IsAcquired));
-        foreach (var v in vagas) v.Dispose();
     }
 
     // ── 3. Envio: limite antes de ler, um arquivo por vez, teto do corpo ──
@@ -348,7 +265,7 @@ public class DecRevisaoTest : DecTestBase
         Assert.All(acervo.Vocabulario.Desfechos.SkipLast(1), x => Assert.True(x.Ativo));
         Assert.Equal("Suspensão cautelar", acervo.Vocabulario.Desfechos[^1].Nome);
         Assert.DoesNotContain(acervo.Vocabulario.Desfechos, d => d.Nome == "Antigo sem uso");
-        Assert.Contains("Suspensão cautelar", acervo.Processos.Single().Documentos.Single(d => d.Id == id).Desfechos);
+        Assert.Contains(acervo.Decisoes, d => d.Id == id);
         Assert.True(naoUsado > 0);
     }
 

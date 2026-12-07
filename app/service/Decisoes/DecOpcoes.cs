@@ -16,8 +16,6 @@ public sealed class DecOpcoes
     public DecOpcoesEnvio Envio { get; set; } = new();
 
     public DecOpcoesExtracao Extracao { get; set; } = new();
-
-    public DecOpcoesPublico Publico { get; set; } = new();
 }
 
 public sealed class DecOpcoesIa
@@ -66,13 +64,4 @@ public sealed class DecOpcoesExtracao
 
     // PDF com mais páginas que isto não é lido (vai a "falhou" de vez)
     public int MaxPaginas { get; set; } = 1000;
-}
-
-public sealed class DecOpcoesPublico
-{
-    // PDFs da página pública saindo ao mesmo tempo (todas as pessoas juntas)
-    public int DownloadsSimultaneos { get; set; } = 8;
-
-    // Pedidos que esperam vaga; acima disso, 429
-    public int FilaDownloads { get; set; } = 16;
 }

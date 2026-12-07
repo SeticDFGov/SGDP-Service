@@ -732,6 +732,10 @@ namespace demanda_service.Migrations
                         .HasColumnType("date")
                         .HasColumnName("data");
 
+                    b.Property<string>("Detalhe")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("detalhe");
+
                     b.Property<DateTime>("EnviadoEm")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("enviado_em");
@@ -877,11 +881,6 @@ namespace demanda_service.Migrations
                     b.HasIndex("ProcessoId")
                         .HasDatabaseName("ix_dec_documento_processo");
 
-                    b.HasIndex("ProcessoId", "NomeArquivo")
-                        .IsUnique()
-                        .HasDatabaseName("ux_dec_documento_processo_nome")
-                        .HasFilter("importado");
-
                     b.HasIndex("Sha256")
                         .IsUnique()
                         .HasDatabaseName("ux_dec_documento_sha256")
@@ -889,6 +888,11 @@ namespace demanda_service.Migrations
 
                     b.HasIndex("TipoId")
                         .HasDatabaseName("ix_dec_documento_tipo");
+
+                    b.HasIndex("ProcessoId", "NomeArquivo")
+                        .IsUnique()
+                        .HasDatabaseName("ux_dec_documento_processo_nome")
+                        .HasFilter("importado");
 
                     b.HasIndex("Situacao", "EnviadoEm")
                         .HasDatabaseName("ix_dec_documento_situacao");

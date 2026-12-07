@@ -190,7 +190,6 @@ builder.Services.Configure<service.Decisoes.DecOpcoes>(builder.Configuration.Get
 builder.Services.AddHttpClient(service.Decisoes.DecIaCliente.NomeHttpClient, c => c.Timeout = Timeout.InfiniteTimeSpan);
 builder.Services.AddSingleton<service.Decisoes.IDecIaCliente, service.Decisoes.DecIaCliente>();
 builder.Services.AddSingleton<service.Decisoes.IDecExtratorPdf, service.Decisoes.DecExtratorPdf>();
-builder.Services.AddSingleton<service.Decisoes.DecLimiteDownloads>();
 // Erros de binding e de modelo nos controllers do módulo como { Code, Message } (só nele)
 builder.Services.PostConfigure<Microsoft.AspNetCore.Mvc.ApiBehaviorOptions>(Controllers.Decisoes.DecErrosModelo.Configurar);
 builder.Services.AddScoped<service.Decisoes.DecVocabularioService>();

@@ -71,7 +71,13 @@ public class DecImportacaoService
         return nomes;
     }
 
-    public async Task<DecImportacaoAcervoResultado> ImportarAcervoAsync(string acervo, string? foraDoIndice, string email)
+    /// <summary>
+    /// Cria o que falta. Com <paramref name="atualizarExistentes"/>, o documento que já existe
+    /// (mesmo processo e nome de arquivo) recebe do arquivo o resumo, o detalhe e a data, quando o
+    /// arquivo os traz e eles mudaram; o resto do documento e o processo não mudam.
+    /// </summary>
+    public async Task<DecImportacaoAcervoResultado> ImportarAcervoAsync(string acervo, string? foraDoIndice, string email,
+        bool atualizarExistentes = false)
     {
         var ignorar = LerForaDoIndice(foraDoIndice);
         using var doc = LerAcervo(acervo);
@@ -177,16 +183,28 @@ public class DecImportacaoService
                 }
                 var nome = DecTexto.SanearNomeArquivo(arquivo);
                 var processoId = processo.Id;
-                if (await _context.DecDocumentos.AnyAsync(x => x.ProcessoId == processoId && x.NomeArquivo == nome))
-                {
-                    r.DocumentosExistentes++;
-                    continue;
-                }
-
                 var dc = $"{contexto}, \"{nome}\"";
                 var data = Texto(d, "data");
                 DateOnly? dataLida = DateOnly.TryParseExact(data, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var dt) ? dt : null;
-                if (data != null && dataLida == null) r.Avisos.Add($"{dc}: data \"{data}\" inválida, ficou em branco.");
+                var detalhe = Detalhe(d, r, dc);
+
+                var existente = await _context.DecDocumentos.FirstOrDefaultAsync(x => x.ProcessoId == processoId && x.NomeArquivo == nome);
+                if (existente != null)
+                {
+                    if (atualizarExistentes && Atualizar(existente, Texto(d, "resumo"), dataLida, detalhe))
+                    {
+                        existente.AtualizadoEm = agora;
+                        await _context.SaveChangesAsync();
+                        r.DocumentosAtualizados++;
+                    }
+                    else
+                    {
+                        r.DocumentosExistentes++;
+                    }
+                    continue;
+                }
+
+                if (!string.IsNullOrWhiteSpace(data) && dataLida == null) r.Avisos.Add($"{dc}: data \"{data}\" inválida, ficou em branco.");
 
                 var documento = new DecDocumento
                 {
@@ -201,6 +219,7 @@ public class DecImportacaoService
                     Resumo = DecTexto.Aparar(Texto(d, "resumo"), DecDocumentoService.TamanhoResumo),
                     Pontos = DecMapa.Lista(Lista(d, "pontos").Select(x => DecTexto.Aparar(x, DecDocumentoService.TamanhoPonto))
                         .Where(x => x != null).Select(x => x!).Take(DecLeituraIa.MaxPontos)),
+                    Detalhe = DecDetalheRegras.Gravar(detalhe),
                     Mensagem = "Importado do índice antigo. Falta o PDF.",
                     Importado = true,
                     EnviadoPor = email,
@@ -299,6 +318,56 @@ public class DecImportacaoService
             ? $"Publicado. Outros {esperados.Count - 1} documentos esperam um arquivo com o mesmo nome."
             : "Publicado.";
         return r;
+    }
+
+    /// <summary>Aplica ao documento existente o resumo, a data e o detalhe do arquivo; diz se algo mudou.</summary>
+    private static bool Atualizar(DecDocumento documento, string? resumo, DateOnly? data, DecDetalhe? detalhe)
+    {
+        var mudou = false;
+        var novoResumo = DecTexto.Aparar(resumo, DecDocumentoService.TamanhoResumo);
+        if (novoResumo != null && novoResumo != documento.Resumo)
+        {
+            documento.Resumo = novoResumo;
+            mudou = true;
+        }
+        if (data != null && data != documento.Data)
+        {
+            documento.Data = data;
+            mudou = true;
+        }
+        var novoDetalhe = DecDetalheRegras.Gravar(detalhe);
+        if (novoDetalhe != null && novoDetalhe != documento.Detalhe)
+        {
+            documento.Detalhe = novoDetalhe;
+            mudou = true;
+        }
+        return mudou;
+    }
+
+    /// <summary>
+    /// O "detalhe" do documento no acervo.js (chaves contexto, analise_tecnica, relatorio_voto,
+    /// decisao_final, determinacoes e licoes). Fora dos limites: aviso e fica sem o detalhe.
+    /// </summary>
+    private static DecDetalhe? Detalhe(JsonElement d, DecImportacaoAcervoResultado r, string contexto)
+    {
+        if (!d.TryGetProperty("detalhe", out var x) || x.ValueKind != JsonValueKind.Object) return null;
+        try
+        {
+            return DecDetalheRegras.Normalizar(new DecDetalhe
+            {
+                Contexto = Texto(x, "contexto"),
+                AnaliseTecnica = Texto(x, "analise_tecnica"),
+                RelatorioVoto = Texto(x, "relatorio_voto"),
+                DecisaoFinal = Texto(x, "decisao_final"),
+                Determinacoes = Lista(x, "determinacoes").ToList(),
+                Licoes = Lista(x, "licoes").ToList()
+            });
+        }
+        catch (ApiException ex)
+        {
+            r.Avisos.Add($"{contexto}: o detalhe foi ignorado ({ex.Error.Message})");
+            return null;
+        }
     }
 
     private static string? Texto(JsonElement e, string nome) =>

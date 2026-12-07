@@ -12,14 +12,21 @@ using service.Decisoes;
 
 namespace test.decisoes;
 
-/// <summary>Página pública: só publicados, só os campos abertos, vocabulário ativo e o PDF.</summary>
+/// <summary>
+/// Página pública: uma linha por decisão publicada, só os campos abertos, vocabulário ativo,
+/// sem o número do processo, sem o valor e sem o PDF (pedido de 2026-12-07).
+/// </summary>
 public class DecPublicoTest : DecTestBase
 {
-    private async Task<long> PublicarAsync(long processo, string nome, DateOnly data, DateTime? publicadoEm = null)
+    private async Task<long> PublicarAsync(long processo, string nome, DateOnly data, DateTime? publicadoEm = null,
+        long? tipoId = null, string? resumo = null, DecDetalhe? detalhe = null)
     {
         var id = Semear(DecDominios.Situacao.AguardandoConferencia, nome);
         var form = FormCompleto(processo);
         form.Data = data;
+        if (tipoId != null) form.TipoId = tipoId;
+        if (resumo != null) form.Resumo = resumo;
+        form.Detalhe = detalhe;
         await Documentos().SalvarAsync(id, form, Email, true);
         Context.ChangeTracker.Clear();
         if (publicadoEm != null)
@@ -32,24 +39,72 @@ public class DecPublicoTest : DecTestBase
     }
 
     [Fact]
-    public async Task SoPublicados_DocumentosPorData_ProcessoSemPublicadoFicaDeFora()
+    public async Task UmaLinhaPorDecisao_DaMaisRecente_SoPublicadas()
     {
         var p1 = await ProcessoAsync("00600-00000001/2026-11");
         var p2 = await ProcessoAsync("00600-00000002/2026-11");
         var novo = await PublicarAsync(p1, "novo.pdf", new DateOnly(2026, 9, 16));
         var velho = await PublicarAsync(p1, "velho.pdf", new DateOnly(2026, 6, 26));
-        var despublicado = await PublicarAsync(p1, "saiu.pdf", new DateOnly(2026, 7, 1));
+        var outro = await PublicarAsync(p2, "outro.pdf", new DateOnly(2026, 7, 1));
+        var despublicado = await PublicarAsync(p1, "saiu.pdf", new DateOnly(2026, 7, 2));
         await Documentos().DespublicarAsync(despublicado);
         Semear(DecDominios.Situacao.AguardandoConferencia, "rascunho.pdf", processoId: p2);
         Context.ChangeTracker.Clear();
 
         var acervo = await Publico().AcervoAsync();
-        var processo = Assert.Single(acervo.Processos);
-        Assert.Equal("00600-00000001/2026-11", processo.Numero);
-        Assert.Equal(new[] { velho, novo }, processo.Documentos.Select(d => d.Id));
-        Assert.Equal("TCDF", processo.Emissor);
-        Assert.Equal(new[] { "Inteligência Artificial" }, processo.Tecnologias);
-        Assert.Equal(new[] { "Suspensão cautelar" }, processo.Documentos[0].Desfechos);
+        Assert.Equal(new[] { novo, outro, velho }, acervo.Decisoes.Select(d => d.Id));
+        var d = acervo.Decisoes[0];
+        Assert.Equal("DETRAN/DF", d.Orgao);
+        Assert.Equal("TCDF", d.Emissor);
+        Assert.Equal("Decisão nº 1/2026", d.Decisao);
+        Assert.Equal(new DateOnly(2026, 9, 16), d.Data);
+        Assert.Equal("Monitoramento de tráfego", d.Objeto);
+        Assert.Equal(new[] { "Inteligência Artificial" }, d.Tecnologias);
+        Assert.Equal(new[] { "Planejamento e ETP" }, d.Temas);
+    }
+
+    [Fact]
+    public async Task DocumentosQueFundamentam_FicamDeFora()
+    {
+        var p = await ProcessoAsync();
+        var decisao = await PublicarAsync(p, "decisao.pdf", new DateOnly(2026, 9, 16));
+        await PublicarAsync(p, "informacao.pdf", new DateOnly(2026, 9, 1), tipoId: TipoInformacao);
+        var voto = Termo(DecDominios.Lista.Tipos, "Relatório/Voto");
+        await PublicarAsync(p, "voto.pdf", new DateOnly(2026, 9, 16), tipoId: voto);
+
+        Assert.Equal(new[] { decisao }, (await Publico().AcervoAsync()).Decisoes.Select(d => d.Id));
+    }
+
+    [Fact]
+    public async Task Detalhe_VaiParaAPagina()
+    {
+        var p = await ProcessoAsync();
+        await PublicarAsync(p, "a.pdf", new DateOnly(2026, 1, 1), detalhe: new DecDetalhe
+        {
+            Contexto = " O certame. ",
+            DecisaoFinal = "Manteve a suspensão.",
+            Determinacoes = new List<string> { "Refazer o ETP", " " },
+            Licoes = new List<string> { "Planeje" }
+        });
+
+        var detalhe = Assert.Single((await Publico().AcervoAsync()).Decisoes).Detalhe!;
+        Assert.Equal("O certame.", detalhe.Contexto);
+        Assert.Null(detalhe.AnaliseTecnica);
+        Assert.Equal(new[] { "Refazer o ETP" }, detalhe.Determinacoes);
+        Assert.Equal(new[] { "Planeje" }, detalhe.Licoes);
+    }
+
+    [Fact]
+    public async Task NumeroDoProcessoEValorNoTexto_SaemTrocados()
+    {
+        var p = await ProcessoAsync();
+        await PublicarAsync(p, "a.pdf", new DateOnly(2026, 1, 1),
+            resumo: "No processo 00600-00006975/2026-11-e, a estimativa caiu para R$ 14.289.190,00.",
+            detalhe: new DecDetalhe { Contexto = "Valor de R$ 1,5 milhão." });
+
+        var d = Assert.Single((await Publico().AcervoAsync()).Decisoes);
+        Assert.Equal("No processo [processo omitido], a estimativa caiu para [valor omitido].", d.Resumo);
+        Assert.Equal("Valor de [valor omitido].", d.Detalhe!.Contexto);
     }
 
     [Fact]
@@ -81,15 +136,19 @@ public class DecPublicoTest : DecTestBase
     }
 
     [Fact]
-    public async Task NaoVazaDadoInterno()
+    public async Task NaoVazaDadoInterno_NemNumeroDoProcessoNemArquivo()
     {
-        var p = await ProcessoAsync();
-        await PublicarAsync(p, "a.pdf", new DateOnly(2026, 1, 1));
+        var p = await ProcessoAsync("00600-00006975/2026-11-e");
+        await PublicarAsync(p, "arquivo-secreto.pdf", new DateOnly(2026, 1, 1));
         var json = JsonSerializer.Serialize(await Publico().AcervoAsync());
         Assert.DoesNotContain(Email, json);
         Assert.DoesNotContain("RespostaIa", json);
         Assert.DoesNotContain("TrechoSigilo", json);
         Assert.DoesNotContain("Sha256", json);
+        Assert.DoesNotContain("00600-00006975", json);
+        Assert.DoesNotContain("arquivo-secreto", json);
+        Assert.DoesNotContain("NomeArquivo", json);
+        Assert.DoesNotContain("Situacao", json);
     }
 
     [Fact]
@@ -103,35 +162,28 @@ public class DecPublicoTest : DecTestBase
         var json = JsonSerializer.Serialize(await Publico().AcervoAsync());
         Assert.DoesNotContain("ValorEstimado", json);
         Assert.DoesNotContain("14850000", json);
-        Assert.Null(typeof(DecProcessoPublico).GetProperty("ValorEstimado"));
+        Assert.Null(typeof(DecDecisaoPublica).GetProperty("ValorEstimado"));
     }
 
     [Fact]
-    public async Task Pdf_SoDoPublicado_EDespublicarTiraNaHora()
+    public async Task DespublicarTiraDaPaginaNaHora()
     {
         var p = await ProcessoAsync();
         var id = await PublicarAsync(p, "Decisão nº 1.pdf", new DateOnly(2026, 1, 1));
-        var info = await Documentos().InfoPdfAsync(id, somentePublicado: true);
-        Assert.Equal("Decisão nº 1.pdf", info.Nome);
-
         await Documentos().DespublicarAsync(id);
         Context.ChangeTracker.Clear();
-        var ex = await Assert.ThrowsAsync<ApiException>(() => Documentos().InfoPdfAsync(id, somentePublicado: true));
-        Assert.Equal(404, DecRespostasStatus(ex));
-        Assert.Empty((await Publico().AcervoAsync()).Processos);
+        Assert.Empty((await Publico().AcervoAsync()).Decisoes);
     }
 
-    private static int DecRespostasStatus(ApiException ex) =>
-        ((ObjectResult)typeof(DecPublicoController).Assembly.GetType("Controllers.Decisoes.DecRespostas")!
-            .GetMethod("Erro")!.Invoke(null, new object[] { ex })!).StatusCode!.Value;
-
     [Fact]
-    public void Controller_AnonimoComLimitador_SemAuthorize()
+    public void Controller_AnonimoComLimitador_SoOAcervo_SemPdf()
     {
         var tipo = typeof(DecPublicoController);
         Assert.Null(tipo.GetCustomAttribute<AuthorizeAttribute>());
         Assert.Equal("decisoes-publico", tipo.GetCustomAttribute<EnableRateLimitingAttribute>()!.PolicyName);
-        foreach (var acao in tipo.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly))
+        var acoes = tipo.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly);
+        Assert.Equal(new[] { "Acervo" }, acoes.Select(a => a.Name));
+        foreach (var acao in acoes)
             Assert.NotNull(acao.GetCustomAttribute<AllowAnonymousAttribute>());
     }
 

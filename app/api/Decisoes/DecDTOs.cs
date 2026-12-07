@@ -125,6 +125,7 @@ public class DecDocumentoResponse : DecDocumentoResumo
     public List<long> DesfechoIds { get; set; } = new();
     public string? Resumo { get; set; }
     public List<string> Pontos { get; set; } = new();
+    public DecDetalhe? Detalhe { get; set; }
     public DecSugestaoIa? Sugestao { get; set; }
     public List<string> TermosForaDoVocabulario { get; set; } = new();
     public bool LeituraParcial { get; set; }
@@ -158,6 +159,8 @@ public class DecDocumentoForm
     public List<long>? DesfechoIds { get; set; }
     public string? Resumo { get; set; }
     public List<string>? Pontos { get; set; }
+    /// <summary>Resumo detalhado da página pública (nulo = não mexe; tudo vazio = tira).</summary>
+    public DecDetalhe? Detalhe { get; set; }
     public DecAjusteProcesso? Processo { get; set; }
     public bool ConferiIndiciosSigilo { get; set; }
 }
@@ -235,42 +238,47 @@ public class DecVocabularioPublico
     public List<DecDesfechoPublico> Desfechos { get; set; } = new();
 }
 
-public class DecDocumentoPublico
+/// <summary>
+/// Uma decisão na página pública (só os documentos de decisão: decisão, despacho singular,
+/// parecer, resolução). Sem número do processo, sem valor estimado e sem o PDF (pedido de
+/// 2026-12-07, a partir do material do cliente); número de processo e valor em reais escritos
+/// nos textos saem trocados (DecTextoPublico).
+/// </summary>
+public class DecDecisaoPublica
 {
     public long Id { get; set; }
-    public string? Tipo { get; set; }
-    public string? Numero { get; set; }
-    public DateOnly? Data { get; set; }
-    public string? Sessao { get; set; }
-    public string? Unidade { get; set; }
-    public List<string> Desfechos { get; set; } = new();
-    public string? Resumo { get; set; }
-    public List<string> Pontos { get; set; } = new();
-    public string NomeArquivo { get; set; } = string.Empty;
-}
-
-public class DecProcessoPublico
-{
-    public string Numero { get; set; } = string.Empty;
-    public string Emissor { get; set; } = string.Empty;
-    public string OrgaoSigla { get; set; } = string.Empty;
+    public string Orgao { get; set; } = string.Empty;
     public string? OrgaoNome { get; set; }
-    public string? Licitacao { get; set; }
-    public string? Modalidade { get; set; }
+    public string Emissor { get; set; } = string.Empty;
     public string Objeto { get; set; } = string.Empty;
-    // Sem o valor estimado, de propósito (pedido de 2026-12-04: o valor não é divulgado na página pública)
-    public string? Relator { get; set; }
+    public string? Tipo { get; set; }
+    /// <summary>O número da decisão ("Decisão nº 3398/2026").</summary>
+    public string? Decisao { get; set; }
+    public DateOnly? Data { get; set; }
+    public string? Resumo { get; set; }
     public List<string> Tecnologias { get; set; } = new();
     public List<string> Temas { get; set; } = new();
-    public string? Situacao { get; set; }
-    public List<DecDocumentoPublico> Documentos { get; set; } = new();
+    public DecDetalhe? Detalhe { get; set; }
 }
 
 public class DecAcervoPublico
 {
     public DateOnly? Atualizado { get; set; }
     public DecVocabularioPublico Vocabulario { get; set; } = new();
-    public List<DecProcessoPublico> Processos { get; set; } = new();
+    /// <summary>Da mais recente para a mais antiga (sem data no fim).</summary>
+    public List<DecDecisaoPublica> Decisoes { get; set; } = new();
+}
+
+/// <summary>Resumo detalhado de uma decisão: as seis seções da página pública.</summary>
+public class DecDetalhe
+{
+    public string? Contexto { get; set; }
+    /// <summary>O que a unidade técnica apontou (nulo quando não há).</summary>
+    public string? AnaliseTecnica { get; set; }
+    public string? RelatorioVoto { get; set; }
+    public string? DecisaoFinal { get; set; }
+    public List<string> Determinacoes { get; set; } = new();
+    public List<string> Licoes { get; set; } = new();
 }
 
 // ── Importação do índice antigo ──
@@ -281,6 +289,8 @@ public class DecImportacaoAcervoResultado
     public int ProcessosExistentes { get; set; }
     public int DocumentosCriados { get; set; }
     public int DocumentosExistentes { get; set; }
+    /// <summary>Documentos existentes que receberam o resumo, o detalhe e a data do arquivo (com AtualizarExistentes).</summary>
+    public int DocumentosAtualizados { get; set; }
     public List<string> Avisos { get; set; } = new();
     public List<string> ArquivosEsperados { get; set; } = new();
 }

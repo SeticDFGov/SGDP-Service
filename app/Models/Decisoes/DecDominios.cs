@@ -52,6 +52,13 @@ public static class DecDominios
         public static bool TemDescricao(string lista) => lista is Tecnologias or Temas;
     }
 
+    /// <summary>
+    /// Tipos de documento que fundamentam a decisão e não vão para a página pública (ela lista
+    /// só as decisões: decisão, despacho singular, parecer, resolução e o que o vocabulário
+    /// acrescentar). Comparados pelo nome normalizado (sem acento, sem caixa).
+    /// </summary>
+    public static readonly string[] TiposFundamento = { "relatorio/voto", "informacao tecnica", "oficio" };
+
     /// <summary>Categoria do desfecho: dá a cor na página pública.</summary>
     public static class Categoria
     {

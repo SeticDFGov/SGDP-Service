@@ -10,6 +10,11 @@ namespace service.Decisoes;
 /// ativo na ordem (mais, no fim da lista de desfechos, os desativados que algum documento
 /// publicado ainda usa). Nada de quem enviou, quem conferiu, texto extraído, resposta da IA ou
 /// trecho de sigilo.
+///
+/// Desde 2026-12-07 a página lista as decisões (uma linha por documento de decisão), sem o
+/// número do processo, sem o valor estimado e sem o PDF; os documentos que fundamentam a
+/// decisão (relatório e voto, informação técnica, ofício) ficam de fora, e o número de processo
+/// e o valor em reais escritos nos textos saem trocados (DecTextoPublico).
 /// </summary>
 public class DecPublicoService
 {
@@ -31,9 +36,10 @@ public class DecPublicoService
             .Include(d => d.Desfechos).ThenInclude(x => x.Termo)
             .Where(d => d.Situacao == DecDominios.Situacao.Publicado && d.ProcessoId != null)
             .ToListAsync();
+        documentos = documentos.Where(EhDecisao).ToList();
 
         // Desfecho desativado que algum documento publicado ainda usa entra no fim da lista:
-        // a página acha a categoria (a cor) e o "conta como suspensão" pelo nome
+        // a página acha a categoria pelo nome
         var desativadosEmUso = documentos.SelectMany(d => d.Desfechos).Select(x => x.Termo)
             .Where(t => t != null && !t.Ativo).Select(t => t!)
             .GroupBy(t => t.Id).Select(g => g.First())
@@ -44,38 +50,13 @@ public class DecPublicoService
             .Include(p => p.Emissor)
             .Include(p => p.Termos).ThenInclude(t => t.Termo)
             .Where(p => ids.Contains(p.Id))
-            .ToListAsync();
+            .ToDictionaryAsync(p => p.Id);
 
-        var porProcesso = documentos.GroupBy(d => d.ProcessoId!.Value).ToDictionary(g => g.Key, g => g
-            .OrderBy(d => d.Data == null).ThenBy(d => d.Data).ThenBy(d => d.Id)
-            .Select(Documento).ToList());
-
-        var lista = processos.Select(p =>
-        {
-            var termos = p.Termos.OrderBy(t => t.Ordem).Where(t => t.Termo != null).ToList();
-            return new
-            {
-                Ultima = porProcesso[p.Id].Max(d => d.Data),
-                Publico = new DecProcessoPublico
-                {
-                    Numero = p.Numero,
-                    Emissor = p.Emissor?.Nome ?? string.Empty,
-                    OrgaoSigla = p.OrgaoSigla,
-                    OrgaoNome = p.OrgaoNome,
-                    Licitacao = p.Licitacao,
-                    Modalidade = p.Modalidade,
-                    Objeto = p.Objeto,
-                    Relator = p.Relator,
-                    Tecnologias = termos.Where(t => t.Termo!.Lista == DecDominios.Lista.Tecnologias).Select(t => t.Termo!.Nome).ToList(),
-                    Temas = termos.Where(t => t.Termo!.Lista == DecDominios.Lista.Temas).Select(t => t.Termo!.Nome).ToList(),
-                    Situacao = p.Situacao,
-                    Documentos = porProcesso[p.Id]
-                }
-            };
-        })
-        // Processo com movimento mais recente primeiro
-        .OrderByDescending(x => x.Ultima ?? DateOnly.MinValue).ThenBy(x => x.Publico.Numero)
-        .Select(x => x.Publico).ToList();
+        var decisoes = documentos
+            .Where(d => processos.ContainsKey(d.ProcessoId!.Value))
+            .OrderBy(d => d.Data == null).ThenByDescending(d => d.Data).ThenByDescending(d => d.Id)
+            .Select(d => Decisao(d, processos[d.ProcessoId!.Value]))
+            .ToList();
 
         return new DecAcervoPublico
         {
@@ -94,21 +75,31 @@ public class DecPublicoService
                     Ativo = v.Ativo
                 }).ToList()
             },
-            Processos = lista
+            Decisoes = decisoes
         };
     }
 
-    private static DecDocumentoPublico Documento(DecDocumento d) => new()
+    /// <summary>Documento de decisão: tipo fora dos que fundamentam (sem tipo também conta).</summary>
+    public static bool EhDecisao(DecDocumento d) =>
+        d.Tipo == null || !DecDominios.TiposFundamento.Contains(DecTexto.Normalizar(d.Tipo.Nome));
+
+    private static DecDecisaoPublica Decisao(DecDocumento d, DecProcesso p)
     {
-        Id = d.Id,
-        Tipo = d.Tipo?.Nome,
-        Numero = d.Numero,
-        Data = d.Data,
-        Sessao = d.Sessao,
-        Unidade = d.Unidade,
-        Desfechos = d.Desfechos.OrderBy(x => x.Ordem).Where(x => x.Termo != null).Select(x => x.Termo!.Nome).ToList(),
-        Resumo = d.Resumo,
-        Pontos = DecMapa.Lista(d.Pontos),
-        NomeArquivo = d.NomeArquivo
-    };
+        var termos = p.Termos.OrderBy(t => t.Ordem).Where(t => t.Termo != null).ToList();
+        return new DecDecisaoPublica
+        {
+            Id = d.Id,
+            Orgao = p.OrgaoSigla,
+            OrgaoNome = p.OrgaoNome,
+            Emissor = p.Emissor?.Nome ?? string.Empty,
+            Objeto = DecTextoPublico.Sanear(p.Objeto) ?? string.Empty,
+            Tipo = d.Tipo?.Nome,
+            Decisao = DecTextoPublico.Sanear(d.Numero),
+            Data = d.Data,
+            Resumo = DecTextoPublico.Sanear(d.Resumo),
+            Tecnologias = termos.Where(t => t.Termo!.Lista == DecDominios.Lista.Tecnologias).Select(t => t.Termo!.Nome).ToList(),
+            Temas = termos.Where(t => t.Termo!.Lista == DecDominios.Lista.Temas).Select(t => t.Termo!.Nome).ToList(),
+            Detalhe = DecTextoPublico.Sanear(DecDetalheRegras.Ler(d.Detalhe))
+        };
+    }
 }
