@@ -24,10 +24,14 @@ public class DecImportacaoController : ControllerBase
         _service = service;
     }
 
-    /// <summary>Lê o acervo.js (campo "acervo") e o fora-do-indice.json opcional (campo "foraDoIndice").</summary>
+    /// <summary>
+    /// Lê o acervo.js (campo "acervo") e o fora-do-indice.json opcional (campo "foraDoIndice").
+    /// Com "atualizarExistentes" verdadeiro, os documentos que já existem recebem do arquivo o
+    /// resumo, o detalhe e a data.
+    /// </summary>
     [HttpPost("acervo")]
     [RequestSizeLimit(2 * LimiteIndiceBytes + 1024 * 1024)]
-    public Task<IActionResult> Acervo(IFormFile? acervo, IFormFile? foraDoIndice) =>
+    public Task<IActionResult> Acervo(IFormFile? acervo, IFormFile? foraDoIndice, [FromForm] bool atualizarExistentes = false) =>
         DecRespostas.ExecutarAsync(async () =>
         {
             var email = DecRespostas.Email(User);
@@ -38,7 +42,7 @@ public class DecImportacaoController : ControllerBase
                 throw new ApiException(ErrorCode.DecArquivoInvalido, "Os arquivos do índice têm até 5 MB.");
             var texto = await DecRespostas.LerTextoAsync(acervo, HttpContext.RequestAborted);
             var fora = foraDoIndice == null ? null : await DecRespostas.LerTextoAsync(foraDoIndice, HttpContext.RequestAborted);
-            return Ok(await _service.ImportarAcervoAsync(texto, fora, email));
+            return Ok(await _service.ImportarAcervoAsync(texto, fora, email, atualizarExistentes));
         });
 
     /// <summary>Um PDF por requisição (campo "arquivo"): casa pelo nome e publica.</summary>

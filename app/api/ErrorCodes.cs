@@ -207,6 +207,6 @@ public enum ErrorCode
     DecArquivoInvalido = 1207,          // 400: não é PDF, passou de 25 MB, envio vazio
     DecConfirmacoesFaltando = 1208,     // 400: envio sem as três confirmações de sigilo
     DecPublicacaoIncompleta = 1209,     // 400: publicar sem processo, tipo, data ou resumo, ou sem conferir o indício de sigilo
-    DecMuitosDownloads = 1210,          // 429: downloads simultâneos de PDF na página pública acima do limite
+    DecMuitosDownloads = 1210,          // 429: sem uso desde 2026-12-07 (a página pública não oferece mais o PDF)
     DecErroInesperado = 1211,           // 500: erro de banco fora dos casos conhecidos (com corpo)
 }

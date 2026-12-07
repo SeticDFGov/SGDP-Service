@@ -341,6 +341,7 @@ public class DecDocumentoService
         r.DesfechoIds = d.Desfechos.OrderBy(x => x.Ordem).Select(x => x.TermoId).ToList();
         r.Resumo = d.Resumo;
         r.Pontos = DecMapa.Lista(d.Pontos);
+        r.Detalhe = DecDetalheRegras.Ler(d.Detalhe);
         r.Sugestao = sugestao;
         r.TermosForaDoVocabulario = DecMapa.Lista(d.TermosForaDoVocabulario);
         r.LeituraParcial = d.LeituraParcial;
@@ -444,6 +445,8 @@ public class DecDocumentoService
             throw new ApiException(ErrorCode.DecDadosInvalidos, $"Use até {DecLeituraIa.MaxPontos} pontos.");
         if (pontos.Any(p => p.Length > TamanhoPonto))
             throw new ApiException(ErrorCode.DecDadosInvalidos, $"Cada ponto tem até {TamanhoPonto} caracteres.");
+        // Detalhe nulo no corpo não mexe (o front antigo não o manda); tudo vazio tira
+        var detalhe = form.Detalhe == null ? null : DecDetalheRegras.Normalizar(form.Detalhe);
 
         d.TipoId = form.TipoId;
         d.Numero = Opcional(form.Numero, TamanhoNumero, "O número do documento");
@@ -452,6 +455,7 @@ public class DecDocumentoService
         d.Unidade = Opcional(form.Unidade, TamanhoUnidade, "A unidade");
         d.Resumo = Opcional(form.Resumo, TamanhoResumo, "O resumo");
         d.Pontos = DecMapa.Lista(pontos);
+        if (form.Detalhe != null) d.Detalhe = DecDetalheRegras.Gravar(detalhe);
         d.Desfechos.RemoveAll(x => !desfechos.Contains(x.TermoId));
         for (var i = 0; i < desfechos.Count; i++)
         {

@@ -113,6 +113,7 @@ public static class DecModelConfiguration
             entity.Property(d => d.Resumo).HasColumnName("resumo").HasMaxLength(2000);
             entity.Property(d => d.Pontos).HasColumnName("pontos").HasColumnType("jsonb").IsRequired();
             entity.Property(d => d.Sugestao).HasColumnName("sugestao").HasColumnType("jsonb");
+            entity.Property(d => d.Detalhe).HasColumnName("detalhe").HasColumnType("jsonb");
             entity.Property(d => d.TermosForaDoVocabulario).HasColumnName("termos_fora_vocabulario").HasColumnType("jsonb").IsRequired();
             entity.Property(d => d.RespostaIa).HasColumnName("resposta_ia");
             entity.Property(d => d.ModeloIa).HasColumnName("modelo_ia").HasMaxLength(200);
