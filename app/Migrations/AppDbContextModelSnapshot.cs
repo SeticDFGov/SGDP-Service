@@ -1114,6 +1114,66 @@ namespace demanda_service.Migrations
                     b.ToTable("dec_processo_termo", (string)null);
                 });
 
+            modelBuilder.Entity("Models.Decisoes.DecRecomendacao", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime>("CriadoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("criado_em");
+
+                    b.Property<long?>("TemaId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("tema_id");
+
+                    b.Property<string>("Texto")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("texto");
+
+                    b.HasKey("Id")
+                        .HasName("pk_dec_recomendacao");
+
+                    b.HasIndex("TemaId")
+                        .HasDatabaseName("ix_dec_recomendacao_tema");
+
+                    b.ToTable("dec_recomendacao", (string)null);
+                });
+
+            modelBuilder.Entity("Models.Decisoes.DecRecomendacaoOrigem", b =>
+                {
+                    b.Property<string>("Hash")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("hash");
+
+                    b.Property<int>("Parte")
+                        .HasColumnType("integer")
+                        .HasColumnName("parte");
+
+                    b.Property<DateTime>("CriadoEm")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("criado_em");
+
+                    b.Property<long?>("RecomendacaoId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("recomendacao_id");
+
+                    b.HasKey("Hash", "Parte")
+                        .HasName("pk_dec_recomendacao_origem");
+
+                    b.HasIndex("RecomendacaoId")
+                        .HasDatabaseName("ix_dec_recomendacao_origem_recomendacao");
+
+                    b.ToTable("dec_recomendacao_origem", (string)null);
+                });
+
             modelBuilder.Entity("Models.Decisoes.DecVocabulario", b =>
                 {
                     b.Property<long>("Id")
@@ -6976,6 +7036,28 @@ namespace demanda_service.Migrations
                         .HasConstraintName("fk_dec_processo_termo_termo");
 
                     b.Navigation("Termo");
+                });
+
+            modelBuilder.Entity("Models.Decisoes.DecRecomendacao", b =>
+                {
+                    b.HasOne("Models.Decisoes.DecVocabulario", "Tema")
+                        .WithMany()
+                        .HasForeignKey("TemaId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_dec_recomendacao_tema");
+
+                    b.Navigation("Tema");
+                });
+
+            modelBuilder.Entity("Models.Decisoes.DecRecomendacaoOrigem", b =>
+                {
+                    b.HasOne("Models.Decisoes.DecRecomendacao", "Recomendacao")
+                        .WithMany()
+                        .HasForeignKey("RecomendacaoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .HasConstraintName("fk_dec_recomendacao_origem_recomendacao");
+
+                    b.Navigation("Recomendacao");
                 });
 
             modelBuilder.Entity("Models.Demanda", b =>

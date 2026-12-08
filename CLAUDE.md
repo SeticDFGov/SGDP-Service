@@ -993,3 +993,11 @@ Pedido em `../decisoes-tic/PEDIDO-ALTERACAO.md`; contrato na seção "Mudança d
 - **`DecDocumento.Detalhe`** (string jsonb `detalhe`, migration `20261207181640_DecDetalheDocumento`, só ADD COLUMN): as seis seções do "Ver resumo detalhado". `DecDetalheRegras` (limites 4000 por texto, 8 determinações, 4 lições, 1000 por item; `Normalizar`, `Gravar`, `Ler`). Vai em `DecDocumentoResponse` e em `DecDocumentoForm` (nulo não mexe; tudo vazio tira).
 - **Importação**: `ImportarAcervoAsync(..., atualizarExistentes)` (form `atualizarExistentes`) atualiza resumo, data e detalhe dos documentos existentes só quando mudaram e conta em `DocumentosAtualizados`; detalhe fora dos limites vira aviso "detalhe foi ignorado"; data vazia não avisa.
 - **Testes**: `DecPublicoTest` reescrito, `DecDetalheTest` novo, 3 em `DecImportacaoTest`, os de PDF público e limite de downloads saíram do `DecRevisaoTest`. test-decisoes 219 passam e 7 ignorados; test-pgia 696 passam.
+
+### Dicionário de recomendações (2026-12-08)
+
+- **O que é**: as determinações e lições das decisões publicadas, normalizadas pela IA numa lista sem repetidas. `DecRecomendacoesHostedService` olha ao iniciar e a cada minuto, e só chama a IA quando há texto que ela ainda não tratou; `DecRecomendacoesService` manda lotes de 40 com o dicionário existente (liga a uma recomendação, cria outra ou marca como providência do processo). O texto esquecido pela IA entra como está; o despublicado sai.
+- **Tabelas** `dec_recomendacao` e `dec_recomendacao_origem` (migration `20261208144616_DecRecomendacoes`, só CREATE). Antes dela o serviço espera e só a rota nova responde 503.
+- **Rota anônima** `GET api/decisoes/publico/recomendacoes` (`DecRecomendacoesPublicas`), sem valor nem número de processo.
+- **Leitura do PDF**: a IA passou a sugerir também o `detalhe` (as seis seções), que segue para a conferência.
+- **Testes**: `DecRecomendacoesTest`; test-decisoes 235, test-pgia 696.

@@ -131,6 +131,8 @@ namespace Models
         public DbSet<DecDocumentoArquivo> DecDocumentoArquivos { get; set; }
         public DbSet<DecDocumentoTexto> DecDocumentoTextos { get; set; }
         public DbSet<DecEnvioDiario> DecEnviosDiarios { get; set; }
+        public DbSet<DecRecomendacao> DecRecomendacoes { get; set; }
+        public DbSet<DecRecomendacaoOrigem> DecRecomendacaoOrigens { get; set; }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {

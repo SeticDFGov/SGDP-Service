@@ -22,10 +22,12 @@ public class DecPublicoController : ControllerBase
     public const string PoliticaLimite = "decisoes-publico";
 
     private readonly DecPublicoService _publico;
+    private readonly DecRecomendacoesService _recomendacoes;
 
-    public DecPublicoController(DecPublicoService publico)
+    public DecPublicoController(DecPublicoService publico, DecRecomendacoesService recomendacoes)
     {
         _publico = publico;
+        _recomendacoes = recomendacoes;
     }
 
     /// <summary>Vocabulário ativo e as decisões publicadas.</summary>
@@ -33,4 +35,10 @@ public class DecPublicoController : ControllerBase
     [AllowAnonymous]
     public Task<IActionResult> Acervo() =>
         DecRespostas.ExecutarAsync(async () => Ok(await _publico.AcervoAsync()));
+
+    /// <summary>Recomendações e lições sem as repetidas (rota à parte: antes da migration, só ela responde 503).</summary>
+    [HttpGet("recomendacoes")]
+    [AllowAnonymous]
+    public Task<IActionResult> Recomendacoes() =>
+        DecRespostas.ExecutarAsync(async () => Ok(await _recomendacoes.PublicasAsync()));
 }

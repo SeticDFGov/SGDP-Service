@@ -199,6 +199,8 @@ builder.Services.AddScoped<service.Decisoes.DecPublicoService>();
 builder.Services.AddScoped<service.Decisoes.DecImportacaoService>();
 builder.Services.AddScoped<service.Decisoes.DecFilaProcessador>();
 builder.Services.AddHostedService<service.Decisoes.DecFilaHostedService>();
+builder.Services.AddScoped<service.Decisoes.DecRecomendacoesService>();
+builder.Services.AddHostedService<service.Decisoes.DecRecomendacoesHostedService>();
 
 builder.Services.AddScoped<HttpClient>();
 

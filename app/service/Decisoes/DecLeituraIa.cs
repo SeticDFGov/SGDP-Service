@@ -54,6 +54,7 @@ public static class DecLeituraIa
         sb.AppendLine("- Seja fiel ao texto. Não invente nada: o que o documento não diz fica nulo (null) ou com a lista vazia.");
         sb.AppendLine("- resumo: de 2 a 4 frases, com o que o documento analisa ou decide.");
         sb.AppendLine("- pontos: até 6 itens concretos (achados, determinações, exigências), cada um com uma frase.");
+        sb.AppendLine("- detalhe: só para decisão, despacho singular, parecer ou resolução (nos outros tipos, null). contexto, analise_tecnica (null se não houver), relatorio_voto e decisao_final: um parágrafo curto cada; determinacoes: até 8 itens de uma frase, com o que o documento manda ou recomenda; licoes: de 2 a 4 orientações práticas para quem planeja contratações de TIC, tiradas do documento. Sem valores em reais e sem número de processo.");
         sb.AppendLine("- situacao_sugerida: o estado atual do processo em 1 ou 2 frases, a partir deste documento.");
         sb.AppendLine("- Não use travessão; use vírgula, ponto ou dois pontos.");
         sb.AppendLine("- valor_estimado: número em reais (ex.: 1234567.89), ou null se o valor for sigiloso ou não aparecer.");
@@ -94,6 +95,14 @@ public static class DecLeituraIa
   "desfechos": ["Manutenção da suspensão", "Determinação"],
   "resumo": "De 2 a 4 frases fiéis ao texto.",
   "pontos": ["Até 6 itens concretos."],
+  "detalhe": {
+    "contexto": "Um parágrafo.",
+    "analise_tecnica": null,
+    "relatorio_voto": "Um parágrafo.",
+    "decisao_final": "Um parágrafo.",
+    "determinacoes": ["Até 8 itens."],
+    "licoes": ["De 2 a 4 itens."]
+  },
   "indicios_sigilo": []
 }
 """;
@@ -179,6 +188,22 @@ public static class DecLeituraIa
                 Pontos = Lista(raiz, "pontos").Select(p => DecTexto.Aparar(p, 500)!).Take(MaxPontos).ToList(),
                 IndiciosSigilo = Lista(raiz, "indicios_sigilo").Select(p => DecTexto.Aparar(p, 500)!).Take(MaxIndicios).ToList(),
             };
+
+            if (Propriedade(raiz, "detalhe") is { ValueKind: JsonValueKind.Object } x)
+            {
+                string? Parte(string nome) => DecTexto.Aparar(Texto(x, nome), DecDetalheRegras.TamanhoTexto);
+                List<string> Itens(string nome, int maximo) =>
+                    Lista(x, nome).Select(i => DecTexto.Aparar(i, DecDetalheRegras.TamanhoItem)!).Take(maximo).ToList();
+                s.Detalhe = DecDetalheRegras.Normalizar(new DecDetalhe
+                {
+                    Contexto = Parte("contexto"),
+                    AnaliseTecnica = Parte("analise_tecnica"),
+                    RelatorioVoto = Parte("relatorio_voto"),
+                    DecisaoFinal = Parte("decisao_final"),
+                    Determinacoes = Itens("determinacoes", DecDetalheRegras.MaxDeterminacoes),
+                    Licoes = Itens("licoes", DecDetalheRegras.MaxLicoes)
+                });
+            }
 
             var emissor = DecTexto.Aparar(Texto(raiz, "emissor"), 120);
             s.Emissor = emissor;
