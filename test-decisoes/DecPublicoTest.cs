@@ -176,13 +176,13 @@ public class DecPublicoTest : DecTestBase
     }
 
     [Fact]
-    public void Controller_AnonimoComLimitador_SoOAcervo_SemPdf()
+    public void Controller_AnonimoComLimitador_SoAcervoERecomendacoes_SemPdf()
     {
         var tipo = typeof(DecPublicoController);
         Assert.Null(tipo.GetCustomAttribute<AuthorizeAttribute>());
         Assert.Equal("decisoes-publico", tipo.GetCustomAttribute<EnableRateLimitingAttribute>()!.PolicyName);
         var acoes = tipo.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly);
-        Assert.Equal(new[] { "Acervo" }, acoes.Select(a => a.Name));
+        Assert.Equal(new[] { "Acervo", "Recomendacoes" }, acoes.Select(a => a.Name));
         foreach (var acao in acoes)
             Assert.NotNull(acao.GetCustomAttribute<AllowAnonymousAttribute>());
     }

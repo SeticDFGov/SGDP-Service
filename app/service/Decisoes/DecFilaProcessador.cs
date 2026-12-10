@@ -296,6 +296,7 @@ public class DecFilaProcessador
         d.Sessao ??= DecTexto.Aparar(s.Sessao, DecDocumentoService.TamanhoSessao);
         d.Unidade ??= DecTexto.Aparar(s.Unidade, DecDocumentoService.TamanhoUnidade);
         d.Resumo ??= DecTexto.Aparar(s.Resumo, DecDocumentoService.TamanhoResumo);
+        d.Detalhe ??= DecDetalheRegras.Gravar(s.Detalhe);
         if (DecMapa.Lista(d.Pontos).Count == 0 && s.Pontos.Count > 0)
             d.Pontos = DecMapa.Lista(s.Pontos.Select(p => DecTexto.Aparar(p, DecDocumentoService.TamanhoPonto)!).Take(DecLeituraIa.MaxPontos));
         if (s.DesfechoIds.Count > 0 && !await _context.DecDocumentoDesfechos.AnyAsync(x => x.DocumentoId == d.Id, ct))

@@ -182,6 +182,30 @@ public class DecDocumentoTexto
     public DateTime ExtraidoEm { get; set; }
 }
 
+/// <summary>Recomendação do dicionário (dec_recomendacao): a redação única de textos com o mesmo sentido.</summary>
+public class DecRecomendacao
+{
+    public long Id { get; set; }
+    public string Texto { get; set; } = string.Empty;
+    public long? TemaId { get; set; }
+    public DecVocabulario? Tema { get; set; }
+    public DateTime CriadoEm { get; set; }
+}
+
+/// <summary>
+/// Determinação ou lição já tratada pela IA (dec_recomendacao_origem), pelo SHA-256 do texto
+/// normalizado. Uma linha por recomendação a que ela leva; sem recomendação, é só providência
+/// do processo e fica fora da lista.
+/// </summary>
+public class DecRecomendacaoOrigem
+{
+    public string Hash { get; set; } = string.Empty;
+    public int Parte { get; set; }
+    public long? RecomendacaoId { get; set; }
+    public DecRecomendacao? Recomendacao { get; set; }
+    public DateTime CriadoEm { get; set; }
+}
+
 /// <summary>
 /// Envios aceitos de uma pessoa num dia de Brasília (dec_envio_diario), para o limite diário.
 /// Contador à parte de propósito: excluir o documento não devolve a vaga, e a importação do

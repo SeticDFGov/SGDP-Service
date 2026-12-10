@@ -110,6 +110,7 @@ public class DecSugestaoIa
     public List<long> DesfechoIds { get; set; } = new();
     public string? Resumo { get; set; }
     public List<string> Pontos { get; set; } = new();
+    public DecDetalhe? Detalhe { get; set; }
     public List<string> IndiciosSigilo { get; set; } = new();
 }
 
@@ -267,6 +268,22 @@ public class DecAcervoPublico
     public DecVocabularioPublico Vocabulario { get; set; } = new();
     /// <summary>Da mais recente para a mais antiga (sem data no fim).</summary>
     public List<DecDecisaoPublica> Decisoes { get; set; } = new();
+}
+
+/// <summary>Recomendações e lições das decisões publicadas, sem as repetidas (dicionário feito pela IA).</summary>
+public class DecRecomendacoesPublicas
+{
+    public List<DecRecomendacaoPublica> Itens { get; set; } = new();
+    /// <summary>Textos publicados que a IA ainda não tratou.</summary>
+    public int Pendentes { get; set; }
+}
+
+public class DecRecomendacaoPublica
+{
+    public string Texto { get; set; } = string.Empty;
+    public string? Tema { get; set; }
+    /// <summary>Ids das decisões de onde ela vem (a página filtra por eles).</summary>
+    public List<long> Decisoes { get; set; } = new();
 }
 
 /// <summary>Resumo detalhado de uma decisão: as seis seções da página pública.</summary>

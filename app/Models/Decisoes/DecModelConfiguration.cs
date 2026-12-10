@@ -192,6 +192,33 @@ public static class DecModelConfiguration
                 .OnDelete(DeleteBehavior.Cascade).HasConstraintName("fk_dec_documento_texto_documento");
         });
 
+        // Dicionário das recomendações
+        modelBuilder.Entity<DecRecomendacao>(entity =>
+        {
+            entity.ToTable("dec_recomendacao");
+            entity.HasKey(r => r.Id).HasName("pk_dec_recomendacao");
+            entity.Property(r => r.Id).HasColumnName("id").UseIdentityByDefaultColumn();
+            entity.Property(r => r.Texto).HasColumnName("texto").HasMaxLength(1000).IsRequired();
+            entity.Property(r => r.TemaId).HasColumnName("tema_id");
+            entity.Property(r => r.CriadoEm).HasColumnName("criado_em");
+            entity.HasIndex(r => r.TemaId).HasDatabaseName("ix_dec_recomendacao_tema");
+            entity.HasOne(r => r.Tema).WithMany().HasForeignKey(r => r.TemaId)
+                .OnDelete(DeleteBehavior.SetNull).HasConstraintName("fk_dec_recomendacao_tema");
+        });
+
+        modelBuilder.Entity<DecRecomendacaoOrigem>(entity =>
+        {
+            entity.ToTable("dec_recomendacao_origem");
+            entity.HasKey(o => new { o.Hash, o.Parte }).HasName("pk_dec_recomendacao_origem");
+            entity.Property(o => o.Hash).HasColumnName("hash").HasMaxLength(64);
+            entity.Property(o => o.Parte).HasColumnName("parte").ValueGeneratedNever();
+            entity.Property(o => o.RecomendacaoId).HasColumnName("recomendacao_id");
+            entity.Property(o => o.CriadoEm).HasColumnName("criado_em");
+            entity.HasIndex(o => o.RecomendacaoId).HasDatabaseName("ix_dec_recomendacao_origem_recomendacao");
+            entity.HasOne(o => o.Recomendacao).WithMany().HasForeignKey(o => o.RecomendacaoId)
+                .OnDelete(DeleteBehavior.Cascade).HasConstraintName("fk_dec_recomendacao_origem_recomendacao");
+        });
+
         modelBuilder.Entity<DecEnvioDiario>(entity =>
         {
             entity.ToTable("dec_envio_diario", t =>
