@@ -57,7 +57,7 @@ public sealed class PeSituacaoDetalhada
 /// "devolvido" nos passos de aprovação e a devolução do CGTIC (no passo da deliberação).</item>
 /// </list>
 /// </summary>
-public class PePdticService : IPePdticService
+public partial class PePdticService : IPePdticService
 {
     private const int TamanhoPaginaPadrao = 20;
     private const int TamanhoPaginaMaximo = 100;
@@ -635,8 +635,10 @@ public class PePdticService : IPePdticService
         var devolvido = DecisaoDevolvida(passo, porSecao);
         if (devolvido) avisos.Add(AvisoDevolvido);
 
-        // As seções de dados do passo antes da decisão
+        // As seções de dados do passo antes da decisão; depois, os campos que o passo preenche nas seções de
+        // outro passo (a priorização das necessidades, desde a segunda rodada da SBGP)
         if (FaltaNasSecoes(passo.Secoes.Where(s => !EhSecaoDeDecisao(s)), porSecao) is string faltaNosDados) return faltaNosDados;
+        if (FaltaNasVistas(passo, porSecao) is string faltaNasVistas) return faltaNasVistas;
 
         string? semDecisao = null;
         foreach (var secao in passo.Secoes.Where(EhSecaoDeDecisao))
@@ -652,6 +654,27 @@ public class PePdticService : IPePdticService
                     : "Registre a decisão e a data.";
         }
         return semDecisao ?? FaltaNasSecoes(passo, porSecao);
+    }
+
+    /// <summary>
+    /// Segunda rodada da SBGP: o que falta nos campos que o passo preenche nas seções de outro passo (as
+    /// vistas; no modelo inicial, as notas da priorização no 3.2), registro a registro, no texto das
+    /// seções ("N01: preencha "Gravidade" e "Urgência"."), ou nulo.
+    /// </summary>
+    internal static string? FaltaNasVistas(PeTrilhaPasso passo, IReadOnlyDictionary<long, PeSecaoAnalisada> porSecao)
+    {
+        var faltas = new List<string>();
+        foreach (var vista in passo.Vistas)
+        {
+            if (!porSecao.TryGetValue(vista.SecaoId, out var analisada)
+                || !analisada.IncompletosEmOutroPasso.TryGetValue(passo.Chave, out var incompletos)) continue;
+            faltas.AddRange(incompletos.Select(x =>
+                $"{x.Registro.Codigo ?? analisada.Secao.Secao.Titulo}: preencha {Lista(x.Faltando.Select(c => $"\"{c.Rotulo}\"").ToList())}."));
+        }
+        if (faltas.Count == 0) return null;
+        return faltas.Count <= 2
+            ? string.Join(" ", faltas)
+            : string.Join(" ", faltas.Take(2)) + $" E mais {faltas.Count - 2} pendências neste passo.";
     }
 
     /// <summary>A decisão de uma seção de aprovação (o campo decisao do registro do formulário), ou nulo.</summary>
@@ -949,6 +972,9 @@ public class PePdticService : IPePdticService
         if (campoChave != null)
             campo = secao.Campos.FirstOrDefault(c => c.Chave == campoChave)
                     ?? throw new ApiException(ErrorCode.PeCampoIndisponivel, "Este campo não aparece para o órgão. Atualize a tela.");
+        // Segunda rodada da SBGP: o campo preenchido em outro passo (a priorização) é desse passo
+        if (campo?.PassoEdicao != null && trilha.Passos.FirstOrDefault(p => p.Chave == campo.PassoEdicao) is { } passoEdicao)
+            passo = passoEdicao;
         if (PeEdicaoPdtic.Recusa(pdtic, PeEdicaoPdtic.GrupoDoPasso(trilha, passo), passo.Chave) is string fechado)
             throw PeEdicaoPdtic.Fechado(fechado);
         return (pdtic, trilha, passo, secao, campo);

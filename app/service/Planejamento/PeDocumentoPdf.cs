@@ -303,7 +303,7 @@ public static partial class PeDocumentoPdf
         bloco.Tipo switch
         {
             PeDominios.TipoBloco.QuebraPagina => false,
-            PeDominios.TipoBloco.Fluxo => bloco.Fluxo?.Svg != null,
+            PeDominios.TipoBloco.Fluxo => bloco.Fluxo?.Svg != null || bloco.Fluxo?.ImagemConteudo != null,
             _ => true
         };
 
@@ -728,7 +728,7 @@ public static partial class PeDocumentoPdf
             case PeDominios.TipoBloco.MatrizSwot when bloco.Swot != null:
                 Swot(container, bloco.Swot);
                 break;
-            case PeDominios.TipoBloco.Fluxo when bloco.Fluxo?.Svg != null:
+            case PeDominios.TipoBloco.Fluxo when bloco.Fluxo?.Svg != null || bloco.Fluxo?.ImagemConteudo != null:
                 Fluxo(container, bloco);
                 break;
             case var tipo when bloco.Grupos != null && PeDominios.TipoBloco.DoAcompanhamento.Contains(tipo):
@@ -1356,6 +1356,11 @@ public static partial class PeDocumentoPdf
     private static void Fluxo(IContainer container, PeDocBlocoResponse bloco)
     {
         var fluxo = bloco.Fluxo!;
+        if (fluxo.ImagemConteudo != null)
+        {
+            ImagemDoOrgao(container, bloco);
+            return;
+        }
         SvgImage? svg;
         try
         {
@@ -1382,6 +1387,50 @@ public static partial class PeDocumentoPdf
             col.Spacing(4);
             Legenda(col, fluxo.Nome);
             col.Item().AlignCenter().Width(largura).Svg(svg).FitWidth();
+        });
+    }
+
+    /// <summary>
+    /// Segunda rodada da SBGP: a imagem que o órgão enviou no lugar da figura do sistema (PNG, JPEG ou SVG
+    /// já conferido no envio), na largura e na altura da página (deitada quando a imagem é larga), sem
+    /// passar do tamanho natural. Imagem que não abre não sai (como o desenho que não abre).
+    /// </summary>
+    private static void ImagemDoOrgao(IContainer container, PeDocBlocoResponse bloco)
+    {
+        var fluxo = bloco.Fluxo!;
+        var maxLargura = bloco.PaginaDeitada ? FluxoLarguraDeitada : FluxoLarguraEmPe;
+        var maxAltura = bloco.PaginaDeitada ? FluxoAlturaDeitada : FluxoAlturaEmPe;
+        if (fluxo.Imagem?.TipoMime == PeFluxoService.TipoSvg)
+        {
+            SvgImage svg;
+            var texto = System.Text.Encoding.UTF8.GetString(fluxo.ImagemConteudo!);
+            try
+            {
+                svg = SvgImage.FromText(texto);
+            }
+            catch (Exception)
+            {
+                return;
+            }
+            var (l, a) = TamanhoDoSvg(texto) ?? ((float)(fluxo.Imagem.Largura ?? 600), (float)(fluxo.Imagem.Altura ?? 400));
+            var escala = Math.Min(1f, Math.Min(maxLargura / l, maxAltura / a));
+            container.EnsureSpace(a * escala + FluxoFolgaDaLegenda).Column(col =>
+            {
+                col.Spacing(4);
+                Legenda(col, fluxo.Nome);
+                col.Item().AlignCenter().Width(l * escala).Svg(svg).FitWidth();
+            });
+            return;
+        }
+        if (PeImagemPdf.Abrir(fluxo.ImagemConteudo) is not PeImagemPdf imagem) return;
+        // Pixels a 96 por polegada viram pontos (72 por polegada)
+        float largura = imagem.Largura * 0.75f, altura = imagem.Altura * 0.75f;
+        var fator = Math.Min(1f, Math.Min(maxLargura / largura, maxAltura / altura));
+        container.EnsureSpace(altura * fator + FluxoFolgaDaLegenda).Column(col =>
+        {
+            col.Spacing(4);
+            Legenda(col, fluxo.Nome);
+            col.Item().AlignCenter().Width(largura * fator).Image(imagem.Imagem).FitWidth();
         });
     }
 

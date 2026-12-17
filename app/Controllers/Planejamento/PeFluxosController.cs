@@ -11,8 +11,8 @@ namespace Controllers.Planejamento;
 
 /// <summary>
 /// Fluxos (E6): os fluxos do guia como modelo (o administrador do módulo edita; todo papel lê),
-/// a cópia que o órgão adapta no PDTIC (a equipe do órgão edita, com o PDTIC em elaboração ou
-/// devolvido) e o desenho automático em SVG (image/svg+xml); o cronograma sugerido do plano de
+/// a figura do sistema de cada fluxo do PDTIC com a imagem que o órgão pode enviar no lugar dela
+/// (desde a segunda rodada da SBGP; antes o órgão editava uma cópia) e o desenho automático em SVG (image/svg+xml); o cronograma sugerido do plano de
 /// trabalho saiu em 2026-12-03. Desde a E9, a geometria do mesmo desenho (JSON), de onde o SVG sai, para o editor
 /// visual. Definição inválida: 400 { Code, Message, Erros } (na geometria, só a ilegível). Sem
 /// as tabelas pe_fluxo (o PR publica o código antes da migration) ou antes de o carregador
@@ -54,37 +54,60 @@ public class PeFluxosController : ControllerBase
     public Task<IActionResult> GeometriaDoModelo(string chave) =>
         Executar(async ctx => Ok(await _fluxos.GeometriaDoModeloAsync(chave, ctx)));
 
-    // ── Cópia do órgão ──────────────────────────────────────────────────────
+    // ── Fluxos do PDTIC ─────────────────────────────────────────────────────
+    // Desde a segunda rodada da SBGP (2026-12-17) o órgão não edita mais os fluxos: saíram o PUT
+    // pdtic/{id}/fluxos/{chave}, o POST .../restaurar e o GET .../geometria. Cada fluxo mostra a figura
+    // do sistema (GET .../svg) e o órgão pode enviar uma imagem própria no lugar dela (.../imagem).
 
-    /// <summary>Os fluxos do PDTIC: [ { Chave, Nome, FiguraGuia, Personalizado, ModeloMudou, AlteradoEm, AlteradoPor } ].</summary>
+    /// <summary>Os fluxos do PDTIC: [ { Chave, Nome, FiguraGuia, Personalizado, Imagem, AlteradoEm, AlteradoPor, Ordem } ].</summary>
     [HttpGet("pdtic/{id:long}/fluxos")]
     public Task<IActionResult> DoPdtic(long id) =>
         Executar(async ctx => Ok(await _fluxos.DoPdticAsync(id, ctx)));
 
-    /// <summary>O fluxo do PDTIC (a cópia do órgão ou, sem cópia, o modelo).</summary>
+    /// <summary>O fluxo do PDTIC (o do modelo, com a imagem do órgão quando há).</summary>
     [HttpGet("pdtic/{id:long}/fluxos/{chave}")]
     public Task<IActionResult> Obter(long id, string chave) =>
         Executar(async ctx => Ok(await _fluxos.ObterAsync(id, chave, ctx)));
 
-    /// <summary>Grava a cópia do órgão ({ Nome, Definicao }); devolve o fluxo.</summary>
-    [HttpPut("pdtic/{id:long}/fluxos/{chave}")]
-    public Task<IActionResult> Salvar(long id, string chave, [FromBody] JsonElement corpo) =>
-        Executar(async ctx => Ok(await _fluxos.SalvarAsync(id, chave, PeFluxoSalvarDTO.Ler(corpo), ctx)));
-
-    /// <summary>Volta o fluxo ao modelo do guia (apaga a cópia do órgão); devolve o fluxo.</summary>
-    [HttpPost("pdtic/{id:long}/fluxos/{chave}/restaurar")]
-    public Task<IActionResult> Restaurar(long id, string chave) =>
-        Executar(async ctx => Ok(await _fluxos.RestaurarAsync(id, chave, ctx)));
-
-    /// <summary>O desenho do fluxo do PDTIC (image/svg+xml), com os nomes do dicionário do órgão.</summary>
+    /// <summary>A figura do sistema para o fluxo do PDTIC (image/svg+xml), com os nomes do dicionário do órgão.</summary>
     [HttpGet("pdtic/{id:long}/fluxos/{chave}/svg")]
     public Task<IActionResult> SvgDoPdtic(long id, string chave) =>
         Executar(async ctx => Svg(await _fluxos.SvgAsync(id, chave, ctx)));
 
-    /// <summary>A geometria do desenho do fluxo do PDTIC (E9), com os nomes do órgão: a mesma de onde sai o SVG.</summary>
-    [HttpGet("pdtic/{id:long}/fluxos/{chave}/geometria")]
-    public Task<IActionResult> GeometriaDoPdtic(long id, string chave) =>
-        Executar(async ctx => Ok(await _fluxos.GeometriaDoPdticAsync(id, chave, ctx)));
+    /// <summary>
+    /// Envia (ou troca) a imagem do órgão para o fluxo: multipart, campo "arquivo", PNG, JPEG ou SVG até
+    /// 5 MB. A equipe do PDTIC com o passo 1.2 editável. Devolve o fluxo como na lista.
+    /// </summary>
+    [HttpPut("pdtic/{id:long}/fluxos/{chave}/imagem")]
+    [RequestSizeLimit(PeFluxoService.LimiteRequisicaoImagemBytes)]
+    [RequestFormLimits(MultipartBodyLengthLimit = PeFluxoService.LimiteRequisicaoImagemBytes)]
+    public Task<IActionResult> EnviarImagem(long id, string chave, IFormFile? arquivo) =>
+        Executar(async ctx =>
+        {
+            if (arquivo == null) throw new service.ApiException(ErrorCode.PeArquivoInvalido, "Envie a imagem no campo \"arquivo\".");
+            await using var conteudo = arquivo.OpenReadStream();
+            var upload = new PeArquivoUpload { NomeOriginal = arquivo.FileName, Tamanho = arquivo.Length, Conteudo = conteudo };
+            return Ok(await _fluxos.EnviarImagemAsync(id, chave, upload, ctx));
+        });
+
+    /// <summary>
+    /// A imagem que o órgão enviou para o fluxo (com nosniff e uma política de conteúdo que não roda nada);
+    /// 404 sem imagem.
+    /// </summary>
+    [HttpGet("pdtic/{id:long}/fluxos/{chave}/imagem")]
+    public Task<IActionResult> Imagem(long id, string chave) =>
+        Executar(async ctx =>
+        {
+            var imagem = await _fluxos.ImagemAsync(id, chave, ctx);
+            Response.Headers["X-Content-Type-Options"] = "nosniff";
+            Response.Headers["Content-Security-Policy"] = "default-src 'none'; img-src data:; style-src 'unsafe-inline'; sandbox";
+            return File(imagem.Conteudo, imagem.TipoMime, imagem.Nome);
+        });
+
+    /// <summary>Tira a imagem do órgão: o fluxo volta à figura do sistema. Devolve o fluxo como na lista.</summary>
+    [HttpDelete("pdtic/{id:long}/fluxos/{chave}/imagem")]
+    public Task<IActionResult> ApagarImagem(long id, string chave) =>
+        Executar(async ctx => Ok(await _fluxos.ApagarImagemAsync(id, chave, ctx)));
 
     // ── Editor ──────────────────────────────────────────────────────────────
 

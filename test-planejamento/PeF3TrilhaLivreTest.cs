@@ -37,7 +37,8 @@ public class PeF3TrilhaLivreTest : PeAprovacaoTestBase
         Assert.Equal(PeDominios.ModoNiveis.Livre, trilha.ModoNiveis);
         Assert.Equal((NivelId("basico"), "Básico", true, true), (trilha.NivelId, trilha.NivelNome, trilha.NivelPadrao, trilha.NivelAtivo));
         // Versão 10: o passo do SGTIC e da equipe entrou no 1.1 (eram 31)
-        Assert.Equal(30, passos.Count);
+        // Versão 11: a estratégia na etapa 3 e os riscos no 2.6 (eram 30)
+        Assert.Equal(28, passos.Count);
         Assert.Equal(7, trilha.Etapas.Count);
 
         // A numeração é a do Avançado de hoje (todos os passos visíveis)
@@ -48,7 +49,7 @@ public class PeF3TrilhaLivreTest : PeAprovacaoTestBase
 
         // O que é do Básico segue a situação dele; o resto aparece opcional
         Assert.Equal(20, passos.Count(p => p.Situacao == PeDominios.Situacao.Obrigatorio));
-        Assert.Equal(10, passos.Count(p => p.Situacao == PeDominios.Situacao.Opcional));
+        Assert.Equal(8, passos.Count(p => p.Situacao == PeDominios.Situacao.Opcional));
         Assert.Equal(PeDominios.Situacao.Obrigatorio, NaTrilha(trilha, "diagnostico.ativos")!.Situacao);
         Assert.Equal(PeDominios.Situacao.Opcional, NaTrilha(trilha, "diagnostico.swot")!.Situacao);
         Assert.Equal(PeDominios.Situacao.Opcional, NaTrilha(trilha, "planejamento.fatores-criticos")!.Situacao);
@@ -59,7 +60,7 @@ public class PeF3TrilhaLivreTest : PeAprovacaoTestBase
     {
         await Modelo.DefinirModoNiveisAsync(new PeModoNiveisDTO { Modo = "definido" }, EmailAdmin);
         await DefinirNivelDoOrgaoAsync(OrgaoSes, "intermediario");
-        Assert.Equal(29, PassosDa(await TrilhaAsync(OrgaoSes)).Count);
+        Assert.Equal(27, PassosDa(await TrilhaAsync(OrgaoSes)).Count);
 
         await Modelo.DefinirModoNiveisAsync(new PeModoNiveisDTO { Modo = "livre" }, EmailAdmin);
         var livre = await TrilhaAsync(OrgaoSes);
@@ -73,7 +74,7 @@ public class PeF3TrilhaLivreTest : PeAprovacaoTestBase
         Assert.Equal(NivelId("intermediario"), Context.PeOrgaosConfig.AsNoTracking().Single(c => c.OrgaoId == OrgaoSes.Id).NivelId);
         await Modelo.DefinirModoNiveisAsync(new PeModoNiveisDTO { Modo = "definido" }, EmailAdmin);
         var definido = await TrilhaAsync(OrgaoSes);
-        Assert.Equal((NivelId("intermediario"), 29), (definido.NivelId, PassosDa(definido).Count));
+        Assert.Equal((NivelId("intermediario"), 27), (definido.NivelId, PassosDa(definido).Count));
         Assert.Equal(PeDominios.Situacao.Obrigatorio, NaTrilha(definido, "diagnostico.swot")!.Situacao);
     }
 
@@ -100,7 +101,7 @@ public class PeF3TrilhaLivreTest : PeAprovacaoTestBase
         Assert.Equal(PeDominios.Situacao.Obrigatorio, NaTrilha(trilha, "diagnostico.ativos")!.Situacao);
         Assert.Equal(PeDominios.Situacao.Opcional, NaTrilha(trilha, "preparacao.metodologia")!.Situacao);
         Assert.True(NaTrilha(trilha, "preparacao.metodologia")!.AjustadoParaOrgao);
-        Assert.Equal(29, PassosDa(trilha).Count);
+        Assert.Equal(27, PassosDa(trilha).Count);
     }
 
     [Fact]
@@ -153,10 +154,10 @@ public class PeF3TrilhaLivreTest : PeAprovacaoTestBase
         Assert.Equal(4, swot.Secoes.Count);
         Assert.All(swot.Secoes, s => Assert.Equal(PeDominios.Situacao.Obrigatorio, s.Situacao));
 
-        // O checklist do referencial (só no Avançado) aparece opcional no passo do referencial (que está no Intermediário)
-        var referencial = NaTrilha(trilha, "diagnostico.referencial-estrategico")!;
-        Assert.Equal(PeDominios.Situacao.Opcional, referencial.Secoes.Single(s => s.Chave == "checklist_referencial").Situacao);
-        Assert.Equal(PeDominios.Situacao.Obrigatorio, referencial.Secoes.Single(s => s.Chave == "objetivos_tic").Situacao);
+        // O plano do levantamento (só no Avançado) aparece opcional no passo das necessidades (que está no Básico)
+        var necessidades = NaTrilha(trilha, "diagnostico.necessidades-tic")!;
+        Assert.Equal(PeDominios.Situacao.Opcional, necessidades.Secoes.Single(s => s.Chave == "plano_levantamento").Situacao);
+        Assert.Equal(PeDominios.Situacao.Obrigatorio, necessidades.Secoes.Single(s => s.Chave == "necessidades").Situacao);
     }
 
     [Fact]

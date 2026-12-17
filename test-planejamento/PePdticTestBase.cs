@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using api.Planejamento;
 using app.Auth;
 using app.Models;
@@ -50,6 +51,18 @@ public abstract class PePdticTestBase : PeReferenciaisTestBase
     protected async Task<PeRegistroResponse> IncluirNoPdticAsync(long pdticId, string secao, object? dados = null, object? vinculos = null,
         User? user = null, long? cicloId = null) =>
         await Registros.CriarAsync(PeDono.DoPdtic(pdticId), secao, Salvar(dados, vinculos), await ContextoDe(user ?? UserOrgaoSes), cicloId);
+
+    /// <summary>
+    /// A área demandante do PDTIC (versão 11: a necessidade liga a área cadastrada no mesmo passo, obrigatória
+    /// no Intermediário e no Avançado): a primeira que houver ou uma nova.
+    /// </summary>
+    protected async Task<long> AreaDemandanteAsync(long pdticId, User? user = null)
+    {
+        var secao = Context.PeSecoes.AsNoTracking().Single(s => s.Chave == "areas_demandantes" && s.ExcluidoEm == null).Id;
+        var existente = Context.PeRegistros.AsNoTracking().Where(r => r.PdticId == pdticId && r.SecaoId == secao)
+            .OrderBy(r => r.Id).Select(r => (long?)r.Id).FirstOrDefault();
+        return existente ?? (await IncluirNoPdticAsync(pdticId, "areas_demandantes", new { nome = "Regulação" }, user: user)).Id;
+    }
 
     protected async Task<PePdticSituacaoResponse> SituacaoAsync(long pdticId, User? user = null) =>
         await Pdtics.SituacaoAsync(pdticId, await ContextoDe(user ?? UserOrgaoSes));

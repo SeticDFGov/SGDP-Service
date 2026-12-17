@@ -40,18 +40,19 @@ public class PeOrgaoResumoTest : PePaineisTestBase
         Assert.Equal((pdtic.Id, "em_elaboracao"), (resumo.Pdtic!.Id, resumo.Pdtic.Situacao));
         Assert.Single(resumo.Versoes);
 
-        // Básico: 6 etapas; a etapa 1 com os 3 obrigatórios feitos (F3: a metodologia, opcional pelo ajuste e
+        // Básico: 6 etapas; a etapa 1 com os 2 obrigatórios feitos (versão 11: a estratégia foi para a etapa 3) (F3: a metodologia, opcional pelo ajuste e
         // marcada como "não se aplica", fica fora da conta dos obrigatórios e dos opcionais feitos); a
         // 2 completa (desde 2026-12-03, sem a atenção por comentário)
         Assert.Equal(new[] { 1, 2, 3, 4, 5, 6 }, resumo.Andamento.Select(e => e.Etapa));
-        Assert.Equal(("Preparar o PDTIC", 3, 3, 0), (resumo.Andamento[0].Titulo, resumo.Andamento[0].Feitos, resumo.Andamento[0].Total,
+        Assert.Equal(("Preparar o PDTIC", 2, 2, 0), (resumo.Andamento[0].Titulo, resumo.Andamento[0].Feitos, resumo.Andamento[0].Total,
             resumo.Andamento[0].OpcionaisFeitos));
         Assert.Equal((4, 4), (resumo.Andamento[1].Feitos, resumo.Andamento[1].Total));
         // Etapa 3: o envio e a deliberação pendentes; a publicação aguardando a aprovação
-        Assert.Equal((5, 8, 0, 1), (resumo.Andamento[2].Feitos, resumo.Andamento[2].Total, resumo.Andamento[2].Atrasados, resumo.Andamento[2].Aguardando));
+        // Versão 11: a estratégia (3.1) entrou na etapa 3
+        Assert.Equal((6, 9, 0, 1), (resumo.Andamento[2].Feitos, resumo.Andamento[2].Total, resumo.Andamento[2].Atrasados, resumo.Andamento[2].Aguardando));
         Assert.All(resumo.Andamento.Skip(3), e => Assert.Equal(e.Total, e.Aguardando));
-        // Sem a atenção por comentário (2026-12-03), o próximo é o envio (3.6 no Básico)
-        Assert.Equal("3.6", resumo.ProximoPasso);
+        // Sem a atenção por comentário (2026-12-03), o próximo é o envio (3.7 no Básico desde a versão 11)
+        Assert.Equal("3.7", resumo.ProximoPasso);
 
         Assert.Equal((pdtic.Id, "em_elaboracao"), (resumo.Conformidade.PdticId!.Value, resumo.Conformidade.PdticSituacao));
         var naoSeAplica = Assert.Single(resumo.NaoSeAplica);
@@ -60,9 +61,9 @@ public class PeOrgaoResumoTest : PePaineisTestBase
         // Desde 2026-12-03, sem os comentários abertos; as seções e os campos "não se aplica" (nenhum aqui)
         Assert.Empty(resumo.NaoSeAplicaItens);
 
-        // A aprovação do SGTIC, no passo do envio (3.6 no Básico)
+        // A aprovação do SGTIC, no passo do envio (3.7 no Básico desde a versão 11)
         var aprovacao = Assert.Single(resumo.Aprovacoes);
-        Assert.Equal(("3.6", "Aprovação do PDTIC pelo SGTIC", "aprovado", new DateOnly(2026, 9, 1)),
+        Assert.Equal(("3.7", "Aprovação do PDTIC pelo SGTIC", "aprovado", new DateOnly(2026, 9, 1)),
             (aprovacao.PassoNumero, aprovacao.Rotulo, aprovacao.DecisaoValor, aprovacao.Data!.Value));
         Assert.Equal("Aprovado", aprovacao.Decisao);
         Assert.EndsWith("nº 3/2026", aprovacao.Ato);

@@ -16,10 +16,10 @@ namespace service.Planejamento;
 /// <list type="bullet">
 /// <item>Modelo: os fluxos do guia (figuras 4 a 22), semeados pelo carregador; o administrador
 /// do módulo (e o admin geral) muda o nome e a definição, com histórico; todo papel lê.</item>
-/// <item>Cópia do órgão: só existe quando o órgão muda alguma coisa (decisão 14: sem cópia, vale
-/// o modelo na hora); gravar igual ao modelo apaga a cópia; "restaurar" volta ao modelo. Quem
-/// grava: a equipe do órgão (e o admin geral), com o PDTIC em elaboração ou devolvido. Se o
-/// modelo mudar depois que o órgão gravou, ModeloMudou avisa.</item>
+/// <item>Desde a segunda rodada da SBGP (2026-12-17), o órgão não edita mais os fluxos: cada fluxo do
+/// PDTIC é o desenho do modelo (com os nomes do dicionário do órgão) e o órgão pode enviar uma imagem
+/// própria no lugar dele (<see cref="EnviarImagemAsync"/>, em PeFluxoFiguras.cs). As cópias que o
+/// órgão gravou antes (pe_fluxo) ficam no banco, sem uso.</item>
 /// <item>Desenho: <see cref="PeFluxoDesenho"/>, com os nomes do dicionário do órgão (ou os
 /// padrão, no modelo).</item>
 /// <item>Geometria (E9): o mesmo desenho como dados, para o editor visual. O SVG e a geometria
@@ -31,7 +31,7 @@ namespace service.Planejamento;
 /// Nada aqui está no caminho de cada requisição: só as actions dos fluxos e do documento leem
 /// as tabelas pe_fluxo_modelo e pe_fluxo.
 /// </summary>
-public class PeFluxoService : IPeFluxoService
+public partial class PeFluxoService : IPeFluxoService
 {
     public const string TipoSvg = "image/svg+xml";
 
@@ -119,114 +119,32 @@ public class PeFluxoService : IPeFluxoService
         var pdtic = await PePdticService.LerAsync(_context, _permissoes, pdticId, ctx);
         var modelos = await _context.PeFluxosModelo.AsNoTracking().OrderBy(m => m.Ordem).ThenBy(m => m.Id).ToListAsync();
         if (modelos.Count == 0 && await AindaNaoCarregadosAsync(_context)) throw Indisponivel();
-        var copias = await _context.PeFluxos.AsNoTracking().Where(f => f.PdticId == pdtic.Id).ToDictionaryAsync(f => f.ModeloId);
-        var nomes = await PeNomes.CarregarAsync(_context, copias.Values.Select(c => c.AlteradoPor ?? c.CriadoPor));
-        return modelos.Select(m =>
-        {
-            copias.TryGetValue(m.Id, out var copia);
-            return new PeFluxoResumoResponse
-            {
-                Chave = m.Chave,
-                Nome = copia?.Nome ?? m.Nome,
-                FiguraGuia = m.FiguraGuia,
-                Personalizado = copia != null,
-                ModeloMudou = copia != null && copia.ModeloHash != HashDoModelo(m),
-                AlteradoEm = copia?.AlteradoEm ?? copia?.CriadoEm,
-                AlteradoPor = copia?.AlteradoPor ?? copia?.CriadoPor,
-                AlteradoPorNome = nomes.De(copia?.AlteradoPor ?? copia?.CriadoPor),
-                Ordem = m.Ordem
-            };
-        }).ToList();
+        var imagens = await ImagensDoOrgaoAsync(_context, pdtic.Id);
+        var nomes = await PeNomes.CarregarAsync(_context, imagens.Values.Select(i => i.EnviadaPor));
+        return modelos.Select(m => Resumo(m, imagens.GetValueOrDefault(m.Chave), nomes)).ToList();
     }
 
     public async Task<PeFluxoResponse> ObterAsync(long pdticId, string chave, PeUserContext ctx)
     {
         var pdtic = await PePdticService.LerAsync(_context, _permissoes, pdticId, ctx);
         var modelo = await ModeloAsync(_context, chave);
-        var copia = await _context.PeFluxos.AsNoTracking().FirstOrDefaultAsync(f => f.PdticId == pdtic.Id && f.ModeloId == modelo.Id);
-        return await RespostaAsync(pdtic, modelo, copia, ctx);
-    }
-
-    public async Task<PeFluxoResponse> SalvarAsync(long pdticId, string chave, PeFluxoSalvarDTO dto, PeUserContext ctx)
-    {
-        var pdtic = await PdticParaEditarAsync(pdticId, ctx);
-        var modelo = await ModeloAsync(_context, chave);
-        var definicao = await LerValidaAsync(dto.Definicao, async () => (await NomesDoOrgaoAsync(pdtic)).Mapa);
-        var copia = await _context.PeFluxos.FirstOrDefaultAsync(f => f.PdticId == pdtic.Id && f.ModeloId == modelo.Id);
-        var nome = NomeInformado(dto.Nome, copia?.Nome ?? modelo.Nome, modelo.Nome);
-        var json = PeFluxoDefinicaoLeitor.ParaJson(definicao);
-        var agora = DateTime.UtcNow;
-
-        var igualAoModelo = nome == modelo.Nome && Canonico(json) == Canonico(modelo.Definicao);
-        // F3: a cópia do fluxo mudou de fato (para a validação da equipe nos passos com fluxos)
-        var mudou = igualAoModelo
-            ? copia != null
-            : copia == null || copia.Nome != nome || Canonico(copia.Definicao) != Canonico(json);
-        if (igualAoModelo)
-        {
-            // Igual ao modelo: não é adaptação; o fluxo volta a seguir o modelo
-            if (copia != null) _context.PeFluxos.Remove(copia);
-        }
-        else
-        {
-            if (copia == null)
-            {
-                copia = new PeFluxo { PdticId = pdtic.Id, ModeloId = modelo.Id, CriadoEm = agora, CriadoPor = ctx.Email };
-                _context.PeFluxos.Add(copia);
-            }
-            else
-            {
-                copia.AlteradoEm = agora;
-                copia.AlteradoPor = ctx.Email;
-            }
-            copia.Nome = nome;
-            copia.Definicao = json;
-            copia.ModeloHash = HashDoModelo(modelo);
-        }
-        Tocar(pdtic, ctx, agora);
-        await _context.SaveChangesAsync();
-        if (mudou) await PeValidacaoDaEquipe.MarcarMudancaNosFluxosAsync(_context, pdtic, agora);
-        return await ObterDepoisDeGravarAsync(pdtic.Id, modelo, ctx);
-    }
-
-    public async Task<PeFluxoResponse> RestaurarAsync(long pdticId, string chave, PeUserContext ctx)
-    {
-        var pdtic = await PdticParaEditarAsync(pdticId, ctx);
-        var modelo = await ModeloAsync(_context, chave);
-        var copia = await _context.PeFluxos.FirstOrDefaultAsync(f => f.PdticId == pdtic.Id && f.ModeloId == modelo.Id);
-        if (copia != null)
-        {
-            _context.PeFluxos.Remove(copia);
-            var agora = DateTime.UtcNow;
-            Tocar(pdtic, ctx, agora);
-            await _context.SaveChangesAsync();
-            await PeValidacaoDaEquipe.MarcarMudancaNosFluxosAsync(_context, pdtic, agora);
-        }
-        return await ObterDepoisDeGravarAsync(pdtic.Id, modelo, ctx);
+        return await RespostaAsync(pdtic, modelo, ctx);
     }
 
     public async Task<string> SvgAsync(long pdticId, string chave, PeUserContext ctx) =>
         (await DesenhoDoPdticAsync(pdticId, chave, ctx)).Desenho.Svg;
 
-    public async Task<PeFluxoGeometria> GeometriaDoPdticAsync(long pdticId, string chave, PeUserContext ctx)
-    {
-        var (desenho, definicao) = await DesenhoDoPdticAsync(pdticId, chave, ctx);
-        return ComOsErrosDaGuardada(desenho.Geometria, definicao);
-    }
-
     /// <summary>
-    /// O desenho do fluxo do PDTIC (a cópia do órgão ou, sem ela, o modelo), com os nomes do
-    /// dicionário do órgão: a fonte do SVG e da geometria.
+    /// O desenho do fluxo do PDTIC: o do modelo, com os nomes do dicionário do órgão (desde a segunda
+    /// rodada da SBGP, a cópia que o órgão gravou antes não vale mais).
     /// </summary>
     private async Task<(PeFluxoDesenho Desenho, string Definicao)> DesenhoDoPdticAsync(long pdticId, string chave, PeUserContext ctx)
     {
         var pdtic = await PePdticService.LerAsync(_context, _permissoes, pdticId, ctx);
         var modelo = await ModeloAsync(_context, chave);
-        var copia = await _context.PeFluxos.AsNoTracking().FirstOrDefaultAsync(f => f.PdticId == pdtic.Id && f.ModeloId == modelo.Id);
         var (mapa, _) = await NomesDoOrgaoAsync(pdtic);
-        var guardada = copia?.Definicao ?? modelo.Definicao;
-        var desenho = PeFluxoDesenho.Desenhar(PeFluxoDefinicaoLeitor.DoBanco(guardada), copia?.Nome ?? modelo.Nome, mapa);
-        return (desenho, guardada);
+        var desenho = PeFluxoDesenho.Desenhar(PeFluxoDefinicaoLeitor.DoBanco(modelo.Definicao), modelo.Nome, mapa);
+        return (desenho, modelo.Definicao);
     }
 
     // ── Prévia do editor ────────────────────────────────────────────────────
@@ -289,8 +207,13 @@ public class PeFluxoService : IPeFluxoService
 
     // ── Documento (E5): o desenho do bloco de fluxo ─────────────────────────
 
-    /// <summary>O desenho de um fluxo para o documento: o nome com a figura, o SVG, o tamanho e a descrição.</summary>
-    public sealed record ParaDocumento(string Nome, string Svg, double Largura, double Altura, bool Personalizado, List<string> Descricao);
+    /// <summary>
+    /// O desenho de um fluxo para o documento: o nome com a figura, o SVG, o tamanho e a descrição. Desde a
+    /// segunda rodada da SBGP, com a imagem que o órgão enviou (Imagem; Personalizado = tem imagem): o
+    /// documento a mostra no lugar do desenho do sistema.
+    /// </summary>
+    public sealed record ParaDocumento(string Nome, string Svg, double Largura, double Altura, bool Personalizado, List<string> Descricao,
+        ImagemDoFluxo? Imagem = null);
 
     /// <summary>
     /// Os desenhos dos fluxos que o documento de um PDTIC mostra (a cópia do órgão ou o modelo),
@@ -303,20 +226,18 @@ public class PeFluxoService : IPeFluxoService
         if (chaves.Count == 0) return saida;
         var modelos = await context.PeFluxosModelo.AsNoTracking().Where(m => chaves.Contains(m.Chave)).ToListAsync();
         if (modelos.Count == 0) return saida;
-        var ids = modelos.Select(m => m.Id).ToList();
-        var copias = await context.PeFluxos.AsNoTracking().Where(f => f.PdticId == pdticId && ids.Contains(f.ModeloId)).ToDictionaryAsync(f => f.ModeloId);
+        var imagens = await ImagensDoOrgaoAsync(context, pdticId, comConteudo: true);
         var mapa = PeFluxoNomes.Mapa(marcadores, camposDoDicionario);
         foreach (var modelo in modelos)
         {
-            copias.TryGetValue(modelo.Id, out var copia);
-            var nome = copia?.Nome ?? modelo.Nome;
-            var desenho = PeFluxoDesenho.Desenhar(PeFluxoDefinicaoLeitor.DoBanco(copia?.Definicao ?? modelo.Definicao), nome, mapa);
-            var legenda = PeFluxoDesenho.ResolverNome(nome, mapa);
+            var imagem = imagens.GetValueOrDefault(modelo.Chave);
+            var desenho = PeFluxoDesenho.Desenhar(PeFluxoDefinicaoLeitor.DoBanco(modelo.Definicao), modelo.Nome, mapa);
+            var legenda = PeFluxoDesenho.ResolverNome(modelo.Nome, mapa);
             if (!string.IsNullOrWhiteSpace(modelo.FiguraGuia))
-                legenda += copia != null
+                legenda += imagem != null
                     ? $" (adaptado da {modelo.FiguraGuia.Trim().ToLower(CultureInfo.GetCultureInfo("pt-BR"))} do guia)"
                     : $" ({modelo.FiguraGuia.Trim().ToLower(CultureInfo.GetCultureInfo("pt-BR"))} do guia)";
-            saida[modelo.Chave] = new ParaDocumento(legenda, desenho.Svg, desenho.Largura, desenho.Altura, copia != null, desenho.Descricao);
+            saida[modelo.Chave] = new ParaDocumento(legenda, desenho.Svg, desenho.Largura, desenho.Altura, imagem != null, desenho.Descricao, imagem);
         }
         return saida;
     }
@@ -330,29 +251,25 @@ public class PeFluxoService : IPeFluxoService
 
     // ── Apoio ───────────────────────────────────────────────────────────────
 
-    private async Task<PeFluxoResponse> ObterDepoisDeGravarAsync(long pdticId, PeFluxoModelo modelo, PeUserContext ctx)
+    private async Task<PeFluxoResponse> RespostaAsync(PePdtic pdtic, PeFluxoModelo modelo, PeUserContext ctx)
     {
-        var pdtic = await _context.PePdtics.AsNoTracking().FirstAsync(p => p.Id == pdticId);
-        var copia = await _context.PeFluxos.AsNoTracking().FirstOrDefaultAsync(f => f.PdticId == pdticId && f.ModeloId == modelo.Id);
-        return await RespostaAsync(pdtic, modelo, copia, ctx);
+        var imagem = (await ImagensDoOrgaoAsync(_context, pdtic.Id)).GetValueOrDefault(modelo.Chave);
+        var nomes = await PeNomes.CarregarAsync(_context, new[] { imagem?.EnviadaPor });
+        return new PeFluxoResponse
+        {
+            Chave = modelo.Chave,
+            Nome = modelo.Nome,
+            FiguraGuia = modelo.FiguraGuia,
+            Definicao = PeFluxoDefinicaoLeitor.DoBanco(modelo.Definicao),
+            Personalizado = imagem != null,
+            ModeloMudou = false,
+            PodeEditar = await PodeTrocarImagemAsync(pdtic, ctx),
+            AlteradoEm = imagem?.EnviadaEm,
+            AlteradoPor = imagem?.EnviadaPor,
+            AlteradoPorNome = nomes.De(imagem?.EnviadaPor),
+            Imagem = Imagem(imagem, nomes)
+        };
     }
-
-    private async Task<PeFluxoResponse> RespostaAsync(PePdtic pdtic, PeFluxoModelo modelo, PeFluxo? copia, PeUserContext ctx) =>
-        Resposta(pdtic, modelo, copia, ctx, await PeNomes.CarregarAsync(_context, new[] { copia?.AlteradoPor ?? copia?.CriadoPor }));
-
-    private PeFluxoResponse Resposta(PePdtic pdtic, PeFluxoModelo modelo, PeFluxo? copia, PeUserContext ctx, PeNomes nomes) => new()
-    {
-        Chave = modelo.Chave,
-        Nome = copia?.Nome ?? modelo.Nome,
-        FiguraGuia = modelo.FiguraGuia,
-        Definicao = PeFluxoDefinicaoLeitor.DoBanco(copia?.Definicao ?? modelo.Definicao),
-        Personalizado = copia != null,
-        ModeloMudou = copia != null && copia.ModeloHash != HashDoModelo(modelo),
-        PodeEditar = _permissoes.PodeEditarPdtic(ctx, pdtic.OrgaoId) && PeEdicaoPdtic.ElaboracaoAberta(pdtic),
-        AlteradoEm = copia?.AlteradoEm ?? copia?.CriadoEm,
-        AlteradoPor = copia?.AlteradoPor ?? copia?.CriadoPor,
-        AlteradoPorNome = nomes.De(copia?.AlteradoPor ?? copia?.CriadoPor)
-    };
 
     private static PeFluxoModeloResponse Modelo(PeFluxoModelo m, PeNomes nomes) => new()
     {
@@ -365,15 +282,6 @@ public class PeFluxoService : IPeFluxoService
         AlteradoPor = m.AlteradoPor,
         AlteradoPorNome = nomes.De(m.AlteradoPor)
     };
-
-    private async Task<PePdtic> PdticParaEditarAsync(long pdticId, PeUserContext ctx)
-    {
-        var pdtic = await PePdticService.LerAsync(_context, _permissoes, pdticId, ctx, rastrear: true);
-        if (!_permissoes.PodeEditarPdtic(ctx, pdtic.OrgaoId))
-            throw new ApiException(ErrorCode.PeSemPermissao, "Só a equipe do PDTIC adapta os fluxos do PDTIC.");
-        if (!PeEdicaoPdtic.ElaboracaoAberta(pdtic)) throw PePdticService.Fechado(pdtic);
-        return pdtic;
-    }
 
     /// <summary>Gravar um fluxo toca o PDTIC (alterado em e por), com a situação como token de concorrência.</summary>
     private static void Tocar(PePdtic pdtic, PeUserContext ctx, DateTime agora)

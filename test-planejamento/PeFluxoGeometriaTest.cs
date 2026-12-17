@@ -212,42 +212,6 @@ public class PeFluxoGeometriaTest : PeFluxoTestBase
         Assert.Equal(svg, SvgDe(doJson));
     }
 
-    [Fact]
-    public async Task DoPdtic_ACopiaDoOrgaoComOsNomes_OMesmoDesenhoDoSvgEDaPrevia()
-    {
-        var pdtic = await AbrirSesAsync();
-        await PreencherNomesAsync(pdtic.Id);
-        var definicao = DefinicaoDoModelo("planejamento");
-        definicao.Elementos.Single(e => e.Numero == "3.6").Nome = "Listar os fatores críticos de sucesso";
-        await Fluxos.SalvarAsync(pdtic.Id, "planejamento", Corpo(definicao, "Planejamento da Saúde"), await Orgao());
-
-        var consulta = await ContextoDe(UserConsultaSes);
-        var g = await Fluxos.GeometriaDoPdticAsync(pdtic.Id, "planejamento", consulta);
-        Assert.Empty(g.Erros);
-        Assert.Equal("Planejamento da Saúde", g.Titulo);
-        Assert.NotNull(g.FaixaTitulo);
-        Assert.Equal("Planejamento da Saúde", string.Join(" ", g.FaixaTitulo!.Linhas));
-        var comite = g.Raias.Single(r => r.NomeOriginal == "{nomes.comite}");
-        Assert.Equal("Subcomitê Gestor de TIC da Saúde", comite.Nome);
-        Assert.Equal(comite.Nome, string.Join(" ", comite.Linhas));
-        Assert.Equal("Secretária de Estado de Saúde", g.Raias.Single(r => r.NomeOriginal == "{nomes.autoridade_cargo}").Nome);
-        Assert.Contains(g.Elementos, e => e.Nome == "Listar os fatores críticos de sucesso" && e.Numero == "3.6");
-        Assert.StartsWith("Raias: Secretária de Estado de Saúde, Subcomitê Gestor de TIC da Saúde", g.Descricao[0]);
-
-        // O SVG gravado (prévia e PDF) sai desta geometria
-        Assert.Equal(await Fluxos.SvgAsync(pdtic.Id, "planejamento", consulta), SvgDe(g));
-
-        // A prévia da mesma definição, com o PDTIC e o nome, dá a mesma geometria (a tela do
-        // editor é o PDF); sem o nome, falta a faixa do fluxo
-        var salvo = await Fluxos.ObterAsync(pdtic.Id, "planejamento", consulta);
-        var previa = await Fluxos.GeometriaAsync(Previa(salvo.Definicao, pdtic.Id, salvo.Nome), await Orgao());
-        Assert.Equal(JsonDe(g), JsonDe(previa));
-        Assert.Null((await Fluxos.GeometriaAsync(Previa(salvo.Definicao, pdtic.Id), await Orgao())).FaixaTitulo);
-        // Sem o PDTIC, os nomes padrão
-        var padrao = await Fluxos.GeometriaAsync(Previa(salvo.Definicao, nome: salvo.Nome), await Orgao());
-        Assert.Equal("Comitê de Governança Digital", padrao.Raias.Single(r => r.NomeOriginal == "{nomes.comite}").Nome);
-    }
-
     // ── Definição incompleta (durante a edição) ───────────────────────────────
 
     [Fact]
@@ -570,13 +534,6 @@ public class PeFluxoGeometriaTest : PeFluxoTestBase
         Assert.Equal(Codigo(ErrorCode.PeSemPermissao), await ErroAsync(async () => await Fluxos.GeometriaDoModeloAsync("preparacao", await ContextoDe(UserSemPapel))));
         Assert.Equal(Codigo(ErrorCode.PeFluxoNaoEncontrado), await ErroAsync(async () => await Fluxos.GeometriaDoModeloAsync("nao_existe", await Admin())));
 
-        // PDTIC: quem vê o órgão (a consulta e os papéis globais inclusive)
-        foreach (var user in new[] { UserOrgaoSes, UserConsultaSes, UserPeSgdi, UserPeCgtic, UserPeAdmin, UserAdminGeral })
-            Assert.NotEmpty((await Fluxos.GeometriaDoPdticAsync(pdtic.Id, "preparacao", await ContextoDe(user))).Elementos);
-        Assert.Equal(Codigo(ErrorCode.PeSemPermissao), await ErroAsync(async () => await Fluxos.GeometriaDoPdticAsync(pdtic.Id, "preparacao", await ContextoDe(UserOrgaoSeec))));
-        Assert.Equal(Codigo(ErrorCode.PePdticNaoEncontrado), await ErroAsync(async () => await Fluxos.GeometriaDoPdticAsync(999_999, "preparacao", await Orgao())));
-        Assert.Equal(Codigo(ErrorCode.PeFluxoNaoEncontrado), await ErroAsync(async () => await Fluxos.GeometriaDoPdticAsync(pdtic.Id, "nao_existe", await Orgao())));
-
         // Prévia: todo papel; com o PDTIC, só quem vê o órgão
         Assert.NotEmpty((await Fluxos.GeometriaAsync(Previa(Simples()), await ContextoDe(UserPeCgtic))).Elementos);
         Assert.NotEmpty((await Fluxos.GeometriaAsync(Previa(Simples(), pdtic.Id), await ContextoDe(UserConsultaSes))).Elementos);
@@ -602,9 +559,6 @@ public class PeFluxoGeometriaTest : PeFluxoTestBase
         var (status, corpo) = Resultado(await orgao.GeometriaDoModelo("diagnostico"));
         Assert.Equal(StatusCodes.Status200OK, status);
         Assert.Equal(20, Assert.IsType<PeFluxoGeometria>(corpo).Elementos.Count);
-        (status, corpo) = Resultado(await ControladorFluxos(UserConsultaSes).GeometriaDoPdtic(pdtic.Id, "diagnostico"));
-        Assert.Equal(StatusCodes.Status200OK, status);
-        Assert.Empty(Assert.IsType<PeFluxoGeometria>(corpo).Erros);
 
         // Definição incompleta: 200 com os problemas
         var solto = Simples();
@@ -623,14 +577,10 @@ public class PeFluxoGeometriaTest : PeFluxoTestBase
         Assert.Equal((StatusCodes.Status400BadRequest, (int)ErrorCode.PeDadosInvalidos), (status, CodigoDe(corpo)));
 
         // 403 e 404 com corpo
-        (status, corpo) = Resultado(await ControladorFluxos(UserOrgaoSeec).GeometriaDoPdtic(pdtic.Id, "diagnostico"));
-        Assert.Equal((StatusCodes.Status403Forbidden, (int)ErrorCode.PeSemPermissao), (status, CodigoDe(corpo)));
         (status, corpo) = Resultado(await ControladorFluxos(UserSemPapel).Geometria(JsonSerializer.SerializeToElement(new { Definicao = ComoJson(Simples()) })));
         Assert.Equal((StatusCodes.Status403Forbidden, (int)ErrorCode.PeSemPermissao), (status, CodigoDe(corpo)));
         (status, corpo) = Resultado(await orgao.GeometriaDoModelo("nao_existe"));
         Assert.Equal((StatusCodes.Status404NotFound, (int)ErrorCode.PeFluxoNaoEncontrado), (status, CodigoDe(corpo)));
-        (status, corpo) = Resultado(await orgao.GeometriaDoPdtic(999_999, "diagnostico"));
-        Assert.Equal((StatusCodes.Status404NotFound, (int)ErrorCode.PePdticNaoEncontrado), (status, CodigoDe(corpo)));
     }
 
     [Fact]

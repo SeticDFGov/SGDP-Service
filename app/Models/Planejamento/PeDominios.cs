@@ -839,6 +839,43 @@ public static class PeDominios
     }
 
     /// <summary>
+    /// Segunda rodada da SBGP (2026-12-17, versão 11 do modelo inicial): as chaves que o código usa. O
+    /// inventário do 2.4 em duas tabelas (a de antes, ativos, ficou com os sistemas e serviços), a
+    /// priorização das necessidades preenchida no 3.2 e as figuras dos fluxos do órgão (seção interna do
+    /// 1.2, preenchida pelas rotas das figuras).
+    /// </summary>
+    public static class Inventario
+    {
+        public const string SecaoSistemas = "ativos";
+        public const string SecaoInfraestrutura = "infraestrutura";
+        public const string CampoTipo = "tipo";
+
+        // Os tipos da tabela de antes que vão para a infraestrutura, com o tipo equivalente nela
+        public static readonly IReadOnlyDictionary<string, string> TiposQueVaoParaAInfraestrutura = new Dictionary<string, string>
+        {
+            ["infraestrutura"] = "outro",
+            ["rede"] = "ativos_rede"
+        };
+    }
+
+    public static class Priorizacao
+    {
+        public const string Passo = "planejamento.priorizacao";
+        public const string Secao = "necessidades";
+        public const string CampoPrioridade = "prioridade";
+        public const string CampoPrioridadeSimples = "prioridade_simples";
+        public const string CampoPriorizada = "priorizada";
+        public const string CampoDescricao = "descricao";
+    }
+
+    public static class FluxosDoOrgao
+    {
+        public const string Secao = "fluxos_orgao";
+        public const string CampoFluxo = "fluxo";
+        public const string CampoImagem = "imagem";
+    }
+
+    /// <summary>
     /// Chaves das seções, dos campos e dos passos do acompanhamento que o código usa (itens do
     /// sistema, semeados na E2: não mudam de chave nem de tipo). As seções por ciclo são marcadas
     /// pelo carregador (versão 6): o monitoramento em 5.1 e 5.2 e a avaliação em 6.1 a 6.3.
@@ -856,6 +893,8 @@ public static class PeDominios
         public const string CampoIndicador = "indicador";
         public const string CampoValoresReferencia = "valores_referencia";
         public const string SecaoProjetos = "projetos";
+        // O passo em que os projetos ficavam até a versão 10 (a edição deles ainda segue a regra dele)
+        public const string PassoQuemAcompanha = "plano-acompanhamento.quem-acompanha";
         public const string CampoAcao = "acao";
         public const string CampoPesoDaAcaoNaMeta = "peso_da_acao_na_meta";
 

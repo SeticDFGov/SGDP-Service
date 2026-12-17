@@ -251,7 +251,7 @@ public class PeF1AprovacaoTest : PeAprovacaoTestBase
         Assert.NotNull(situacao.ProximoPasso);
 
         // Depois da primeira gravação, o próximo passo é o de sempre, sem o motivo
-        await IncluirNoPdticAsync(revisao.Id, "ativos", new { nome = "Firewall", tipo = "infraestrutura", situacao = "em_operacao" });
+        await IncluirNoPdticAsync(revisao.Id, "ativos", new { nome = "Firewall", tipo = "servico", situacao = "em_operacao" });
         Assert.Null((await SituacaoAsync(revisao.Id)).ProximoPassoMotivo);
     }
 

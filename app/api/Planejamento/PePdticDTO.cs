@@ -1,3 +1,5 @@
+using System.Text.Json;
+
 namespace api.Planejamento;
 
 // ── PDTIC dos órgãos (E4) ────────────────────────────────────────────────────
@@ -392,4 +394,51 @@ public class PeSistemaIaPgiaResponse
 
     // Fase do ciclo de vida ("Implantado (em uso)", "Em aquisição"...)
     public string Situacao { get; set; } = string.Empty;
+}
+
+/// <summary>
+/// Segunda rodada da SBGP (2026-12-17): a priorização das necessidades no passo dela (3.2). As
+/// necessidades são as do 2.6 (o mesmo registro), com a descrição só para leitura e os campos da
+/// priorização, na ordem da prioridade (a calculada, da maior para a menor; depois a simples, alta,
+/// média e baixa; as sem nota no fim, na ordem do cadastro).
+/// </summary>
+public class PePriorizacaoResponse
+{
+    public long PassoId { get; set; }
+
+    public string PassoNumero { get; set; } = string.Empty;
+
+    // A seção das necessidades e o passo em que ela é cadastrada (2.6)
+    public string SecaoChave { get; set; } = string.Empty;
+
+    public string SecaoTitulo { get; set; } = string.Empty;
+
+    public string PassoDaSecaoNumero { get; set; } = string.Empty;
+
+    // A equipe do PDTIC (ou o admin geral) com o passo da priorização editável agora
+    public bool PodeEditar { get; set; }
+
+    // Os campos da priorização que o órgão vê, na ordem da seção, com o Obrigatorio já resolvido (o
+    // calculado, prioridade, só se mostra)
+    public List<PeTrilhaCampo> Campos { get; set; } = new();
+
+    public List<PePriorizacaoItemResponse> Itens { get; set; } = new();
+}
+
+public class PePriorizacaoItemResponse
+{
+    public long RegistroId { get; set; }
+
+    public string? Codigo { get; set; }
+
+    // A descrição da necessidade (o campo principal), só para leitura
+    public string Descricao { get; set; } = string.Empty;
+
+    // Só os campos da priorização com valor
+    public Dictionary<string, JsonElement> Dados { get; set; } = new();
+
+    public Dictionary<string, string> Rotulos { get; set; } = new();
+
+    // As chaves dos campos obrigatórios da priorização ainda vazios (o que o passo cobra)
+    public List<string> Faltam { get; set; } = new();
 }

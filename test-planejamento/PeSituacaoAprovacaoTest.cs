@@ -47,11 +47,14 @@ public class PeSituacaoAprovacaoTest : PeAprovacaoTestBase
         Assert.DoesNotContain("decisão", await Falta());
         await Modelo.DefinirSituacaoSecaoAsync(Secao("plano_levantamento").Id, Todos("opcional"), EmailAdmin);
         await Modelo.DefinirSituacaoSecaoAsync(Secao("necessidades_informacao").Id, Todos("opcional"), EmailAdmin);
+        // Versão 11: os projetos e os riscos estão no mesmo passo
+        await Modelo.DefinirSituacaoSecaoAsync(Secao("projetos").Id, Todos("opcional"), EmailAdmin);
+        await Modelo.DefinirSituacaoSecaoAsync(Secao("riscos").Id, Todos("opcional"), EmailAdmin);
         await IncluirNoPdticAsync(pdtic.Id, "necessidades", new
         {
-            descricao = "Substituir o sistema de regulação.", tipo = "servico", origem = "swot", areas = "Regulação", gravidade = 5, urgencia = 4,
+            descricao = "Substituir o sistema de regulação.", tipo = "servico", origem = "swot", gravidade = 5, urgencia = 4,
             tendencia = 4, priorizada = true
-        });
+        }, new { area_demandante = new[] { await AreaDemandanteAsync(pdtic.Id) } });
         Assert.Equal("Registre a decisão e a data.", await Falta());
 
         var registro = await IncluirNoPdticAsync(pdtic.Id, "aprovacao_inventario", new { decisao = "devolvido", data = "2026-03-01", observacao = "Rever as prioridades." });

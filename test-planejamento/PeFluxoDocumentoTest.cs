@@ -41,14 +41,13 @@ public class PeFluxoDocumentoTest : PeFluxoTestBase
         Assert.Equal(new[] { "acompanhamento", "planejamento_acompanhamento", "monitoramento", "avaliacao_intermediaria", "avaliacao_final" },
             FluxosDe(documento, "revisao_acompanhamento").Select(f => f.Chave));
 
-        // A cópia do órgão entra no lugar do modelo
-        var definicao = DefinicaoDoModelo("preparacao");
-        definicao.Elementos.Single(e => e.Id == "t3").Nome = "Descrever a metodologia da Saúde";
-        await Fluxos.SalvarAsync(pdtic.Id, "preparacao", Corpo(definicao, "Preparação da Saúde"), await Orgao());
+        // A imagem do órgão entra no lugar do desenho do sistema (segunda rodada da SBGP)
+        await Fluxos.EnviarImagemAsync(pdtic.Id, "preparacao", Upload(PngDeVerdade()), await Orgao());
         var adaptado = FluxosDe(await DocumentoAsync(pdtic.Id, UserConsultaSes), "metodologia")[1];
         Assert.True(adaptado.Personalizado);
-        Assert.Equal("Preparação da Saúde (adaptado da figura 6 do guia)", adaptado.Nome);
-        Assert.Contains(adaptado.Descricao, l => l.Contains("1.3 Descrever a metodologia da Saúde"));
+        Assert.Equal("Preparação (adaptado da figura 6 do guia)", adaptado.Nome);
+        Assert.Null(adaptado.Svg);
+        Assert.Equal("image/png", adaptado.Imagem!.TipoMime);
     }
 
     [Fact]

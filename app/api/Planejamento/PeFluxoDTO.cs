@@ -116,6 +116,34 @@ public class PeFluxoResumoResponse
 
     // A mais que o contrato: a ordem do modelo
     public int Ordem { get; set; }
+
+    // Segunda rodada da SBGP: a imagem que o órgão enviou no lugar da figura do sistema (nula sem ela).
+    // Desde então, Personalizado = tem imagem; AlteradoEm e AlteradoPor são do envio; ModeloMudou é falso
+    public PeFluxoImagemResponse? Imagem { get; set; }
+}
+
+/// <summary>A imagem do órgão para um fluxo (segunda rodada da SBGP): baixe em GET pdtic/{id}/fluxos/{chave}/imagem.</summary>
+public class PeFluxoImagemResponse
+{
+    public long ArquivoId { get; set; }
+
+    public string Nome { get; set; } = string.Empty;
+
+    // image/png, image/jpeg ou image/svg+xml
+    public string TipoMime { get; set; } = string.Empty;
+
+    public long Tamanho { get; set; }
+
+    // Pixels (PNG e JPEG) ou unidades do desenho (SVG); nulos quando não dá para ler
+    public double? Largura { get; set; }
+
+    public double? Altura { get; set; }
+
+    public DateTime EnviadaEm { get; set; }
+
+    public string EnviadaPor { get; set; } = string.Empty;
+
+    public string EnviadaPorNome { get; set; } = string.Empty;
 }
 
 /// <summary>O fluxo do PDTIC (GET, PUT e POST .../restaurar de api/planejamento/pdtic/{id}/fluxos/{chave}).</summary>
@@ -137,12 +165,16 @@ public class PeFluxoResponse
     // A equipe do órgão com o PDTIC em elaboração ou devolvido
     public bool PodeEditar { get; set; }
 
-    // A mais que o contrato: da cópia do órgão (nulos sem cópia)
+    // A mais que o contrato: da cópia do órgão (nulos sem cópia); desde a segunda rodada da SBGP, do envio da imagem
     public DateTime? AlteradoEm { get; set; }
 
     public string? AlteradoPor { get; set; }
     // F1 (C19): o nome da pessoa (o do cadastro do usuário; sem nome, o e-mail); nulo com o AlteradoPor
     public string? AlteradoPorNome { get; set; }
+
+    // Segunda rodada da SBGP: a imagem do órgão (nula sem ela). PodeEditar passou a ser "pode enviar ou
+    // tirar a imagem" (a equipe do PDTIC com o passo 1.2 editável)
+    public PeFluxoImagemResponse? Imagem { get; set; }
 }
 
 /// <summary>

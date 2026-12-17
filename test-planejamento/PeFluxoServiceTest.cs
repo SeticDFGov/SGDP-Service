@@ -130,100 +130,6 @@ public class PeFluxoServiceTest : PeFluxoTestBase
     }
 
     [Fact]
-    public async Task Salvar_CriaACopia_IgualAoModeloVoltaAoModelo_ERestaurar()
-    {
-        var id = await PdticSesAsync();
-        var ctx = await Orgao();
-
-        var salvo = await Fluxos.SalvarAsync(id, "preparacao", Corpo(PreparacaoComTarefaExtra(), "Preparação do PDTIC da Saúde"), ctx);
-        Assert.True(salvo.Personalizado);
-        Assert.Equal("Preparação do PDTIC da Saúde", salvo.Nome);
-        Assert.Equal("1.7", salvo.Definicao.Elementos.Single(e => e.Id == "extra").Numero);
-        Assert.Equal(UserOrgaoSes.Email, salvo.AlteradoPor);
-        Assert.Single(Context.PeFluxos.AsNoTracking());
-        var lista = await Fluxos.DoPdticAsync(id, ctx);
-        Assert.True(lista.Single(f => f.Chave == "preparacao").Personalizado);
-        Assert.Equal("Preparação do PDTIC da Saúde", lista.Single(f => f.Chave == "preparacao").Nome);
-        Assert.False(lista.Single(f => f.Chave == "diagnostico").Personalizado);
-        // Gravar toca o PDTIC
-        Assert.Equal(UserOrgaoSes.Email, Context.PePdtics.AsNoTracking().Single(p => p.Id == id).AlteradoPor);
-
-        // Gravar igual ao modelo (nome e definição) apaga a cópia: volta a seguir o modelo
-        var igual = await Fluxos.SalvarAsync(id, "preparacao", Corpo(DefinicaoDoModelo("preparacao"), ""), ctx);
-        Assert.False(igual.Personalizado);
-        Assert.Empty(Context.PeFluxos.AsNoTracking());
-
-        await Fluxos.SalvarAsync(id, "preparacao", Corpo(PreparacaoComTarefaExtra()), ctx);
-        Assert.Equal("Preparação", (await Fluxos.ObterAsync(id, "preparacao", ctx)).Nome);
-        var restaurado = await Fluxos.RestaurarAsync(id, "preparacao", ctx);
-        Assert.False(restaurado.Personalizado);
-        Assert.Empty(Context.PeFluxos.AsNoTracking());
-        // Restaurar sem cópia não quebra
-        Assert.False((await Fluxos.RestaurarAsync(id, "preparacao", ctx)).Personalizado);
-    }
-
-    [Fact]
-    public async Task ModeloMudou_AvisaAteOOrgaoGravarDeNovo()
-    {
-        var id = await PdticSesAsync();
-        var ctx = await Orgao();
-        await Fluxos.SalvarAsync(id, "preparacao", Corpo(PreparacaoComTarefaExtra()), ctx);
-        Assert.False((await Fluxos.ObterAsync(id, "preparacao", ctx)).ModeloMudou);
-
-        // O administrador muda o modelo: a cópia fica como está e ganha o aviso
-        var novoModelo = DefinicaoDoModelo("preparacao");
-        novoModelo.Elementos.Single(e => e.Id == "t4").Nome = "Reunir os documentos de referência";
-        await Fluxos.SalvarModeloAsync("preparacao", Corpo(novoModelo), await Admin());
-        var fluxo = await Fluxos.ObterAsync(id, "preparacao", ctx);
-        Assert.True(fluxo.ModeloMudou);
-        Assert.Equal("Consolidar os documentos de referência", fluxo.Definicao.Elementos.Single(e => e.Id == "t4").Nome);
-        Assert.True((await Fluxos.DoPdticAsync(id, ctx)).Single(f => f.Chave == "preparacao").ModeloMudou);
-
-        // O órgão grava a cópia de novo ("manter a minha"): o aviso some
-        await Fluxos.SalvarAsync(id, "preparacao", Corpo(fluxo.Definicao), ctx);
-        Assert.False((await Fluxos.ObterAsync(id, "preparacao", ctx)).ModeloMudou);
-
-        // Sem cópia, o órgão vê o modelo novo na hora (decisão 14)
-        var seec = await AbrirSeecAsync();
-        var daSeec = await Fluxos.ObterAsync(seec.Id, "preparacao", await ContextoDe(UserOrgaoSeec));
-        Assert.False(daSeec.Personalizado);
-        Assert.Equal("Reunir os documentos de referência", daSeec.Definicao.Elementos.Single(e => e.Id == "t4").Nome);
-    }
-
-    [Fact]
-    public async Task Salvar_SoAEquipeDoOrgao_ComOPdticAberto()
-    {
-        var id = await PdticSesAsync();
-        var corpo = Corpo(PreparacaoComTarefaExtra());
-        foreach (var user in new[] { UserConsultaSes, UserPeSgdi, UserPeAdmin, UserPeCgtic, UserOrgaoSeec })
-        {
-            Assert.Equal((int)ErrorCode.PeSemPermissao, await ErroAsync(async () => await Fluxos.SalvarAsync(id, "preparacao", corpo, await ContextoDe(user))));
-            Assert.Equal((int)ErrorCode.PeSemPermissao, await ErroAsync(async () => await Fluxos.RestaurarAsync(id, "preparacao", await ContextoDe(user))));
-        }
-        Assert.True((await Fluxos.SalvarAsync(id, "preparacao", corpo, await ContextoDe(UserAdminGeral))).Personalizado);
-
-        // PDTIC em aprovação: fechado
-        var pdtic = Context.PePdtics.Single(p => p.Id == id);
-        pdtic.Situacao = PeDominios.SituacaoPdtic.EmAprovacao;
-        Context.SaveChanges();
-        Context.ChangeTracker.Clear();
-        Assert.Equal((int)ErrorCode.PePdticFechado, await ErroAsync(async () => await Fluxos.SalvarAsync(id, "preparacao", corpo, await Orgao())));
-        Assert.Equal((int)ErrorCode.PePdticFechado, await ErroAsync(async () => await Fluxos.RestaurarAsync(id, "preparacao", await Orgao())));
-        Assert.False((await Fluxos.ObterAsync(id, "preparacao", await Orgao())).PodeEditar);
-
-        // Definição inválida: 400 com a lista
-        Context.PePdtics.Single(p => p.Id == id).Situacao = PeDominios.SituacaoPdtic.Devolvido;
-        Context.SaveChanges();
-        Context.ChangeTracker.Clear();
-        var ex = await Assert.ThrowsAsync<PeFluxoInvalidoException>(async () =>
-            await Fluxos.SalvarAsync(id, "preparacao", new PeFluxoSalvarDTO { Definicao = ComoJson(new { Raias = 1 }) }, await Orgao()));
-        Assert.Contains("Raias precisa ser uma lista.", ex.Erros);
-        var longo = await Assert.ThrowsAsync<PeFluxoInvalidoException>(async () =>
-            await Fluxos.SalvarAsync(id, "preparacao", Corpo(PreparacaoComTarefaExtra(), new string('n', 201)), await Orgao()));
-        Assert.Contains("O nome do fluxo passa de 200 caracteres.", longo.Erros);
-    }
-
-    [Fact]
     public async Task Svg_ComOsNomesDoDicionarioDoOrgao()
     {
         var id = await PdticSesAsync();
@@ -233,12 +139,6 @@ public class PeFluxoServiceTest : PeFluxoTestBase
         await PreencherNomesAsync(id);
         var desc = Desc(await Fluxos.SvgAsync(id, "planejamento", await ContextoDe(UserConsultaSes)));
         Assert.Contains("Raias: Secretária de Estado de Saúde, Subcomitê Gestor de TIC da Saúde, Equipe de Elaboração do PDTIC.", desc);
-        // A cópia do órgão também usa o dicionário
-        var definicao = PreparacaoComTarefaExtra();
-        definicao.Elementos.Single(e => e.Id == "extra").Nome = "Enviar o plano ao {nomes.comite}";
-        await Fluxos.SalvarAsync(id, "preparacao", Corpo(definicao), await Orgao());
-        Assert.Contains("1.7 Enviar o plano ao Subcomitê Gestor de TIC da Saúde (Subcomitê Gestor de TIC da Saúde)",
-            Desc(await Fluxos.SvgAsync(id, "preparacao", await ContextoDe(UserPeSgdi))));
     }
 
     // ── Prévia do editor e nomes ──────────────────────────────────────────────

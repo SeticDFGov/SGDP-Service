@@ -67,20 +67,6 @@ public class PeF2LimitesTest : PePaineisTestBase
     }
 
     [Fact]
-    public async Task NomeDoDocumentoComDuzentosCaracteres_GravaNaCopiaDoOrgao()
-    {
-        var pdtic = await AbrirSesAsync();
-        var definicao = PeFluxoDefinicaoLeitor.DoBanco(Context.PeFluxosModelo.AsNoTracking().Single(m => m.Chave == "preparacao").Definicao);
-        definicao.Elementos.First(e => e.Tipo == "tarefa").Artefatos = new List<string> { ComEspacos };
-
-        var salvo = await Fluxos().SalvarAsync(pdtic.Id, "preparacao", new PeFluxoSalvarDTO { Definicao = Json(definicao) }, await Orgao());
-
-        Assert.True(salvo.Personalizado);
-        Assert.Contains(ComEspacos, PeFluxoDefinicaoLeitor.DoBanco(Context.PeFluxos.AsNoTracking().Single(f => f.PdticId == pdtic.Id).Definicao)
-            .Elementos.SelectMany(e => e.Artefatos));
-    }
-
-    [Fact]
     public async Task NaoSeAplica_EncerramentoERevisao_Ate1000_EAInadimplencia_Ate2000()
     {
         // "Não se aplica" (o passo 1.8 opcional para o órgão): 1000

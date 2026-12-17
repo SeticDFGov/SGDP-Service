@@ -291,7 +291,7 @@ public class PeModeloControllerTest : PeModeloTestBase
 
         Assert.Equal(204, Resultado(await controller.ExcluirOpcao(criada.Id)).Status);
 
-        var (status, valor) = Resultado(await controller.ExcluirOpcao(Opcao("ativos", "tipo", "rede").Id));
+        var (status, valor) = Resultado(await controller.ExcluirOpcao(Opcao("ativos", "tipo", "servico").Id));
         Assert.Equal(200, status);
         Assert.False(Assert.IsType<PeOpcaoResponse>(valor).Ativa);
     }

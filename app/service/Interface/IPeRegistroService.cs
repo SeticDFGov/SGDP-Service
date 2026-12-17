@@ -27,6 +27,15 @@ public interface IPeRegistroService
     Task<PeRegistroResponse> AtualizarAsync(PeDono dono, string secaoChave, long id, PeRegistroSalvarDTO dto, PeUserContext ctx,
         long? cicloId = null);
 
+    /// <summary>
+    /// Segunda rodada da SBGP: grava só os campos dados de um registro (a priorização das necessidades no
+    /// 3.2), com as regras de sempre para eles (tipo, faixa, opção; Dados presente troca, a chave ausente
+    /// esvazia); os outros campos e as ligações ficam como estão, e nada é exigido ao gravar. A mudança
+    /// conta para a validação da equipe no passo dado.
+    /// </summary>
+    Task<PeRegistroResponse> AtualizarCamposAsync(PeDono dono, string secaoChave, long id, PeRegistroSalvarDTO dto,
+        IReadOnlySet<string> campos, long passoId, PeUserContext ctx);
+
     /// <summary>Apaga; ligado por outro registro ou do sistema: 409.</summary>
     Task ExcluirAsync(PeDono dono, string secaoChave, long id, PeUserContext ctx, long? cicloId = null);
 

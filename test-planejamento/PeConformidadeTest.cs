@@ -85,8 +85,8 @@ public class PeConformidadeTest : PePaineisTestBase
         Assert.Equal((false, "Ainda não enviado ao CGTIC"), (Item(vazio, "aprovado_cgtic").Atende, Item(vazio, "aprovado_cgtic").Detalhe));
         Assert.Equal((false, "Ainda não enviado ao CGTIC pelo sistema"), (Item(vazio, "comunicado_sgdi").Atende, Item(vazio, "comunicado_sgdi").Detalhe));
         Assert.Equal((false, "Ainda não publicado (em elaboração)"), (Item(vazio, "vigente").Atende, Item(vazio, "vigente").Detalhe));
-        // No Básico: 2.1 (I), 2.2 (II), 2.3 (III), 3.2 (VII), 3.3 (V, VI e IX) e 3.4 (IV); a 2.4 (VIII) já está feita (as aquisições são opcionais)
-        Assert.Equal((false, "Falta concluir os passos 2.1 (inciso I), 2.2 (inciso II), 2.3 (inciso III), 3.2 (inciso VII), 3.3 (incisos V, VI e IX) e mais 1"),
+        // No Básico: 2.1 (I), 2.2 (II), 2.3 (III), 3.3 (VII), 3.4 (V, VI e IX) e 3.5 (IV); a 2.4 (VIII) já está feita (nada obrigatório nela)
+        Assert.Equal((false, "Falta concluir os passos 2.1 (inciso I), 2.2 (inciso II), 2.3 (inciso III), 3.3 (inciso VII), 3.4 (incisos V, VI e IX) e mais 1"),
             (Item(vazio, "nove_conteudos").Atende, Item(vazio, "nove_conteudos").Detalhe));
         Assert.Equal((false, "Ainda sem aprovação do CGTIC"), (Item(vazio, "revisao_em_dia").Atende, Item(vazio, "revisao_em_dia").Detalhe));
         Assert.Equal((null, "O acompanhamento começa depois da publicação do PDTIC"),
@@ -247,8 +247,8 @@ public class PeConformidadeTest : PePaineisTestBase
         // A revisão conta da publicação
         Assert.Equal((true, $"Publicação em {Br(hoje.AddDays(-20))}; a próxima revisão vence em {Br(hoje.AddDays(-20).AddMonths(12))} (revisão anual, o padrão)"),
             (Item(linha, "revisao_em_dia").Atende, Item(linha, "revisao_em_dia").Detalhe));
-        // As etapas 1 a 3 foram feitas fora, menos metas e ações (3.2 no Básico), que a equipe preenche para acompanhar
-        Assert.Equal((false, "Falta concluir o passo 3.2 (inciso VII)"), (Item(linha, "nove_conteudos").Atende, Item(linha, "nove_conteudos").Detalhe));
+        // As etapas 1 a 3 foram feitas fora, menos metas e ações (3.3 no Básico), que a equipe preenche para acompanhar
+        Assert.Equal((false, "Falta concluir o passo 3.3 (inciso VII)"), (Item(linha, "nove_conteudos").Atende, Item(linha, "nove_conteudos").Detalhe));
 
         var meta = await IncluirNoPdticAsync(pdtic.Id, "metas", new { descricao = "Implantar o portal.", indicador = "Portal no ar", valor = "Sim", prazo = "2027-12-31" },
             user: UserAdminGeral);

@@ -260,16 +260,14 @@ public class PeF3ValidacaoTest : PePaineisTestBase
             PeCorpoParcial.Ler<PeDocCapituloOrgaoDTO>(Json(new { TituloProprio = "Para começar" })), await Orgao());
         Assert.NotNull((await ValidacaoAsync(pdtic.Id, "planejamento.documento"))!.AlteradoDepoisEm);
 
-        // A cópia de um fluxo muda a metodologia (o passo com os fluxos)
+        // A imagem do órgão num fluxo muda a metodologia (o passo com os fluxos; segunda rodada da SBGP)
         await IncluirNoPdticAsync(pdtic.Id, "metodologia", new { descricao = "Oficinas com as áreas, no modelo da SGDI." });
         await ValidarAsync(pdtic.Id, "preparacao.metodologia");
         var fluxos = new PeFluxoService(Context, Registros, Permissoes);
-        var modelo = Context.PeFluxosModelo.AsNoTracking().Single(m => m.Chave == "preparacao");
-        var definicao = JsonDocument.Parse(PeFluxoDefinicaoLeitor.ParaJson(PeFluxoDefinicaoLeitor.DoBanco(modelo.Definicao))).RootElement.Clone();
-        await fluxos.SalvarAsync(pdtic.Id, "preparacao", new PeFluxoSalvarDTO { Nome = "Preparação da Saúde", Definicao = definicao }, await Orgao());
+        await fluxos.EnviarImagemAsync(pdtic.Id, "preparacao", Upload(PngDeVerdade()), await Orgao());
         Assert.NotNull((await ValidacaoAsync(pdtic.Id, "preparacao.metodologia"))!.AlteradoDepoisEm);
         await ValidarAsync(pdtic.Id, "preparacao.metodologia");
-        await fluxos.RestaurarAsync(pdtic.Id, "preparacao", await Orgao());
+        await fluxos.ApagarImagemAsync(pdtic.Id, "preparacao", await Orgao());
         Assert.NotNull((await ValidacaoAsync(pdtic.Id, "preparacao.metodologia"))!.AlteradoDepoisEm);
     }
 

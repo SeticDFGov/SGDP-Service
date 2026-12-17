@@ -22,20 +22,27 @@ public interface IPeFluxoService
     /// <summary>O desenho do modelo, com os nomes padrão no lugar dos marcadores.</summary>
     Task<string> SvgDoModeloAsync(string chave, PeUserContext ctx);
 
-    /// <summary>Os fluxos do PDTIC (todos os modelos, com a situação da cópia do órgão).</summary>
+    /// <summary>Os fluxos do PDTIC (todos os modelos, com a imagem que o órgão enviou, quando há).</summary>
     Task<List<PeFluxoResumoResponse>> DoPdticAsync(long pdticId, PeUserContext ctx);
 
-    /// <summary>O fluxo do PDTIC: a cópia do órgão ou, sem cópia, o modelo.</summary>
+    /// <summary>O fluxo do PDTIC: o modelo (desde a segunda rodada da SBGP o órgão não edita o fluxo), com a imagem do órgão.</summary>
     Task<PeFluxoResponse> ObterAsync(long pdticId, string chave, PeUserContext ctx);
 
-    /// <summary>Grava a cópia do órgão (igual ao modelo: volta a seguir o modelo).</summary>
-    Task<PeFluxoResponse> SalvarAsync(long pdticId, string chave, PeFluxoSalvarDTO dto, PeUserContext ctx);
-
-    /// <summary>Apaga a cópia do órgão: o fluxo volta ao modelo do guia.</summary>
-    Task<PeFluxoResponse> RestaurarAsync(long pdticId, string chave, PeUserContext ctx);
-
-    /// <summary>O desenho do fluxo do PDTIC, com os nomes do dicionário do órgão.</summary>
+    /// <summary>O desenho do sistema para o fluxo do PDTIC (o do modelo), com os nomes do dicionário do órgão.</summary>
     Task<string> SvgAsync(long pdticId, string chave, PeUserContext ctx);
+
+    /// <summary>
+    /// Segunda rodada da SBGP: envia (ou troca) a imagem do órgão para o fluxo (PNG, JPEG ou SVG, até 5 MB;
+    /// o SVG passa por uma conferência que recusa script, eventos e endereços externos). A equipe do
+    /// PDTIC, com o passo da metodologia (1.2) editável. Devolve o fluxo do PDTIC.
+    /// </summary>
+    Task<PeFluxoResumoResponse> EnviarImagemAsync(long pdticId, string chave, PeArquivoUpload upload, PeUserContext ctx);
+
+    /// <summary>A imagem que o órgão enviou para o fluxo (404 PeArquivoNaoEncontrado sem imagem).</summary>
+    Task<PeArquivoDownload> ImagemAsync(long pdticId, string chave, PeUserContext ctx);
+
+    /// <summary>Tira a imagem do órgão: o fluxo volta a mostrar a figura do sistema. Sem imagem, não faz nada.</summary>
+    Task<PeFluxoResumoResponse> ApagarImagemAsync(long pdticId, string chave, PeUserContext ctx);
 
     /// <summary>O desenho de uma definição ainda não gravada (prévia do editor); confere antes (400 com Erros).</summary>
     Task<string> DesenhoAsync(PeFluxoDesenhoDTO dto, PeUserContext ctx);
@@ -56,6 +63,4 @@ public interface IPeFluxoService
     /// <summary>A geometria do modelo, com os nomes padrão (a mesma de onde sai o SVG do modelo).</summary>
     Task<PeFluxoGeometria> GeometriaDoModeloAsync(string chave, PeUserContext ctx);
 
-    /// <summary>A geometria do fluxo do PDTIC (a cópia do órgão ou o modelo), com os nomes do dicionário do órgão.</summary>
-    Task<PeFluxoGeometria> GeometriaDoPdticAsync(long pdticId, string chave, PeUserContext ctx);
 }

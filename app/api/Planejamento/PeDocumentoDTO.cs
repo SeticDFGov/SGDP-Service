@@ -242,6 +242,14 @@ public class PeDocFluxoResponse
 
     // A mais que o contrato (E6): o texto alternativo do desenho (as raias e os passos em lista numerada)
     public List<string> Descricao { get; set; } = new();
+
+    // Segunda rodada da SBGP: o órgão enviou uma imagem no lugar da figura do sistema. A prévia a mostra
+    // pela rota GET pdtic/{id}/fluxos/{Chave}/imagem (Svg vem nulo nesse caso); o PDF a usa
+    public PeFluxoImagemResponse? Imagem { get; set; }
+
+    // O conteúdo da imagem do órgão, só para o PDF (fora do JSON)
+    [System.Text.Json.Serialization.JsonIgnore]
+    public byte[]? ImagemConteudo { get; set; }
 }
 
 /// <summary>Uma versão gerada do documento (a lista de GET .../versoes e a resposta do POST .../pdf).</summary>

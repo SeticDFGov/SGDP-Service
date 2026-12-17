@@ -27,28 +27,26 @@ public class PeCarregadorModeloTest : PeModeloTestBase
     {
         ("preparacao.abrangencia", "Definir o escopo e as nomenclaturas", "o o o"),
         ("preparacao.metodologia", "Planejar a elaboração", "o o o"),
-        ("preparacao.estrategias", "Listar as referências e as estratégias", "o o o"),
-        ("preparacao.principios", "Escolher os princípios e as diretrizes", "o o o"),
+        ("preparacao.principios", "Definir os princípios e as diretrizes", "o o o"),
         ("diagnostico.pdtic-anterior", "Analisar o PDTIC anterior", "d o o"),
-        ("diagnostico.referencial-estrategico", "Descrever o referencial estratégico da TIC", "d o o"),
-        ("diagnostico.ambiente-tecnologico", "Descrever a organização e a capacidade da TIC", "o o o"),
-        ("diagnostico.ativos", "Listar as soluções e os ativos de TIC", "o o o"),
+        ("diagnostico.referencial-estrategico", "Descrever o referencial estratégico de TIC", "d o o"),
+        ("diagnostico.ambiente-tecnologico", "Descrever a organização e a capacidade de TIC", "o o o"),
+        ("diagnostico.ativos", "Listar a infraestrutura, os sistemas e os serviços de TIC", "o o o"),
         ("diagnostico.swot", "Fazer a análise SWOT da TIC", "d o o"),
         ("diagnostico.necessidades-tic", "Levantar as necessidades", "o o o"),
-        ("diagnostico.sistemas-ia", "Conferir os sistemas de IA e planejar as aquisições", "o o o"),
-        ("planejamento.criterios-priorizacao", "Confirmar os critérios de priorização", "d o o"),
+        ("diagnostico.sistemas-ia", "Conferir os sistemas de IA", "o o o"),
+        ("planejamento.estrategias", "Definir o alinhamento estratégico", "o o o"),
         ("planejamento.priorizacao", "Priorizar as necessidades", "o o o"),
         ("planejamento.metas-acoes", "Definir as metas e as ações", "o o o"),
         ("planejamento.acoes-tematicas", "Conferir os temas do decreto", "o o o"),
         ("planejamento.contratacoes", "Planejar as contratações de TIC", "o o o"),
         ("planejamento.pessoas", "Planejar as pessoas e o orçamento", "d o o"),
         ("planejamento.fatores-criticos", "Listar os fatores críticos de sucesso", "d d o"),
-        ("planejamento.riscos", "Planejar os riscos", "d o o"),
         ("planejamento.documento", "Conferir a prévia do documento", "o o o"),
         ("planejamento.aprovacao-sgtic", "Registrar a aprovação do SGTIC e enviar ao CGTIC", "o o o"),
         ("planejamento.deliberacao-cgtic", "Acompanhar a deliberação do CGTIC", "o o o"),
         ("planejamento.publicacao", "Registrar a publicação", "o o o"),
-        ("plano-acompanhamento.quem-acompanha", "Definir quem acompanha e os projetos", "o o o"),
+        ("plano-acompanhamento.quem-acompanha", "Definir quem acompanha", "o o o"),
         ("plano-acompanhamento.plano-monitoramento", "Planejar o monitoramento e a avaliação", "d o o"),
         ("monitoramento.ciclo-monitoramento", "Registrar o andamento do ciclo", "o o o"),
         ("monitoramento.relatorio-acompanhamento", "Fechar o ciclo e gerar o relatório", "d o o"),
@@ -72,22 +70,24 @@ public class PeCarregadorModeloTest : PeModeloTestBase
             Context.PeEtapas.OrderBy(e => e.Ordem).Select(e => e.Titulo));
         var etapas = Context.PeEtapas.OrderBy(e => e.Ordem).ToList();
         // Versão 9: os passos juntados (eram 10, 12, 13, 6, 2, 3 e 4, 50 no total); versão 10: o SGTIC e a equipe no 1.1
-        Assert.Equal(new[] { 4, 7, 12, 2, 2, 1, 2 }, etapas.Select(e => Context.PePassos.Count(p => p.EtapaId == e.Id)));
+        // Versão 11 (segunda rodada da SBGP): a estratégia vai para a etapa 3, no lugar dos critérios; os riscos vão para o 2.6
+        Assert.Equal(new[] { 3, 7, 11, 2, 2, 1, 2 }, etapas.Select(e => Context.PePassos.Count(p => p.EtapaId == e.Id)));
 
-        Assert.Equal(30, Context.PePassos.Count());
+        Assert.Equal(28, Context.PePassos.Count());
         // Do PDTIC; as seções do DF e do PETIC-DF (versão 2) têm teste próprio no PeReferenciaisCargaTest. Versão 10:
         // saem o plano de trabalho, as partes interessadas, o cronograma e a aprovação do plano (eram 68 seções), os
         // campos deles e o modelo adotado e os métodos complementares da metodologia (eram 346 campos e 262 opções)
-        Assert.Equal(64, Context.PeSecoes.Count(s => s.Escopo == PeDominios.Escopo.Pdtic));
-        Assert.Equal(324, Context.PeCampos.Count(c => c.Secao!.Escopo == PeDominios.Escopo.Pdtic));
-        Assert.Equal(248, Context.PeOpcoes.Count(o => o.Campo!.Secao!.Escopo == PeDominios.Escopo.Pdtic));
+        // Versão 11: saem 6 seções e entram 5 (eram 64 seções, 324 campos e 248 opções)
+        Assert.Equal(63, Context.PeSecoes.Count(s => s.Escopo == PeDominios.Escopo.Pdtic));
+        Assert.Equal(331, Context.PeCampos.Count(c => c.Secao!.Escopo == PeDominios.Escopo.Pdtic));
+        Assert.Equal(253, Context.PeOpcoes.Count(o => o.Campo!.Secao!.Escopo == PeDominios.Escopo.Pdtic));
         Assert.All(Context.PePassos.ToList(), p => Assert.True(p.Sistema));
         Assert.All(Context.PeCampos.ToList(), c => Assert.True(c.Sistema));
 
         // Cada item tem uma linha por nível
-        Assert.Equal(30 * 3, Context.PePassosNivel.Count());
-        Assert.Equal(64 * 3, Context.PeSecoesNivel.Count());
-        Assert.Equal(324 * 3, Context.PeCamposNivel.Count());
+        Assert.Equal(28 * 3, Context.PePassosNivel.Count());
+        Assert.Equal(63 * 3, Context.PeSecoesNivel.Count());
+        Assert.Equal(331 * 3, Context.PeCamposNivel.Count());
     }
 
     [Fact]
@@ -107,7 +107,7 @@ public class PeCarregadorModeloTest : PeModeloTestBase
     [Theory]
     [InlineData("preparacao.abrangencia", "1.1 e 1.2", "art. 8º, §§ 1º e 2º", "dados")]
     [InlineData("preparacao.metodologia", "1.3", null, "dados")]
-    [InlineData("preparacao.estrategias", "1.4 e 1.5", "art. 9º, § 1º, do Decreto nº 48.899/2026", "dados")]
+    [InlineData("planejamento.estrategias", "1.4 e 1.5", "art. 9º, § 1º, do Decreto nº 48.899/2026", "dados")]
     [InlineData("diagnostico.ambiente-tecnologico", "2.3 e 2.5", "art. 12, § 2º, I", "dados")]
     [InlineData("diagnostico.ativos", "Anexo X, item 19", "art. 12, § 2º, II", "dados")]
     [InlineData("diagnostico.necessidades-tic", "2.6 a 2.14", "art. 12, § 2º, III, e art. 9º, § 1º, do Decreto nº 48.899/2026", "dados")]
@@ -155,7 +155,8 @@ public class PeCarregadorModeloTest : PeModeloTestBase
 
         // Seções travadas e o campo principal delas: nunca desligados
         var secoes = Context.PeSecoes.Where(s => s.Travada).ToList();
-        Assert.Equal(new[] { "acoes", "aquisicoes_ia", "ativos", "contratacoes", "diagnostico_ambiente", "metas", "necessidades" },
+        // Versão 11: as aquisições de IA saem (as contratações marcam o que envolve IA); a infraestrutura entra no inciso II
+        Assert.Equal(new[] { "acoes", "ativos", "contratacoes", "diagnostico_ambiente", "infraestrutura", "metas", "necessidades" },
             secoes.Select(s => s.Chave).OrderBy(c => c));
         foreach (var secao in secoes)
         {
@@ -236,7 +237,8 @@ public class PeCarregadorModeloTest : PeModeloTestBase
     [Theory]
     // "Básico: ..." da seção 8 do plano: os campos ligados no Básico
     [InlineData("ativos", "nome,tipo,situacao")]
-    [InlineData("necessidades", "descricao,tipo,objetivo_petic,prioridade_simples")]
+    // Versão 11: a área demandante (no lugar das áreas) e os projetos, opcionais no Básico
+    [InlineData("necessidades", "descricao,tipo,area_demandante,projetos,objetivo_petic,prioridade_simples")]
     [InlineData("acoes", "descricao,tema,responsavel,conclusao,situacao")]
     [InlineData("riscos", "descricao,nivel_simples,acao_preventiva,responsavel")]
     [InlineData("equipe_elaboracao", "nome")]
@@ -265,7 +267,7 @@ public class PeCarregadorModeloTest : PeModeloTestBase
         // Versão 10: as considerações da SBGP (a 9 trouxe a trilha com os passos juntados; a 8, da F3, o modo dos níveis; a 7, da F1, as
         // correções da revisão final; a 6, da E7 rodada B, as seções por ciclo, os modelos do RA e do RR
         // e as configurações do acompanhamento)
-        Assert.Equal("10", Context.PeConfiguracoes.Single(c => c.Chave == PeConfiguracao.ChaveVersaoModelo).Valor);
+        Assert.Equal("11", Context.PeConfiguracoes.Single(c => c.Chave == PeConfiguracao.ChaveVersaoModelo).Valor);
         // E o resumo do JSON carregado (a mesma versão com outro JSON regrava os textos)
         Assert.Equal(System.Text.Json.JsonSerializer.Serialize(PeCarregadorModelo.Resumo(PeCarregadorModelo.LerSeed())),
             Context.PeConfiguracoes.Single(c => c.Chave == PeConfiguracao.ChaveHashModelo).Valor);
@@ -284,7 +286,7 @@ public class PeCarregadorModeloTest : PeModeloTestBase
 
         Assert.DoesNotContain('\u2014', texto);
         Assert.DoesNotContain('\u2013', texto);
-        Assert.Equal(PeCarregadorModelo.VersaoDasConsideracoes, PeCarregadorModelo.LerSeed(texto).Versao);
+        Assert.Equal(PeCarregadorModelo.VersaoDaRodada2, PeCarregadorModelo.LerSeed(texto).Versao);
     }
 
     // ── Idempotência e "nunca sobrescreve" ────────────────────────────────────
@@ -295,10 +297,11 @@ public class PeCarregadorModeloTest : PeModeloTestBase
         var resultado = await new PeCarregadorModelo(Context).CarregarAsync();
 
         Assert.False(resultado.Executou);
-        Assert.Equal(PeCarregadorModelo.VersaoDasConsideracoes, resultado.VersaoAnterior);
-        Assert.Equal(30, Context.PePassos.Count());
-        // 324 do PDTIC (com o logotipo da versão 3; versão 10 sem os 22 que saíram) e 33 do DF e do PETIC-DF (versão 2)
-        Assert.Equal(357, Context.PeCampos.Count());
+        Assert.Equal(PeCarregadorModelo.VersaoDaRodada2, resultado.VersaoAnterior);
+        Assert.Equal(28, Context.PePassos.Count());
+        // 331 do PDTIC (com o logotipo da versão 3; versão 10 sem os 22 que saíram; versão 11 com os da segunda rodada) e
+        // 33 do DF e do PETIC-DF (versão 2)
+        Assert.Equal(364, Context.PeCampos.Count());
         Assert.Equal(3, Context.PeNiveis.Count());
     }
 
@@ -312,7 +315,7 @@ public class PeCarregadorModeloTest : PeModeloTestBase
             Informados = new HashSet<string> { "Titulo" }
         }, EmailAdmin);
         await Modelo.DefinirSituacaoCampoAsync(Campo("ativos", "descricao").Id, Todos("obrigatorio"), EmailAdmin);
-        await Modelo.AtualizarOpcaoAsync(Opcao("ativos", "tipo", "licenca").Id,
+        await Modelo.AtualizarOpcaoAsync(Opcao("ativos", "tipo", "servico").Id,
             new api.Planejamento.PeOpcaoAtualizarDTO { Ativa = false, Informados = new HashSet<string> { "Ativa" } }, EmailAdmin);
 
         // A versão seguinte do JSON traz um campo novo numa seção que já existe
@@ -333,14 +336,14 @@ public class PeCarregadorModeloTest : PeModeloTestBase
         Assert.Equal(seed.Etapas[0].Passos[0].Titulo, Passo("preparacao.abrangencia").Titulo);
         Assert.Equal(1, resultado.Textos);
         Assert.Equal("o o o", SituacoesDoCampo("ativos", "descricao"));
-        Assert.False(Opcao("ativos", "tipo", "licenca").Ativa);
+        Assert.False(Opcao("ativos", "tipo", "servico").Ativa);
     }
 
     [Fact]
     public async Task VersaoJaCarregada_NaoRecriaNemItemQueSumiu()
     {
         // Mesmo que alguém apague uma opção direto no banco, a versão 1 já carregada não é refeita
-        var opcao = Context.PeOpcoes.Single(o => o.Id == Opcao("ativos", "tipo", "rede").Id);
+        var opcao = Context.PeOpcoes.Single(o => o.Id == Opcao("ativos", "tipo", "banco_dados").Id);
         Context.PeOpcoes.Remove(opcao);
         await Context.SaveChangesAsync();
 
@@ -427,10 +430,10 @@ public class PeCarregadorModeloTest : PeModeloTestBase
             NullLogger<PeCarregadorModeloHostedService>.Instance);
 
         Assert.True(await servico.TentarAsync(CancellationToken.None));
-        Assert.Equal(30, vazio.Context.PePassos.Count());
+        Assert.Equal(28, vazio.Context.PePassos.Count());
         // A segunda tentativa (outra réplica subindo) é só a leitura da versão
         Assert.True(await servico.TentarAsync(CancellationToken.None));
-        Assert.Equal(30, vazio.Context.PePassos.Count());
+        Assert.Equal(28, vazio.Context.PePassos.Count());
     }
 
     [Fact]

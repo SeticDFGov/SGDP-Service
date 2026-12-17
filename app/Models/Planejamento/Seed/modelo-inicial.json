@@ -1,5 +1,5 @@
 {
-  "versao": 10,
+  "versao": 11,
   "niveis": [
     {
       "codigo": "basico",
@@ -23,7 +23,7 @@
       "chave": "preparacao",
       "titulo": "Preparar o PDTIC",
       "referenciaGuia": "atividades 1.1 a 1.8",
-      "descricao": "Escopo, nomenclaturas, SGTIC e equipe, metodologia, estratégias e princípios.",
+      "descricao": "Escopo, nomenclaturas, SGTIC e equipe, metodologia, documentos de referência e princípios.",
       "passos": [
         {
           "chave": "preparacao.abrangencia",
@@ -307,16 +307,7 @@
                   ]
                 },
                 {"chave": "ato_data", "rotulo": "Data do ato", "tipo": "data", "niveis": "obrigatorio", "config": {"naoFutura": true}},
-                {"chave": "sei", "rotulo": "Processo SEI", "tipo": "texto_curto", "niveis": "opcional", "config": {"max": 30, "formato": "sei"}},
-                {
-                  "chave": "ato_arquivo",
-                  "rotulo": "Cópia do ato",
-                  "tipo": "arquivo",
-                  "niveis": "opcional",
-                  "noDocumento": false,
-                  "naPlanilha": false,
-                  "config": {"tipos": ["pdf"], "maxMb": 25}
-                }
+                {"chave": "sei", "rotulo": "Processo SEI", "tipo": "texto_curto", "niveis": "opcional", "config": {"max": 30, "formato": "sei"}}
               ]
             }
           ]
@@ -360,19 +351,7 @@
                   ]
                 }
               ]
-            }
-          ]
-        },
-        {
-          "chave": "preparacao.estrategias",
-          "titulo": "Listar as referências e as estratégias",
-          "tipo": "dados",
-          "referenciaGuia": "1.4 e 1.5",
-          "baseLegal": "art. 9º, § 1º, do Decreto nº 48.899/2026",
-          "aceitaNaoSeAplica": true,
-          "niveis": "obrigatorio",
-          "oQueFazer": "O PDTIC precisa estar alinhado ao PETIC-DF e à EGD/DF vigentes. Dos documentos de referência saem os princípios, as diretrizes e as estratégias do órgão.",
-          "secoes": [
+            },
             {
               "chave": "documentos_referencia",
               "titulo": "Documentos de referência",
@@ -420,74 +399,31 @@
               ]
             },
             {
-              "chave": "alinhamento_petic",
-              "titulo": "Alinhamento ao PETIC-DF",
-              "tipo": "formulario",
-              "niveis": "obrigatorio",
-              "campos": [
-                {
-                  "chave": "objetivos_petic",
-                  "rotulo": "Objetivos do PETIC-DF",
-                  "tipo": "ligacao_catalogo",
-                  "principal": true,
-                  "niveis": {"basico": "opcional", "intermediario": "obrigatorio", "avancado": "obrigatorio"},
-                  "config": {"catalogo": "petic_objetivo", "multipla": true},
-                  "ajuda": "Preencha quando há PETIC-DF vigente."
-                }
-              ]
-            },
-            {
-              "chave": "estrategias",
-              "titulo": "Estratégias do órgão",
+              "chave": "fluxos_orgao",
+              "titulo": "Figuras dos fluxos do órgão",
               "tipo": "tabela",
-              "prefixo": "E",
-              "niveis": {"basico": "desligado", "intermediario": "obrigatorio", "avancado": "obrigatorio"},
-              "ajuda": "Objetivos e linhas de ação dos planos do governo e do órgão que geram necessidades de TIC.",
+              "niveis": "opcional",
+              "noDocumento": false,
+              "naPlanilha": false,
+              "ajuda": "Seção interna, preenchida pelas rotas das figuras dos fluxos: a imagem (PNG, JPEG ou SVG) que o órgão enviou no lugar da figura do sistema.",
               "campos": [
                 {
-                  "chave": "descricao",
-                  "rotulo": "Estratégia ou objetivo",
-                  "tipo": "texto_longo",
-                  "principal": true,
-                  "largura": "larga"
-                },
-                {
-                  "chave": "fonte",
-                  "rotulo": "Fonte",
-                  "tipo": "lista",
-                  "largura": "media",
-                  "opcoes": [
-                    {"valor": "egd", "rotulo": "EGD/DF"},
-                    {"valor": "pei", "rotulo": "Planejamento estratégico institucional (PEI)"},
-                    {"valor": "ppa", "rotulo": "Plano Plurianual (PPA)"},
-                    {"valor": "loa", "rotulo": "Lei Orçamentária Anual (LOA)"},
-                    {"valor": "competencias", "rotulo": "Competências legais e regimento"},
-                    {"valor": "outra", "rotulo": "Outra"}
-                  ]
-                }
-              ]
-            },
-            {
-              "chave": "instrumentos_ausentes",
-              "titulo": "Instrumentos que o órgão não tem",
-              "tipo": "tabela",
-              "niveis": {"basico": "desligado", "intermediario": "opcional", "avancado": "opcional"},
-              "ajuda": "Se o órgão não tem PEI, por exemplo, diga qual documento foi usado no lugar.",
-              "campos": [
-                {
-                  "chave": "instrumento",
-                  "rotulo": "Instrumento ausente",
+                  "chave": "fluxo",
+                  "rotulo": "Fluxo",
                   "tipo": "texto_curto",
                   "principal": true,
                   "niveis": "obrigatorio",
+                  "config": {"max": 40},
                   "largura": "media"
                 },
                 {
-                  "chave": "substituto",
-                  "rotulo": "Documento usado no lugar",
-                  "tipo": "texto_curto",
+                  "chave": "imagem",
+                  "rotulo": "Imagem",
+                  "tipo": "arquivo",
                   "niveis": "obrigatorio",
-                  "largura": "larga"
+                  "config": {"tipos": ["png", "jpg"], "maxMb": 5},
+                  "noDocumento": false,
+                  "naPlanilha": false
                 }
               ]
             }
@@ -495,7 +431,7 @@
         },
         {
           "chave": "preparacao.principios",
-          "titulo": "Escolher os princípios e as diretrizes",
+          "titulo": "Definir os princípios e as diretrizes",
           "tipo": "dados",
           "referenciaGuia": "1.6",
           "baseLegal": "art. 4º",
@@ -553,7 +489,7 @@
       "chave": "diagnostico",
       "titulo": "Fazer o diagnóstico",
       "referenciaGuia": "atividades 2.1 a 2.14",
-      "descricao": "Onde a TIC do órgão está hoje: referencial, organização, ativos, SWOT e necessidades.",
+      "descricao": "Onde a TIC do órgão está hoje: referencial, organização, infraestrutura, sistemas, SWOT e necessidades.",
       "passos": [
         {
           "chave": "diagnostico.pdtic-anterior",
@@ -570,6 +506,7 @@
               "tipo": "formulario",
               "niveis": "obrigatorio",
               "campos": [
+                {"chave": "teve_anterior", "rotulo": "A organização teve PDTIC anterior?", "tipo": "sim_nao"},
                 {
                   "chave": "resultados",
                   "rotulo": "Resultados entregues",
@@ -577,7 +514,7 @@
                   "principal": true,
                   "ajuda": "Metas cumpridas e não cumpridas, os motivos e o que ficou pendente. Sem PDTIC anterior, diga isso e cite o instrumento usado no lugar (PPA, PEI ou EGD/DF)."
                 },
-                {"chave": "teve_anterior", "rotulo": "Teve PDTIC anterior?", "tipo": "sim_nao"},
+                {"chave": "resultados_nao_alcancados", "rotulo": "Resultados não alcançados e motivos", "tipo": "texto_longo", "niveis": "opcional"},
                 {
                   "chave": "execucao_orcamentaria",
                   "rotulo": "Execução orçamentária",
@@ -591,7 +528,7 @@
         },
         {
           "chave": "diagnostico.referencial-estrategico",
-          "titulo": "Descrever o referencial estratégico da TIC",
+          "titulo": "Descrever o referencial estratégico de TIC",
           "tipo": "dados",
           "referenciaGuia": "2.2",
           "aceitaNaoSeAplica": true,
@@ -618,7 +555,7 @@
             },
             {
               "chave": "objetivos_tic",
-              "titulo": "Objetivos estratégicos da TIC",
+              "titulo": "Objetivos estratégicos de TIC",
               "tipo": "tabela",
               "prefixo": "OT",
               "niveis": "obrigatorio",
@@ -633,27 +570,12 @@
                 }
               ],
               "ajuda": "Ligue cada objetivo a um objetivo do PETIC-DF."
-            },
-            {
-              "chave": "checklist_referencial",
-              "titulo": "Checklist do referencial",
-              "tipo": "formulario",
-              "niveis": {"basico": "desligado", "intermediario": "desligado", "avancado": "obrigatorio"},
-              "campos": [
-                {"chave": "existe", "rotulo": "Existe?", "tipo": "sim_nao", "principal": true},
-                {"chave": "formalizado", "rotulo": "É formalizado?", "tipo": "sim_nao"},
-                {"chave": "praticado", "rotulo": "É praticado?", "tipo": "sim_nao"},
-                {"chave": "monitorado", "rotulo": "É monitorado?", "tipo": "sim_nao"},
-                {"chave": "reavaliado", "rotulo": "É reavaliado de tempos em tempos?", "tipo": "sim_nao"},
-                {"chave": "coerente", "rotulo": "É coerente e alinhado à estratégia do órgão?", "tipo": "sim_nao"},
-                {"chave": "precisa_ajuste", "rotulo": "Precisa de ajustes?", "tipo": "sim_nao"}
-              ]
             }
           ]
         },
         {
           "chave": "diagnostico.ambiente-tecnologico",
-          "titulo": "Descrever a organização e a capacidade da TIC",
+          "titulo": "Descrever a organização e a capacidade de TIC",
           "tipo": "dados",
           "referenciaGuia": "2.3 e 2.5",
           "baseLegal": "art. 12, § 2º, I",
@@ -699,90 +621,87 @@
               ]
             },
             {
-              "chave": "checklist_organizacao",
-              "titulo": "Checklist da organização",
-              "tipo": "formulario",
-              "niveis": {"basico": "desligado", "intermediario": "desligado", "avancado": "obrigatorio"},
+              "chave": "quadro_pessoal_unidades",
+              "titulo": "Quadro de pessoal por unidade",
+              "tipo": "tabela",
+              "niveis": "opcional",
+              "ajuda": "Assim distribuídos: a quantidade de cada tipo em cada unidade.",
               "campos": [
+                {"chave": "unidade", "rotulo": "Unidade", "tipo": "texto_curto", "principal": true, "niveis": "obrigatorio", "largura": "larga"},
                 {
-                  "chave": "organograma_adequado",
-                  "rotulo": "O organograma da TIC é adequado?",
-                  "tipo": "sim_nao",
-                  "principal": true
+                  "chave": "efetivos",
+                  "rotulo": "Servidores efetivos",
+                  "tipo": "numero",
+                  "niveis": "opcional",
+                  "config": {"min": 0, "casas": 0},
+                  "largura": "estreita"
                 },
                 {
-                  "chave": "arquitetura_gerenciada",
-                  "rotulo": "A arquitetura de TIC é adequada e gerenciada?",
-                  "tipo": "sim_nao"
+                  "chave": "comissionados",
+                  "rotulo": "Comissionados",
+                  "tipo": "numero",
+                  "niveis": "opcional",
+                  "config": {"min": 0, "casas": 0},
+                  "largura": "estreita"
                 },
                 {
-                  "chave": "processos_formalizados",
-                  "rotulo": "Os processos de TIC existem e são formalizados, medidos e melhorados?",
-                  "tipo": "sim_nao"
+                  "chave": "terceirizados",
+                  "rotulo": "Terceirizados",
+                  "tipo": "numero",
+                  "niveis": "opcional",
+                  "config": {"min": 0, "casas": 0},
+                  "largura": "estreita"
                 },
                 {
-                  "chave": "inventario_atualizado",
-                  "rotulo": "O inventário de recursos de TIC está atualizado?",
-                  "tipo": "sim_nao"
+                  "chave": "temporarios",
+                  "rotulo": "Temporários",
+                  "tipo": "numero",
+                  "niveis": "opcional",
+                  "config": {"min": 0, "casas": 0},
+                  "largura": "estreita"
                 }
               ]
             },
             {
-              "chave": "capacidade_execucao",
-              "titulo": "Capacidade de execução",
+              "chave": "checklist_organizacao",
+              "titulo": "Checklist da organização",
               "tipo": "formulario",
-              "niveis": {"basico": "desligado", "intermediario": "desligado", "avancado": "obrigatorio"},
+              "niveis": "opcional",
               "campos": [
                 {
-                  "chave": "capacidade_total",
-                  "rotulo": "Capacidade total",
-                  "tipo": "numero",
-                  "niveis": "obrigatorio",
+                  "chave": "consideracoes_organograma",
+                  "rotulo": "Considerações sobre o organograma",
+                  "tipo": "texto_longo",
                   "principal": true,
-                  "config": {"min": 0}
+                  "niveis": "opcional"
                 },
                 {
-                  "chave": "esforco_alocado",
-                  "rotulo": "Esforço já alocado",
-                  "tipo": "numero",
-                  "niveis": "obrigatorio",
-                  "config": {"min": 0},
-                  "ajuda": "O que continua ocupado durante toda a vigência, sem contar as necessidades deste PDTIC."
+                  "chave": "consideracoes_arquitetura",
+                  "rotulo": "Considerações sobre a arquitetura de TIC",
+                  "tipo": "texto_longo",
+                  "niveis": "opcional"
+                },
+                {"chave": "consideracoes_processos", "rotulo": "Considerações sobre os processos de TIC", "tipo": "texto_longo", "niveis": "opcional"},
+                {
+                  "chave": "consideracoes_inventario",
+                  "rotulo": "Considerações sobre o inventário de recursos de TIC",
+                  "tipo": "texto_longo",
+                  "niveis": "opcional"
                 },
                 {
-                  "chave": "capacidade_disponivel",
-                  "rotulo": "Capacidade disponível",
-                  "tipo": "calculado",
-                  "niveis": "opcional",
-                  "config": {"calculo": "subtracao", "campos": ["capacidade_total", "esforco_alocado"]},
-                  "ajuda": "Capacidade total menos o esforço já alocado."
-                },
-                {
-                  "chave": "unidade",
-                  "rotulo": "Unidade de medida",
-                  "tipo": "lista",
-                  "niveis": "obrigatorio",
-                  "opcoes": [
-                    {"valor": "horas", "rotulo": "Horas"},
-                    {"valor": "pontos_funcao", "rotulo": "Pontos de função"},
-                    {"valor": "pessoas", "rotulo": "Pessoas"},
-                    {"valor": "outra", "rotulo": "Outra"}
-                  ],
-                  "ajuda": "O guia não fixa a unidade."
-                },
-                {
-                  "chave": "como_estimou",
-                  "rotulo": "Como a estimativa foi feita",
+                  "chave": "consideracoes_capacidade",
+                  "rotulo": "Considerações sobre a capacidade de execução da instituição",
                   "tipo": "texto_longo",
                   "niveis": "opcional"
                 }
-              ]
+              ],
+              "ajuda": "Preencha o que ajudar a entender a organização de TIC."
             }
           ]
         },
         {
           "chave": "diagnostico.ativos",
-          "titulo": "Listar as soluções e os ativos de TIC",
+          "titulo": "Listar a infraestrutura, os sistemas e os serviços de TIC",
           "tipo": "dados",
           "referenciaGuia": "Anexo X, item 19",
           "baseLegal": "art. 12, § 2º, II",
@@ -793,8 +712,94 @@
           "oQueFazer": "",
           "secoes": [
             {
+              "chave": "infraestrutura",
+              "titulo": "Infraestrutura",
+              "tipo": "tabela",
+              "prefixo": "IF",
+              "travada": true,
+              "inciso": "II",
+              "niveis": "opcional",
+              "ajuda": "Storage, servidores, datacenter, microcomputadores, ativos de rede e outros.",
+              "campos": [
+                {"chave": "nome", "rotulo": "Item", "tipo": "texto_curto", "principal": true, "largura": "larga"},
+                {
+                  "chave": "tipo",
+                  "rotulo": "Tipo",
+                  "tipo": "lista",
+                  "largura": "media",
+                  "opcoes": [
+                    {"valor": "storage", "rotulo": "Storage"},
+                    {"valor": "servidor", "rotulo": "Servidor"},
+                    {"valor": "datacenter", "rotulo": "Datacenter"},
+                    {"valor": "microcomputador", "rotulo": "Microcomputador"},
+                    {"valor": "ativos_rede", "rotulo": "Ativos de rede"},
+                    {"valor": "outro", "rotulo": "Outro"}
+                  ]
+                },
+                {
+                  "chave": "quantidade",
+                  "rotulo": "Quantidade",
+                  "tipo": "numero",
+                  "niveis": "opcional",
+                  "config": {"min": 0, "casas": 0},
+                  "largura": "estreita"
+                },
+                {
+                  "chave": "situacao",
+                  "rotulo": "Situação",
+                  "tipo": "lista",
+                  "largura": "media",
+                  "opcoes": [
+                    {"valor": "em_operacao", "rotulo": "Em operação", "cor": "verde"},
+                    {"valor": "em_implantacao", "rotulo": "Em implantação", "cor": "azul"},
+                    {"valor": "em_desativacao", "rotulo": "Em desativação", "cor": "cinza"}
+                  ]
+                },
+                {
+                  "chave": "descricao",
+                  "rotulo": "Descrição",
+                  "tipo": "texto_longo",
+                  "niveis": {"basico": "desligado", "intermediario": "opcional", "avancado": "opcional"},
+                  "largura": "larga"
+                },
+                {
+                  "chave": "contrato",
+                  "rotulo": "Contrato",
+                  "tipo": "texto_curto",
+                  "niveis": {"basico": "desligado", "intermediario": "opcional", "avancado": "opcional"},
+                  "largura": "media"
+                },
+                {
+                  "chave": "contrato_vigencia",
+                  "rotulo": "Fim da vigência do contrato",
+                  "tipo": "data",
+                  "niveis": {"basico": "desligado", "intermediario": "opcional", "avancado": "opcional"},
+                  "largura": "estreita"
+                },
+                {
+                  "chave": "criticidade",
+                  "rotulo": "Criticidade",
+                  "tipo": "lista",
+                  "niveis": {"basico": "desligado", "intermediario": "opcional", "avancado": "obrigatorio"},
+                  "largura": "estreita",
+                  "opcoes": [
+                    {"valor": "alta", "rotulo": "Alta", "cor": "vermelho"},
+                    {"valor": "media", "rotulo": "Média", "cor": "amarelo"},
+                    {"valor": "baixa", "rotulo": "Baixa", "cor": "verde"}
+                  ]
+                },
+                {
+                  "chave": "responsavel",
+                  "rotulo": "Responsável",
+                  "tipo": "texto_curto",
+                  "niveis": {"basico": "desligado", "intermediario": "opcional", "avancado": "opcional"},
+                  "largura": "media"
+                }
+              ]
+            },
+            {
               "chave": "ativos",
-              "titulo": "Soluções e ativos de TIC",
+              "titulo": "Sistemas e serviços",
               "tipo": "tabela",
               "prefixo": "AT",
               "travada": true,
@@ -809,11 +814,8 @@
                   "largura": "media",
                   "opcoes": [
                     {"valor": "sistema", "rotulo": "Sistema"},
-                    {"valor": "infraestrutura", "rotulo": "Infraestrutura"},
+                    {"valor": "banco_dados", "rotulo": "Banco de dados"},
                     {"valor": "servico", "rotulo": "Serviço"},
-                    {"valor": "contrato", "rotulo": "Contrato"},
-                    {"valor": "rede", "rotulo": "Rede"},
-                    {"valor": "licenca", "rotulo": "Licença"},
                     {"valor": "outro", "rotulo": "Outro"}
                   ]
                 },
@@ -890,7 +892,8 @@
                   "niveis": {"basico": "desligado", "intermediario": "opcional", "avancado": "opcional"},
                   "largura": "media"
                 }
-              ]
+              ],
+              "ajuda": "Sistemas, bancos de dados e serviços de TIC do órgão."
             }
           ]
         },
@@ -995,6 +998,257 @@
               ]
             },
             {
+              "chave": "areas_demandantes",
+              "titulo": "Áreas demandantes",
+              "tipo": "tabela",
+              "prefixo": "AD",
+              "niveis": {"basico": "opcional", "intermediario": "obrigatorio", "avancado": "obrigatorio"},
+              "ajuda": "As áreas do órgão que pedem soluções de TIC. Cadastre antes das necessidades.",
+              "campos": [
+                {"chave": "nome", "rotulo": "Área demandante", "tipo": "texto_curto", "principal": true, "niveis": "obrigatorio", "largura": "larga"},
+                {"chave": "sigla", "rotulo": "Sigla", "tipo": "texto_curto", "niveis": "opcional", "config": {"max": 30}, "largura": "estreita"},
+                {"chave": "responsavel", "rotulo": "Responsável", "tipo": "texto_curto", "niveis": "opcional", "largura": "media"}
+              ]
+            },
+            {
+              "chave": "programas",
+              "titulo": "Programas",
+              "tipo": "tabela",
+              "prefixo": "PG",
+              "niveis": "opcional",
+              "ajuda": "Os programas que agrupam projetos. Cadastre antes dos projetos, se houver.",
+              "campos": [
+                {"chave": "nome", "rotulo": "Programa", "tipo": "texto_curto", "principal": true, "niveis": "obrigatorio", "largura": "larga"},
+                {"chave": "descricao", "rotulo": "Descrição", "tipo": "texto_longo", "niveis": "opcional", "largura": "larga"},
+                {"chave": "responsavel", "rotulo": "Responsável", "tipo": "texto_curto", "niveis": "opcional", "largura": "media"}
+              ]
+            },
+            {
+              "chave": "projetos",
+              "titulo": "Projetos",
+              "tipo": "tabela",
+              "prefixo": "P",
+              "niveis": {"basico": "opcional", "intermediario": "opcional", "avancado": "obrigatorio"},
+              "ajuda": "Ligue cada projeto ao programa, se houver. A ação do projeto é escolhida depois, no planejamento.",
+              "campos": [
+                {"chave": "nome", "rotulo": "Projeto", "tipo": "texto_curto", "niveis": "obrigatorio", "principal": true, "largura": "larga"},
+                {
+                  "chave": "programa",
+                  "rotulo": "Programa",
+                  "tipo": "ligacao_secao",
+                  "niveis": "opcional",
+                  "largura": "media",
+                  "config": {"secao": "programas", "multipla": false}
+                },
+                {
+                  "chave": "acao",
+                  "rotulo": "Ação",
+                  "tipo": "ligacao_secao",
+                  "niveis": "opcional",
+                  "largura": "media",
+                  "config": {"secao": "acoes", "multipla": false}
+                },
+                {"chave": "peso_na_acao", "rotulo": "Peso do projeto na ação (%)", "tipo": "percentual", "niveis": "opcional", "largura": "estreita"},
+                {
+                  "chave": "peso_da_acao_na_meta",
+                  "rotulo": "Peso da ação na meta (%)",
+                  "tipo": "percentual",
+                  "niveis": "opcional",
+                  "largura": "estreita"
+                },
+                {"chave": "inicio", "rotulo": "Início", "tipo": "data", "niveis": "obrigatorio", "largura": "estreita"},
+                {"chave": "conclusao", "rotulo": "Conclusão", "tipo": "data", "niveis": "obrigatorio", "largura": "estreita"},
+                {"chave": "orcamento", "rotulo": "Orçamento", "tipo": "moeda", "niveis": "opcional", "largura": "media"}
+              ]
+            },
+            {
+              "chave": "riscos",
+              "titulo": "Riscos",
+              "tipo": "tabela",
+              "prefixo": "R",
+              "niveis": {"basico": "desligado", "intermediario": "obrigatorio", "avancado": "obrigatorio"},
+              "ajuda": "Ligue cada risco aos projetos ou às necessidades. Toda ameaça da SWOT deve virar um risco.",
+              "campos": [
+                {"chave": "descricao", "rotulo": "Risco", "tipo": "texto_longo", "principal": true, "niveis": "obrigatorio", "largura": "larga"},
+                {
+                  "chave": "projetos",
+                  "rotulo": "Projetos afetados",
+                  "tipo": "ligacao_secao",
+                  "niveis": {"basico": "desligado", "intermediario": "opcional", "avancado": "opcional"},
+                  "largura": "media",
+                  "config": {"secao": "projetos", "multipla": true}
+                },
+                {
+                  "chave": "necessidades",
+                  "rotulo": "Necessidades ligadas",
+                  "tipo": "ligacao_secao",
+                  "niveis": {"basico": "desligado", "intermediario": "opcional", "avancado": "opcional"},
+                  "largura": "media",
+                  "config": {"secao": "necessidades", "multipla": true}
+                },
+                {
+                  "chave": "metas",
+                  "rotulo": "Metas afetadas",
+                  "tipo": "ligacao_secao",
+                  "niveis": {"basico": "desligado", "intermediario": "opcional", "avancado": "opcional"},
+                  "largura": "media",
+                  "config": {"secao": "metas", "multipla": true}
+                },
+                {
+                  "chave": "acoes",
+                  "rotulo": "Ações afetadas",
+                  "tipo": "ligacao_secao",
+                  "niveis": {"basico": "desligado", "intermediario": "opcional", "avancado": "opcional"},
+                  "largura": "media",
+                  "config": {"secao": "acoes", "multipla": true}
+                },
+                {
+                  "chave": "ameaca",
+                  "rotulo": "Ameaça da SWOT",
+                  "tipo": "ligacao_secao",
+                  "niveis": {"basico": "desligado", "intermediario": "opcional", "avancado": "opcional"},
+                  "largura": "media",
+                  "config": {"secao": "swot_ameacas", "multipla": true}
+                },
+                {
+                  "chave": "categoria",
+                  "rotulo": "Categoria",
+                  "tipo": "lista",
+                  "niveis": {"basico": "desligado", "intermediario": "opcional", "avancado": "opcional"},
+                  "largura": "media",
+                  "opcoes": [
+                    {"valor": "estrategico", "rotulo": "Estratégico"},
+                    {"valor": "orcamentario", "rotulo": "Orçamentário"},
+                    {"valor": "pessoas", "rotulo": "Pessoas"},
+                    {"valor": "tecnologico", "rotulo": "Tecnológico"},
+                    {"valor": "contratual", "rotulo": "Contratual"},
+                    {"valor": "legal", "rotulo": "Legal"},
+                    {"valor": "outro", "rotulo": "Outro"}
+                  ]
+                },
+                {
+                  "chave": "probabilidade",
+                  "rotulo": "Probabilidade",
+                  "tipo": "lista",
+                  "niveis": {"basico": "desligado", "intermediario": "obrigatorio", "avancado": "obrigatorio"},
+                  "largura": "estreita",
+                  "opcoes": [
+                    {"valor": "baixa", "rotulo": "Baixa"},
+                    {"valor": "media", "rotulo": "Média"},
+                    {"valor": "alta", "rotulo": "Alta"}
+                  ]
+                },
+                {
+                  "chave": "impacto",
+                  "rotulo": "Impacto",
+                  "tipo": "lista",
+                  "niveis": {"basico": "desligado", "intermediario": "obrigatorio", "avancado": "obrigatorio"},
+                  "largura": "estreita",
+                  "opcoes": [
+                    {"valor": "baixo", "rotulo": "Baixo"},
+                    {"valor": "medio", "rotulo": "Médio"},
+                    {"valor": "alto", "rotulo": "Alto"}
+                  ]
+                },
+                {
+                  "chave": "nivel",
+                  "rotulo": "Nível do risco",
+                  "tipo": "calculado",
+                  "niveis": {"basico": "desligado", "intermediario": "opcional", "avancado": "opcional"},
+                  "largura": "estreita",
+                  "config": {
+                    "calculo": "nivel_risco",
+                    "campos": ["probabilidade", "impacto"],
+                    "matriz": {
+                      "baixa": {"baixo": "baixo", "medio": "baixo", "alto": "medio"},
+                      "media": {"baixo": "baixo", "medio": "medio", "alto": "alto"},
+                      "alta": {"baixo": "medio", "medio": "alto", "alto": "alto"}
+                    }
+                  },
+                  "ajuda": "Sai da matriz probabilidade x impacto.",
+                  "opcoes": [
+                    {"valor": "baixo", "rotulo": "Baixo", "cor": "verde"},
+                    {"valor": "medio", "rotulo": "Médio", "cor": "amarelo"},
+                    {"valor": "alto", "rotulo": "Alto", "cor": "vermelho"}
+                  ]
+                },
+                {
+                  "chave": "nivel_simples",
+                  "rotulo": "Nível do risco",
+                  "tipo": "lista",
+                  "niveis": {"basico": "obrigatorio", "intermediario": "desligado", "avancado": "desligado"},
+                  "largura": "estreita",
+                  "opcoes": [
+                    {"valor": "baixo", "rotulo": "Baixo", "cor": "verde"},
+                    {"valor": "medio", "rotulo": "Médio", "cor": "amarelo"},
+                    {"valor": "alto", "rotulo": "Alto", "cor": "vermelho"}
+                  ]
+                },
+                {
+                  "chave": "estrategia",
+                  "rotulo": "Estratégia",
+                  "tipo": "lista",
+                  "niveis": {"basico": "desligado", "intermediario": "obrigatorio", "avancado": "obrigatorio"},
+                  "largura": "media",
+                  "opcoes": [
+                    {"valor": "mitigar", "rotulo": "Mitigar"},
+                    {"valor": "aceitar", "rotulo": "Aceitar"},
+                    {"valor": "transferir", "rotulo": "Transferir"},
+                    {"valor": "evitar", "rotulo": "Evitar"}
+                  ]
+                },
+                {
+                  "chave": "acao_preventiva",
+                  "rotulo": "Ação para evitar ou reduzir o risco",
+                  "tipo": "texto_longo",
+                  "niveis": "obrigatorio",
+                  "largura": "larga"
+                },
+                {
+                  "chave": "gatilho",
+                  "rotulo": "Gatilho",
+                  "tipo": "texto_longo",
+                  "niveis": {"basico": "desligado", "intermediario": "opcional", "avancado": "obrigatorio"},
+                  "largura": "larga",
+                  "ajuda": "O sinal de que o risco está virando problema."
+                },
+                {
+                  "chave": "resposta",
+                  "rotulo": "Resposta se o risco acontecer",
+                  "tipo": "texto_longo",
+                  "niveis": {"basico": "desligado", "intermediario": "obrigatorio", "avancado": "obrigatorio"},
+                  "largura": "larga"
+                },
+                {
+                  "chave": "contingencia",
+                  "rotulo": "Contingência",
+                  "tipo": "texto_longo",
+                  "niveis": {"basico": "desligado", "intermediario": "opcional", "avancado": "opcional"},
+                  "largura": "larga"
+                },
+                {"chave": "responsavel", "rotulo": "Responsável", "tipo": "texto_curto", "niveis": "obrigatorio", "largura": "media"},
+                {
+                  "chave": "proxima_revisao",
+                  "rotulo": "Próxima revisão",
+                  "tipo": "data",
+                  "niveis": {"basico": "desligado", "intermediario": "opcional", "avancado": "obrigatorio"},
+                  "largura": "estreita"
+                },
+                {
+                  "chave": "situacao",
+                  "rotulo": "Situação",
+                  "tipo": "lista",
+                  "niveis": {"basico": "desligado", "intermediario": "opcional", "avancado": "opcional"},
+                  "largura": "estreita",
+                  "opcoes": [
+                    {"valor": "aberto", "rotulo": "Aberto", "cor": "amarelo"},
+                    {"valor": "fechado", "rotulo": "Fechado", "cor": "verde"},
+                    {"valor": "excluido", "rotulo": "Excluído", "cor": "cinza"}
+                  ]
+                }
+              ]
+            },
+            {
               "chave": "necessidades_informacao",
               "titulo": "Necessidades de informação",
               "tipo": "tabela",
@@ -1015,7 +1269,7 @@
                   "chave": "estrategia",
                   "rotulo": "Estratégia relacionada",
                   "tipo": "ligacao_secao",
-                  "niveis": {"basico": "desligado", "intermediario": "opcional", "avancado": "obrigatorio"},
+                  "niveis": {"basico": "desligado", "intermediario": "opcional", "avancado": "opcional"},
                   "largura": "media",
                   "config": {"secao": "estrategias", "multipla": true}
                 },
@@ -1073,11 +1327,28 @@
                   ]
                 },
                 {
-                  "chave": "areas",
-                  "rotulo": "Áreas que pedem",
-                  "tipo": "texto_curto",
-                  "niveis": {"basico": "desligado", "intermediario": "obrigatorio", "avancado": "obrigatorio"},
-                  "largura": "media"
+                  "chave": "area_demandante",
+                  "rotulo": "Áreas demandantes",
+                  "tipo": "ligacao_secao",
+                  "niveis": {"basico": "opcional", "intermediario": "obrigatorio", "avancado": "obrigatorio"},
+                  "largura": "media",
+                  "config": {"secao": "areas_demandantes", "multipla": true}
+                },
+                {
+                  "chave": "projetos",
+                  "rotulo": "Projetos ligados",
+                  "tipo": "ligacao_secao",
+                  "niveis": "opcional",
+                  "largura": "media",
+                  "config": {"secao": "projetos", "multipla": true}
+                },
+                {
+                  "chave": "riscos",
+                  "rotulo": "Riscos ligados",
+                  "tipo": "ligacao_secao",
+                  "niveis": {"basico": "desligado", "intermediario": "opcional", "avancado": "opcional"},
+                  "largura": "media",
+                  "config": {"secao": "riscos", "multipla": true}
                 },
                 {
                   "chave": "necessidade_informacao",
@@ -1133,6 +1404,7 @@
                   "rotulo": "Prioridade",
                   "tipo": "lista",
                   "niveis": {"basico": "obrigatorio", "intermediario": "desligado", "avancado": "desligado"},
+                  "passoEdicao": "planejamento.priorizacao",
                   "largura": "estreita",
                   "opcoes": [
                     {"valor": "alta", "rotulo": "Alta", "cor": "vermelho"},
@@ -1145,6 +1417,7 @@
                   "rotulo": "Gravidade",
                   "tipo": "numero",
                   "niveis": {"basico": "desligado", "intermediario": "obrigatorio", "avancado": "obrigatorio"},
+                  "passoEdicao": "planejamento.priorizacao",
                   "largura": "estreita",
                   "config": {"min": 1, "max": 5, "casas": 0},
                   "ajuda": "O tamanho do problema se a necessidade não for atendida: de 1 (sem gravidade) a 5 (extremamente grave)."
@@ -1154,6 +1427,7 @@
                   "rotulo": "Urgência",
                   "tipo": "numero",
                   "niveis": {"basico": "desligado", "intermediario": "obrigatorio", "avancado": "obrigatorio"},
+                  "passoEdicao": "planejamento.priorizacao",
                   "largura": "estreita",
                   "config": {"min": 1, "max": 5, "casas": 0},
                   "ajuda": "Quanto tempo dá para esperar: de 1 (pode esperar) a 5 (precisa de ação imediata)."
@@ -1163,6 +1437,7 @@
                   "rotulo": "Tendência",
                   "tipo": "numero",
                   "niveis": {"basico": "desligado", "intermediario": "obrigatorio", "avancado": "obrigatorio"},
+                  "passoEdicao": "planejamento.priorizacao",
                   "largura": "estreita",
                   "config": {"min": 1, "max": 5, "casas": 0},
                   "ajuda": "Se o problema piora, ou a oportunidade se perde, enquanto nada é feito: de 1 (não vai piorar) a 5 (vai piorar rapidamente)."
@@ -1172,6 +1447,7 @@
                   "rotulo": "Prioridade calculada",
                   "tipo": "calculado",
                   "niveis": {"basico": "desligado", "intermediario": "opcional", "avancado": "opcional"},
+                  "passoEdicao": "planejamento.priorizacao",
                   "largura": "estreita",
                   "config": {"calculo": "produto", "campos": ["gravidade", "urgencia", "tendencia"]},
                   "ajuda": "Gravidade x urgência x tendência (matriz GUT), de 1 a 125. O administrador pode trocar os critérios, os pesos e o cálculo."
@@ -1181,24 +1457,9 @@
                   "rotulo": "Priorizada?",
                   "tipo": "sim_nao",
                   "niveis": {"basico": "desligado", "intermediario": "obrigatorio", "avancado": "obrigatorio"},
+                  "passoEdicao": "planejamento.priorizacao",
                   "largura": "estreita",
                   "ajuda": "As não priorizadas não entram no inventário: vão para o anexo do documento."
-                }
-              ]
-            },
-            {
-              "chave": "consolidacao_inventario",
-              "titulo": "Consolidação do inventário",
-              "tipo": "formulario",
-              "niveis": {"basico": "desligado", "intermediario": "opcional", "avancado": "opcional"},
-              "ajuda": "Junte as necessidades parecidas, tire as repetidas e corrija as incoerências.",
-              "campos": [
-                {
-                  "chave": "resumo",
-                  "rotulo": "O que foi revisto",
-                  "tipo": "texto_longo",
-                  "principal": true,
-                  "niveis": "opcional"
                 }
               ]
             },
@@ -1288,7 +1549,7 @@
         },
         {
           "chave": "diagnostico.sistemas-ia",
-          "titulo": "Conferir os sistemas de IA e planejar as aquisições",
+          "titulo": "Conferir os sistemas de IA",
           "tipo": "dados",
           "baseLegal": "art. 12, § 2º, VIII",
           "inciso": "VIII",
@@ -1296,64 +1557,7 @@
           "aceitaNaoSeAplica": false,
           "niveis": "obrigatorio",
           "oQueFazer": "",
-          "secoes": [
-            {
-              "chave": "aquisicoes_ia",
-              "titulo": "Aquisições de IA planejadas",
-              "tipo": "tabela",
-              "prefixo": "IA",
-              "travada": true,
-              "inciso": "VIII",
-              "niveis": "opcional",
-              "ajuda": "Sem aquisição planejada, a tabela fica vazia.",
-              "campos": [
-                {
-                  "chave": "objeto",
-                  "rotulo": "Objeto",
-                  "tipo": "texto_longo",
-                  "principal": true,
-                  "niveis": "obrigatorio",
-                  "largura": "larga"
-                },
-                {
-                  "chave": "finalidade",
-                  "rotulo": "Finalidade",
-                  "tipo": "texto_longo",
-                  "niveis": {"basico": "opcional", "intermediario": "obrigatorio", "avancado": "obrigatorio"},
-                  "largura": "larga"
-                },
-                {
-                  "chave": "classificacao_prevista",
-                  "rotulo": "Classificação de risco prevista",
-                  "tipo": "lista",
-                  "niveis": "obrigatorio",
-                  "largura": "media",
-                  "ajuda": "A classificação de risco segue o Decreto nº 48.901/2026 (PGIA/DF).",
-                  "opcoes": [
-                    {"valor": "baixo", "rotulo": "Risco Baixo", "cor": "verde"},
-                    {"valor": "moderado", "rotulo": "Risco Moderado", "cor": "amarelo"},
-                    {"valor": "alto", "rotulo": "Risco Alto", "cor": "vermelho"},
-                    {"valor": "a_definir", "rotulo": "Ainda não classificado", "cor": "cinza"}
-                  ]
-                },
-                {
-                  "chave": "previsao",
-                  "rotulo": "Previsão",
-                  "tipo": "data",
-                  "niveis": {"basico": "opcional", "intermediario": "obrigatorio", "avancado": "obrigatorio"},
-                  "largura": "estreita"
-                },
-                {
-                  "chave": "necessidade",
-                  "rotulo": "Necessidade ligada",
-                  "tipo": "ligacao_secao",
-                  "niveis": {"basico": "desligado", "intermediario": "opcional", "avancado": "opcional"},
-                  "largura": "media",
-                  "config": {"secao": "necessidades", "multipla": false}
-                }
-              ]
-            }
-          ]
+          "secoes": []
         }
       ]
     },
@@ -1361,32 +1565,64 @@
       "chave": "planejamento",
       "titulo": "Planejar",
       "referenciaGuia": "atividades 3.1 a 3.10",
-      "descricao": "Prioridades, metas, ações, contratações, recursos e riscos, e depois o documento, a aprovação e a publicação.",
+      "descricao": "Alinhamento estratégico, prioridades, metas, ações, contratações, recursos, e depois o documento, a aprovação e a publicação.",
       "passos": [
         {
-          "chave": "planejamento.criterios-priorizacao",
-          "titulo": "Confirmar os critérios de priorização",
+          "chave": "planejamento.estrategias",
+          "titulo": "Definir o alinhamento estratégico",
           "tipo": "dados",
-          "referenciaGuia": "3.1",
+          "referenciaGuia": "1.4 e 1.5",
+          "baseLegal": "art. 9º, § 1º, do Decreto nº 48.899/2026",
           "aceitaNaoSeAplica": true,
-          "niveis": {"basico": "desligado", "intermediario": "obrigatorio", "avancado": "obrigatorio"},
-          "oQueFazer": "Os critérios e os pesos vêm do modelo da SGDI. O padrão é a matriz GUT (gravidade, urgência e tendência), com notas de 1 a 5.",
+          "niveis": "obrigatorio",
+          "oQueFazer": "O PDTIC precisa estar alinhado ao PETIC-DF e à EGD/DF vigentes.",
           "secoes": [
             {
-              "chave": "criterios_priorizacao",
-              "titulo": "Critérios de priorização",
+              "chave": "alinhamento_petic",
+              "titulo": "Alinhamento ao PETIC-DF",
               "tipo": "formulario",
               "niveis": "obrigatorio",
               "campos": [
-                {"chave": "confirmados", "rotulo": "Confirmados pelo comitê?", "tipo": "sim_nao", "principal": true},
                 {
-                  "chave": "outros_criterios",
-                  "rotulo": "Outros critérios do órgão",
+                  "chave": "objetivos_petic",
+                  "rotulo": "Objetivos do PETIC-DF",
+                  "tipo": "ligacao_catalogo",
+                  "principal": true,
+                  "niveis": {"basico": "opcional", "intermediario": "obrigatorio", "avancado": "obrigatorio"},
+                  "config": {"catalogo": "petic_objetivo", "multipla": true},
+                  "ajuda": "Preencha quando há PETIC-DF vigente."
+                }
+              ]
+            },
+            {
+              "chave": "estrategias",
+              "titulo": "Estratégias do órgão",
+              "tipo": "tabela",
+              "prefixo": "E",
+              "niveis": {"basico": "desligado", "intermediario": "obrigatorio", "avancado": "obrigatorio"},
+              "ajuda": "Objetivos e linhas de ação dos planos do governo e do órgão que geram necessidades de TIC.",
+              "campos": [
+                {
+                  "chave": "descricao",
+                  "rotulo": "Estratégia ou objetivo",
                   "tipo": "texto_longo",
-                  "niveis": "opcional",
-                  "ajuda": "Por exemplo: prazos legais, restrições de orçamento ou alinhamento à EGD/DF."
+                  "principal": true,
+                  "largura": "larga"
                 },
-                {"chave": "data_confirmacao", "rotulo": "Data da confirmação", "tipo": "data", "niveis": "opcional"}
+                {
+                  "chave": "fonte",
+                  "rotulo": "Fonte",
+                  "tipo": "lista",
+                  "largura": "media",
+                  "opcoes": [
+                    {"valor": "egd", "rotulo": "EGD/DF"},
+                    {"valor": "pei", "rotulo": "Planejamento estratégico institucional (PEI)"},
+                    {"valor": "ppa", "rotulo": "Plano Plurianual (PPA)"},
+                    {"valor": "loa", "rotulo": "Lei Orçamentária Anual (LOA)"},
+                    {"valor": "competencias", "rotulo": "Competências legais e regimento"},
+                    {"valor": "outra", "rotulo": "Outra"}
+                  ]
+                }
               ]
             }
           ]
@@ -1398,7 +1634,7 @@
           "referenciaGuia": "3.2",
           "aceitaNaoSeAplica": true,
           "niveis": "obrigatorio",
-          "oQueFazer": "Dê as notas e confira a prioridade calculada na tabela de necessidades de TIC, no diagnóstico. A necessidade que não for priorizada vai para o anexo do documento.",
+          "oQueFazer": "Dê as notas às necessidades cadastradas no diagnóstico. A tabela fica na ordem da prioridade. A necessidade que não for priorizada vai para o anexo do documento.",
           "secoes": [
             {
               "chave": "priorizacao",
@@ -1710,6 +1946,29 @@
                   ]
                 },
                 {
+                  "chave": "envolve_ia",
+                  "rotulo": "Envolve IA?",
+                  "tipo": "sim_nao",
+                  "niveis": "opcional",
+                  "travado": true,
+                  "largura": "estreita",
+                  "ajuda": "Marque quando a contratação envolve inteligência artificial (inciso VIII)."
+                },
+                {
+                  "chave": "classificacao_ia",
+                  "rotulo": "Classificação de risco prevista",
+                  "tipo": "lista",
+                  "niveis": "opcional",
+                  "largura": "media",
+                  "ajuda": "Só quando envolve IA. A classificação segue o Decreto nº 48.901/2026 (PGIA/DF).",
+                  "opcoes": [
+                    {"valor": "baixo", "rotulo": "Risco Baixo", "cor": "verde"},
+                    {"valor": "moderado", "rotulo": "Risco Moderado", "cor": "amarelo"},
+                    {"valor": "alto", "rotulo": "Risco Alto", "cor": "vermelho"},
+                    {"valor": "a_definir", "rotulo": "Ainda não classificado", "cor": "cinza"}
+                  ]
+                },
+                {
                   "chave": "necessidades",
                   "rotulo": "Necessidades atendidas",
                   "tipo": "ligacao_secao",
@@ -1900,187 +2159,6 @@
           ]
         },
         {
-          "chave": "planejamento.riscos",
-          "titulo": "Planejar os riscos",
-          "tipo": "dados",
-          "referenciaGuia": "3.7",
-          "aceitaNaoSeAplica": true,
-          "niveis": {"basico": "desligado", "intermediario": "obrigatorio", "avancado": "obrigatorio"},
-          "oQueFazer": "Considere os riscos das metas e das ações. Toda ameaça da SWOT deve virar um risco.",
-          "secoes": [
-            {
-              "chave": "riscos",
-              "titulo": "Riscos",
-              "tipo": "tabela",
-              "prefixo": "R",
-              "niveis": "obrigatorio",
-              "ajuda": "O modelo está no Anexo IX do guia.",
-              "campos": [
-                {"chave": "descricao", "rotulo": "Risco", "tipo": "texto_longo", "principal": true, "largura": "larga"},
-                {
-                  "chave": "metas",
-                  "rotulo": "Metas afetadas",
-                  "tipo": "ligacao_secao",
-                  "niveis": {"basico": "desligado", "intermediario": "opcional", "avancado": "opcional"},
-                  "largura": "media",
-                  "config": {"secao": "metas", "multipla": true}
-                },
-                {
-                  "chave": "acoes",
-                  "rotulo": "Ações afetadas",
-                  "tipo": "ligacao_secao",
-                  "niveis": {"basico": "desligado", "intermediario": "opcional", "avancado": "opcional"},
-                  "largura": "media",
-                  "config": {"secao": "acoes", "multipla": true}
-                },
-                {
-                  "chave": "ameaca",
-                  "rotulo": "Ameaça da SWOT",
-                  "tipo": "ligacao_secao",
-                  "niveis": {"basico": "desligado", "intermediario": "opcional", "avancado": "opcional"},
-                  "largura": "media",
-                  "config": {"secao": "swot_ameacas", "multipla": true}
-                },
-                {
-                  "chave": "categoria",
-                  "rotulo": "Categoria",
-                  "tipo": "lista",
-                  "niveis": {"basico": "desligado", "intermediario": "opcional", "avancado": "opcional"},
-                  "largura": "media",
-                  "opcoes": [
-                    {"valor": "estrategico", "rotulo": "Estratégico"},
-                    {"valor": "orcamentario", "rotulo": "Orçamentário"},
-                    {"valor": "pessoas", "rotulo": "Pessoas"},
-                    {"valor": "tecnologico", "rotulo": "Tecnológico"},
-                    {"valor": "contratual", "rotulo": "Contratual"},
-                    {"valor": "legal", "rotulo": "Legal"},
-                    {"valor": "outro", "rotulo": "Outro"}
-                  ]
-                },
-                {
-                  "chave": "probabilidade",
-                  "rotulo": "Probabilidade",
-                  "tipo": "lista",
-                  "niveis": {"basico": "desligado", "intermediario": "obrigatorio", "avancado": "obrigatorio"},
-                  "largura": "estreita",
-                  "opcoes": [
-                    {"valor": "baixa", "rotulo": "Baixa"},
-                    {"valor": "media", "rotulo": "Média"},
-                    {"valor": "alta", "rotulo": "Alta"}
-                  ]
-                },
-                {
-                  "chave": "impacto",
-                  "rotulo": "Impacto",
-                  "tipo": "lista",
-                  "niveis": {"basico": "desligado", "intermediario": "obrigatorio", "avancado": "obrigatorio"},
-                  "largura": "estreita",
-                  "opcoes": [
-                    {"valor": "baixo", "rotulo": "Baixo"},
-                    {"valor": "medio", "rotulo": "Médio"},
-                    {"valor": "alto", "rotulo": "Alto"}
-                  ]
-                },
-                {
-                  "chave": "nivel",
-                  "rotulo": "Nível do risco",
-                  "tipo": "calculado",
-                  "niveis": {"basico": "desligado", "intermediario": "opcional", "avancado": "opcional"},
-                  "largura": "estreita",
-                  "config": {
-                    "calculo": "nivel_risco",
-                    "campos": ["probabilidade", "impacto"],
-                    "matriz": {
-                      "baixa": {"baixo": "baixo", "medio": "baixo", "alto": "medio"},
-                      "media": {"baixo": "baixo", "medio": "medio", "alto": "alto"},
-                      "alta": {"baixo": "medio", "medio": "alto", "alto": "alto"}
-                    }
-                  },
-                  "ajuda": "Sai da matriz probabilidade x impacto.",
-                  "opcoes": [
-                    {"valor": "baixo", "rotulo": "Baixo", "cor": "verde"},
-                    {"valor": "medio", "rotulo": "Médio", "cor": "amarelo"},
-                    {"valor": "alto", "rotulo": "Alto", "cor": "vermelho"}
-                  ]
-                },
-                {
-                  "chave": "nivel_simples",
-                  "rotulo": "Nível do risco",
-                  "tipo": "lista",
-                  "niveis": {"basico": "obrigatorio", "intermediario": "desligado", "avancado": "desligado"},
-                  "largura": "estreita",
-                  "opcoes": [
-                    {"valor": "baixo", "rotulo": "Baixo", "cor": "verde"},
-                    {"valor": "medio", "rotulo": "Médio", "cor": "amarelo"},
-                    {"valor": "alto", "rotulo": "Alto", "cor": "vermelho"}
-                  ]
-                },
-                {
-                  "chave": "estrategia",
-                  "rotulo": "Estratégia",
-                  "tipo": "lista",
-                  "niveis": {"basico": "desligado", "intermediario": "obrigatorio", "avancado": "obrigatorio"},
-                  "largura": "media",
-                  "opcoes": [
-                    {"valor": "mitigar", "rotulo": "Mitigar"},
-                    {"valor": "aceitar", "rotulo": "Aceitar"},
-                    {"valor": "transferir", "rotulo": "Transferir"},
-                    {"valor": "evitar", "rotulo": "Evitar"}
-                  ]
-                },
-                {
-                  "chave": "acao_preventiva",
-                  "rotulo": "Ação para evitar ou reduzir o risco",
-                  "tipo": "texto_longo",
-                  "largura": "larga"
-                },
-                {
-                  "chave": "gatilho",
-                  "rotulo": "Gatilho",
-                  "tipo": "texto_longo",
-                  "niveis": {"basico": "desligado", "intermediario": "opcional", "avancado": "obrigatorio"},
-                  "largura": "larga",
-                  "ajuda": "O sinal de que o risco está virando problema."
-                },
-                {
-                  "chave": "resposta",
-                  "rotulo": "Resposta se o risco acontecer",
-                  "tipo": "texto_longo",
-                  "niveis": {"basico": "desligado", "intermediario": "obrigatorio", "avancado": "obrigatorio"},
-                  "largura": "larga"
-                },
-                {
-                  "chave": "contingencia",
-                  "rotulo": "Contingência",
-                  "tipo": "texto_longo",
-                  "niveis": {"basico": "desligado", "intermediario": "opcional", "avancado": "opcional"},
-                  "largura": "larga"
-                },
-                {"chave": "responsavel", "rotulo": "Responsável", "tipo": "texto_curto", "largura": "media"},
-                {
-                  "chave": "proxima_revisao",
-                  "rotulo": "Próxima revisão",
-                  "tipo": "data",
-                  "niveis": {"basico": "desligado", "intermediario": "opcional", "avancado": "obrigatorio"},
-                  "largura": "estreita"
-                },
-                {
-                  "chave": "situacao",
-                  "rotulo": "Situação",
-                  "tipo": "lista",
-                  "niveis": {"basico": "desligado", "intermediario": "opcional", "avancado": "opcional"},
-                  "largura": "estreita",
-                  "opcoes": [
-                    {"valor": "aberto", "rotulo": "Aberto", "cor": "amarelo"},
-                    {"valor": "fechado", "rotulo": "Fechado", "cor": "verde"},
-                    {"valor": "excluido", "rotulo": "Excluído", "cor": "cinza"}
-                  ]
-                }
-              ]
-            }
-          ]
-        },
-        {
           "chave": "planejamento.documento",
           "titulo": "Conferir a prévia do documento",
           "tipo": "documento",
@@ -2235,7 +2313,7 @@
       "passos": [
         {
           "chave": "plano-acompanhamento.quem-acompanha",
-          "titulo": "Definir quem acompanha e os projetos",
+          "titulo": "Definir quem acompanha",
           "tipo": "dados",
           "referenciaGuia": "4.1 e 4.2",
           "aceitaNaoSeAplica": true,
@@ -2288,42 +2366,6 @@
                   "config": {"naoFutura": true}
                 },
                 {"chave": "sei", "rotulo": "Processo SEI", "tipo": "texto_curto", "niveis": "opcional", "config": {"max": 30, "formato": "sei"}}
-              ]
-            },
-            {
-              "chave": "projetos",
-              "titulo": "Projetos das ações",
-              "tipo": "tabela",
-              "prefixo": "P",
-              "niveis": {"basico": "desligado", "intermediario": "desligado", "avancado": "obrigatorio"},
-              "ajuda": "O andamento da ação sai do andamento dos projetos, e o da meta, do andamento das ações. O modelo está no Anexo XII do guia.",
-              "campos": [
-                {"chave": "nome", "rotulo": "Projeto", "tipo": "texto_curto", "niveis": "obrigatorio", "principal": true, "largura": "larga"},
-                {
-                  "chave": "acao",
-                  "rotulo": "Ação",
-                  "tipo": "ligacao_secao",
-                  "niveis": "obrigatorio",
-                  "largura": "media",
-                  "config": {"secao": "acoes", "multipla": false}
-                },
-                {
-                  "chave": "peso_na_acao",
-                  "rotulo": "Peso do projeto na ação (%)",
-                  "tipo": "percentual",
-                  "niveis": "obrigatorio",
-                  "largura": "estreita"
-                },
-                {
-                  "chave": "peso_da_acao_na_meta",
-                  "rotulo": "Peso da ação na meta (%)",
-                  "tipo": "percentual",
-                  "niveis": "opcional",
-                  "largura": "estreita"
-                },
-                {"chave": "inicio", "rotulo": "Início", "tipo": "data", "niveis": "obrigatorio", "largura": "estreita"},
-                {"chave": "conclusao", "rotulo": "Conclusão", "tipo": "data", "niveis": "obrigatorio", "largura": "estreita"},
-                {"chave": "orcamento", "rotulo": "Orçamento", "tipo": "moeda", "niveis": "opcional", "largura": "media"}
               ]
             }
           ]

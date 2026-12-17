@@ -187,7 +187,7 @@ public class PeModeloServiceTest : PeModeloTestBase
         Assert.Equal("dados", criado.Tipo);
         Assert.False(criado.Sistema);
         Assert.True(criado.AceitaNaoSeAplica);
-        Assert.Equal(5, criado.Ordem);
+        Assert.Equal(4, criado.Ordem);
         Assert.Equal("d d p", SituacoesDoPasso(criado.Chave));
         Assert.Equal("criacao", Assert.Single(HistoricoDe("passo", criado.Id)).Acao);
 
@@ -251,7 +251,7 @@ public class PeModeloServiceTest : PeModeloTestBase
         Assert.Equal(Codigo(ErrorCode.PeChaveDuplicada), await ErroAsync(() => Modelo.CriarNivelAsync(
             new PeNivelCriarDTO { Nome = "Outro", Codigo = "basico" }, EmailAdmin)));
         Assert.Equal(Codigo(ErrorCode.PeChaveDuplicada), await ErroAsync(() => Modelo.CriarOpcaoAsync(
-            Campo("ativos", "tipo").Id, new PeOpcaoCriarDTO { Valor = "rede", Rotulo = "Rede" }, EmailAdmin)));
+            Campo("ativos", "tipo").Id, new PeOpcaoCriarDTO { Valor = "servico", Rotulo = "Serviço" }, EmailAdmin)));
 
         // A chave de um campo apagado continua ocupada (os dados dele ficam no jsonb)
         var campo = await Modelo.CriarCampoAsync(new PeCampoCriarDTO { SecaoId = Secao("nomes").Id, Rotulo = "Apelido", Tipo = "texto_curto" }, EmailAdmin);
@@ -321,10 +321,10 @@ public class PeModeloServiceTest : PeModeloTestBase
     [Fact]
     public async Task ExcluirOpcao_DoSistemaSoDesativa_CriadaENuncaUsadaApaga()
     {
-        var doSistema = await Modelo.ExcluirOpcaoAsync(Opcao("ativos", "tipo", "licenca").Id, EmailAdmin);
+        var doSistema = await Modelo.ExcluirOpcaoAsync(Opcao("ativos", "tipo", "servico").Id, EmailAdmin);
         Assert.NotNull(doSistema);
         Assert.False(doSistema!.Ativa);
-        Assert.False(Opcao("ativos", "tipo", "licenca").Ativa);
+        Assert.False(Opcao("ativos", "tipo", "servico").Ativa);
 
         var criada = await Modelo.CriarOpcaoAsync(Campo("ativos", "tipo").Id, new PeOpcaoCriarDTO { Rotulo = "Plataforma", Cor = "roxo" }, EmailAdmin);
         Assert.Equal("plataforma", criada.Valor);
@@ -548,7 +548,7 @@ public class PeModeloServiceTest : PeModeloTestBase
         var etapa = await Modelo.OrdenarPassosAsync(new PeOrdemDTO { Ids = invertida }, EmailAdmin);
 
         Assert.Equal(invertida, etapa.Passos.Select(p => p.Id));
-        Assert.Equal("1.4", NaTrilha(await TrilhaAsync(OrgaoSes), "preparacao.abrangencia")!.Numero);
+        Assert.Equal("1.3", NaTrilha(await TrilhaAsync(OrgaoSes), "preparacao.abrangencia")!.Numero);
         Assert.Equal("ordem", HistoricoDe("passo", ids[0]).Single().Acao);
     }
 
