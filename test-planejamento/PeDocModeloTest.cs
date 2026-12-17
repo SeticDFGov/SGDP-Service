@@ -33,9 +33,10 @@ public class PeDocModeloTest : PeDocumentoTestBase
         var ativos = modelo.Capitulos.Single(c => c.Chave == "ativos");
         Assert.True(ativos.Travado);
         Assert.Equal("II", ativos.IncisoDecreto);
-        Assert.Equal(new[] { "texto", "tabela_secao" }, ativos.Blocos.Select(b => b.Tipo));
-        Assert.Equal("ativos", ativos.Blocos[1].Config.GetProperty("Secao").GetString());
-        Assert.True(ativos.Blocos[1].Config.GetProperty("PaginaDeitada").GetBoolean());
+        // Versão 11: a infraestrutura antes dos sistemas e dos serviços
+        Assert.Equal(new[] { "texto", "tabela_secao", "tabela_secao" }, ativos.Blocos.Select(b => b.Tipo));
+        Assert.Equal(new[] { "infraestrutura", "ativos" }, ativos.Blocos.Skip(1).Select(b => b.Config.GetProperty("Secao").GetString()));
+        Assert.All(ativos.Blocos.Skip(1), b => Assert.True(b.Config.GetProperty("PaginaDeitada").GetBoolean()));
 
         // Os marcadores do ciclo são só do RA (F1, B07): o modelo do PDTIC não os oferece
         Assert.Equal(PeDocMarcadores.Fixos.Select(m => m.Chave).Where(c => !PeDocMarcadores.DoCiclo.Contains(c)).Append("nomes.ouvidoria"),
@@ -163,7 +164,7 @@ public class PeDocModeloTest : PeDocumentoTestBase
         // A numeração do órgão acompanha a nova ordem
         await DefinirNivelDoOrgaoAsync(OrgaoSes, "avancado");
         var documento = await DocumentoAsync((await AbrirSesAsync()).Id);
-        Assert.Equal("6.1", Cap(documento, "diagnostico_capacidade").Numero);
+        Assert.Equal("6.1", Cap(documento, "diagnostico_swot").Numero);
     }
 
     [Fact]
@@ -211,7 +212,9 @@ public class PeDocModeloTest : PeDocumentoTestBase
     public async Task BlocoDosNoveConteudos_NaoMudaDeSecao_NemSeApaga()
     {
         var admin = await Admin();
+        // Versão 11: o primeiro bloco de dados do capítulo dos ativos é o da infraestrutura
         var bloco = BlocoDoModelo("ativos", "tabela_secao");
+        Assert.Equal("infraestrutura", PeDocConfig.Secao(PeDocConfig.Ler(bloco.Config)));
 
         var trocar = await Assert.ThrowsAsync<ApiException>(() =>
             ModeloDoc.AtualizarBlocoAsync(bloco.Id, new PeDocBlocoAtualizarDTO { Config = Json(new { Secao = "necessidades" }) }, admin));
@@ -221,7 +224,7 @@ public class PeDocModeloTest : PeDocumentoTestBase
             ModeloDoc.AtualizarBlocoAsync(BlocoDoModelo("seguranca", "lista_tema").Id, new PeDocBlocoAtualizarDTO { Config = Json(new { Tema = "sistemas" }) }, admin))));
 
         // As colunas e a página deitada mudam
-        var colunas = await ModeloDoc.AtualizarBlocoAsync(bloco.Id, new PeDocBlocoAtualizarDTO { Config = Json(new { Secao = "ativos", Colunas = new[] { "nome", "tipo" } }) }, admin);
+        var colunas = await ModeloDoc.AtualizarBlocoAsync(bloco.Id, new PeDocBlocoAtualizarDTO { Config = Json(new { Secao = "infraestrutura", Colunas = new[] { "nome", "tipo" } }) }, admin);
         Assert.Equal(2, colunas.Config.GetProperty("Colunas").GetArrayLength());
     }
 

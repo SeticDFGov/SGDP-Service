@@ -57,9 +57,11 @@ public class PeF3NivelAlcancadoTest : PePaineisTestBase
         Assert.Null(swot.PassoNumero);
         // No modo definido, nada de "use a forma"
         Assert.DoesNotContain(nivel.Faltam, f => f.Motivo.Contains("Use a forma"));
-        // O passo feito no Básico que o Intermediário pede com mais campos (os critérios GUT)
+        // O passo feito no Básico que o Intermediário pede com mais campos (a área demandante; versão 11: os
+        // critérios GUT no passo da priorização)
         var necessidades = Assert.Single(nivel.Faltam, f => f.PassoId == Passo("diagnostico.necessidades-tic").Id);
-        Assert.Contains("\"Gravidade\"", necessidades.Motivo);
+        Assert.Contains("\"Áreas demandantes\"", necessidades.Motivo);
+        Assert.Contains("\"Gravidade\"", Assert.Single(nivel.Faltam, f => f.PassoId == Passo("planejamento.priorizacao").Id).Motivo);
     }
 
     [Fact]
@@ -73,7 +75,7 @@ public class PeF3NivelAlcancadoTest : PePaineisTestBase
 
         // Campo a campo (2026-12-03): o passo mostra os campos de todos os níveis, então o que falta
         // sai do próximo nível, sem a frase da forma
-        var necessidades = Assert.Single(nivel.Faltam, f => f.PassoId == Passo("diagnostico.necessidades-tic").Id);
+        var necessidades = Assert.Single(nivel.Faltam, f => f.PassoId == Passo("planejamento.priorizacao").Id);
         Assert.Contains("\"Gravidade\"", necessidades.Motivo);
         Assert.DoesNotContain("Use a forma", necessidades.Motivo);
         Assert.NotNull(necessidades.PassoNumero);
@@ -83,13 +85,20 @@ public class PeF3NivelAlcancadoTest : PePaineisTestBase
         var registro = (await Registros.ListarAsync(PeDono.DoPdtic(pdtic.Id), "necessidades", await Orgao())).Registros.Single();
         await Registros.AtualizarAsync(PeDono.DoPdtic(pdtic.Id), "necessidades", registro.Id, Salvar(new
         {
-            descricao = "Substituir o sistema de regulação.", tipo = "servico", origem = "swot", areas = "Regulação", priorizada = true,
+            descricao = "Substituir o sistema de regulação.", tipo = "servico", origem = "swot", priorizada = true,
             gravidade = 5, urgencia = 5, tendencia = 4, prioridade_simples = "alta"
-        }), await Orgao());
+        }, new { area_demandante = new[] { await AreaDemandanteAsync(pdtic.Id) } }), await Orgao());
         await IncluirNoPdticAsync(pdtic.Id, "necessidades_informacao", new { descricao = "Ocupação dos leitos", areas = "Regulação" });
+        // Versão 11: os riscos estão no mesmo passo (obrigatórios no Intermediário; o nível simples é o do Básico)
+        await IncluirNoPdticAsync(pdtic.Id, "riscos", new
+        {
+            descricao = "Faltar dinheiro", nivel_simples = "medio", probabilidade = "media", impacto = "alto", estrategia = "mitigar",
+            acao_preventiva = "Buscar emenda", resposta = "Adiar a segunda fase", responsavel = "Ana"
+        });
 
         nivel = await NivelAsync(pdtic.Id);
         Assert.DoesNotContain(nivel.Faltam, f => f.PassoId == Passo("diagnostico.necessidades-tic").Id);
+        Assert.DoesNotContain(nivel.Faltam, f => f.PassoId == Passo("planejamento.priorizacao").Id);
     }
 
     [Fact]

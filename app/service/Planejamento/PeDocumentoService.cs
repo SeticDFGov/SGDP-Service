@@ -811,6 +811,10 @@ public partial class PeDocumentoService : IPeDocumentoService
 
         public HashSet<long> CamposNaoSeAplica { get; init; } = new();
 
+        // Desde a versão 11: os blocos de tabela que guardam só as linhas com um valor de um campo que
+        // nenhum registro do PDTIC preencheu (a tabela fica vazia)
+        public HashSet<long> BlocosComFiltroSemValor { get; init; } = new();
+
         /// <summary>
         /// O capítulo aparece para o órgão: o passo dele está na trilha (e, desde a F3, não é um passo
         /// opcional ainda sem conteúdo) e o pai aparece sem estar oculto.
@@ -831,20 +835,33 @@ public partial class PeDocumentoService : IPeDocumentoService
         /// seções que o órgão não vê não aparece. Um passo pode ter seções de níveis diferentes (os
         /// documentos de referência no passo das estratégias, por exemplo), e o capítulo delas segue
         /// a seção, como seguia o passo antigo. Capítulo só de texto, ou com fluxo, ou com o inventário
-        /// do PGIA, segue só o passo.
+        /// do PGIA, segue só o passo. Desde a versão 11, a tabela que guarda só as linhas com um valor
+        /// de um campo que o órgão não vê ou que nenhum registro preencheu (o anexo das não priorizadas
+        /// sem o "Priorizada?", no Básico ou no passo a passo livre só com o conteúdo do Básico) fica
+        /// vazia e conta como seção não vista.
         /// </summary>
         private bool SemSecaoVisivel(PeDocCapitulo capitulo)
         {
             var secoes = new List<string>();
+            var semCampoDoFiltro = 0;
             foreach (var bloco in Blocos.Where(b => b.CapituloId == capitulo.Id))
             {
                 if (bloco.Tipo is PeDominios.TipoBloco.Texto or PeDominios.TipoBloco.QuebraPagina) continue;
-                var doBloco = SecoesDoBloco(bloco.Tipo, PeDocConfig.Ler(bloco.Config)).ToList();
+                var config = PeDocConfig.Ler(bloco.Config);
+                var doBloco = SecoesDoBloco(bloco.Tipo, config).ToList();
                 if (doBloco.Count == 0) return false;
+                if (BlocosComFiltroSemValor.Contains(bloco.Id)
+                    || (bloco.Tipo == PeDominios.TipoBloco.TabelaSecao && PeDocConfig.Filtro(config) is { Excluir: false } filtro
+                        && doBloco.All(s => Trilha.Secao(s) is { } achada && achada.Secao.Campos.All(c => c.Chave != filtro.Campo))))
+                {
+                    semCampoDoFiltro++;
+                    continue;
+                }
                 secoes.AddRange(doBloco);
             }
+            if (secoes.Count == 0) return semCampoDoFiltro > 0;
             // Desde 2026-12-03, a seção marcada "não se aplica" (e a opcional sem registro) conta como não vista
-            return secoes.Count > 0 && secoes.All(s => Trilha.Secao(s) == null || SecoesVazias.Contains(s));
+            return secoes.All(s => Trilha.Secao(s) == null || SecoesVazias.Contains(s));
         }
 
         /// <summary>Oculto pelo órgão (só vale no capítulo opcional; o obrigatório sempre aparece).</summary>
@@ -901,10 +918,31 @@ public partial class PeDocumentoService : IPeDocumentoService
             .Where(s => marcas.Secoes.Contains(s.Id) || (s.Situacao == PeDominios.Situacao.Opcional && !secoesComRegistro.Contains(s.Id)))
             .Select(s => s.Chave)
             .ToHashSet();
+        // Versão 11: a tabela que guarda só as linhas com um valor de um campo que nenhum registro preencheu
+        var comFiltro = blocos.Where(b => b.Tipo == PeDominios.TipoBloco.TabelaSecao)
+            .Select(b => (Bloco: b, Config: PeDocConfig.Ler(b.Config)))
+            .Select(x => (x.Bloco, Secao: PeDocConfig.Secao(x.Config), Filtro: PeDocConfig.Filtro(x.Config)))
+            .Where(x => x.Secao != null && x.Filtro is { Excluir: false } && trilha.Secao(x.Secao) != null)
+            .ToList();
+        var blocosSemValor = new HashSet<long>();
+        if (comFiltro.Count > 0)
+        {
+            var secaoIds = comFiltro.Select(x => trilha.Secao(x.Secao!)!.Value.Secao.Id).Distinct().ToList();
+            var dados = await _context.PeRegistros.AsNoTracking().Where(r => r.PdticId == pdtic.Id && secaoIds.Contains(r.SecaoId))
+                .Select(r => new { r.SecaoId, r.Dados }).ToListAsync();
+            foreach (var (bloco, secao, filtro) in comFiltro)
+            {
+                var id = trilha.Secao(secao!)!.Value.Secao.Id;
+                var preenchido = dados.Where(d => d.SecaoId == id)
+                    .Any(d => JsonNode.Parse(d.Dados) is JsonObject objeto && !PeRegistroDados.EhVazio(objeto[filtro!.Campo]));
+                if (!preenchido) blocosSemValor.Add(bloco.Id);
+            }
+        }
         return new Base
         {
             PassosOpcionaisVazios = trilha.Passos.Where(p => PeConteudoDosPassos.OpcionalSemConteudo(p, comConteudo)).Select(p => p.Chave).ToHashSet(),
             SecoesVazias = secoesVazias,
+            BlocosComFiltroSemValor = blocosSemValor,
             CamposNaoSeAplica = marcas.Campos,
             Pdtic = pdtic,
             Orgao = orgao,
@@ -1308,12 +1346,16 @@ public partial class PeDocumentoService : IPeDocumentoService
                     {
                         Chave = chave,
                         Nome = desenho.Nome,
-                        Svg = desenho.Svg,
+                        // Com a imagem do órgão, o documento mostra a imagem (a prévia pela rota dela)
+                        Svg = desenho.Imagem == null ? desenho.Svg : null,
                         Personalizado = desenho.Personalizado,
-                        Descricao = desenho.Descricao
+                        Descricao = desenho.Descricao,
+                        Imagem = desenho.Imagem?.Resposta,
+                        ImagemConteudo = desenho.Imagem?.Conteudo
                     };
-                    // Fluxo largo vai para a página deitada, mesmo sem a marca do bloco
-                    if (desenho.Largura > LarguraDoFluxoEmPe) resposta.PaginaDeitada = true;
+                    // Fluxo largo vai para a página deitada, mesmo sem a marca do bloco (a imagem do
+                    // órgão, quando é mais larga que alta na proporção da página deitada)
+                    if (desenho.Imagem != null ? desenho.Imagem.Larga : desenho.Largura > LarguraDoFluxoEmPe) resposta.PaginaDeitada = true;
                 }
                 else
                 {

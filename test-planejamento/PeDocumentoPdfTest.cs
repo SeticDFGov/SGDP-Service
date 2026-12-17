@@ -102,11 +102,12 @@ public class PeDocumentoPdfTest : PeDocumentoTestBase
         // As tabelas largas com dado vão para páginas deitadas; o resto fica em pé
         var deitadas = roteiro.Grupos.Where(g => g.Deitada).SelectMany(g => g.Pecas)
             .Where(p => p.Bloco?.Tabela != null).Select(p => p.Bloco!.Tabela!.SecaoChave).ToList();
-        Assert.Equal(new[] { "ativos", "necessidades", "contratacoes", "metas", "acoes", "riscos" }, deitadas);
+        // Versão 11: a infraestrutura antes dos sistemas e dos serviços
+        Assert.Equal(new[] { "infraestrutura", "ativos", "necessidades", "contratacoes", "metas", "acoes", "riscos" }, deitadas);
         Assert.All(roteiro.Grupos.Where(g => g.Deitada).SelectMany(g => g.Pecas), p => Assert.True(p.Deitada));
         // O título e o texto que vêm antes da tabela larga vão para a mesma página deitada
         var ativos = roteiro.Grupos.Single(g => g.Pecas.Any(p => p.Bloco?.Tabela?.SecaoChave == "ativos"));
-        Assert.Equal(new[] { PeDocumentoPdf.TipoPeca.Titulo, PeDocumentoPdf.TipoPeca.Bloco, PeDocumentoPdf.TipoPeca.Bloco },
+        Assert.Equal(new[] { PeDocumentoPdf.TipoPeca.Titulo, PeDocumentoPdf.TipoPeca.Bloco, PeDocumentoPdf.TipoPeca.Bloco, PeDocumentoPdf.TipoPeca.Bloco },
             ativos.Pecas.Where(p => p.Capitulo?.Chave == "ativos").Select(p => p.Tipo));
     }
 

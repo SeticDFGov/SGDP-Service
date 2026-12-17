@@ -43,16 +43,16 @@ public class PeF2MarcadoresTest : PeAcompanhamentoTestBase
     }
 
     [Fact]
-    public async Task DocumentoNoAvancado_AsAprovacoesEAPublicacao_NosPassos310_311E312()
+    public async Task DocumentoNoAvancado_AsAprovacoesEAPublicacao_NosPassos39_310E311()
     {
         await DefinirNivelDoOrgaoAsync(OrgaoSes, "avancado");
         var pdtic = await AbrirSesAsync();
 
         var documento = await DocumentoAsync(pdtic.Id);
         var lista = documento.Marcadores;
-        Assert.Equal(("aprovacao_sgtic", "planejamento.aprovacao-sgtic", "3.10"), Onde(lista, "aprovacao.sgtic.data"));
-        Assert.Equal(((string?)null, "planejamento.deliberacao-cgtic", "3.11"), Onde(lista, "aprovacao.cgtic.ato"));
-        Assert.Equal(("publicacao", "planejamento.publicacao", "3.12"), Onde(lista, "publicacao.endereco"));
+        Assert.Equal(("aprovacao_sgtic", "planejamento.aprovacao-sgtic", "3.9"), Onde(lista, "aprovacao.sgtic.data"));
+        Assert.Equal(((string?)null, "planejamento.deliberacao-cgtic", "3.10"), Onde(lista, "aprovacao.cgtic.ato"));
+        Assert.Equal(("publicacao", "planejamento.publicacao", "3.11"), Onde(lista, "publicacao.endereco"));
         Assert.Equal(("nomes", "preparacao.abrangencia", "1.1"), Onde(lista, "nomes.comite"));
         Assert.Equal(("abrangencia", "preparacao.abrangencia", "1.1"), Onde(lista, "vigencia.fim"));
         Assert.DoesNotContain(lista, m => m.Chave.StartsWith("ciclo.", StringComparison.Ordinal));

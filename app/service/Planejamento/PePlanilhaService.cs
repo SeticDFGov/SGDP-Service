@@ -113,7 +113,10 @@ public class PePlanilhaService : IPePlanilhaService
 
     public async Task<PePlanilhaArquivo> PdticPassoAsync(long pdticId, string passoChave, string? formato, long? cicloId, PeUserContext ctx)
     {
-        var tipo = Formato(formato, completa: false);
+        // Segunda rodada da SBGP (item 1): a planilha do passo só sai em xlsx (o csv e o zip saíram)
+        var texto = string.IsNullOrWhiteSpace(formato) ? Xlsx : formato.Trim().ToLowerInvariant();
+        if (texto != Xlsx)
+            throw new ApiException(ErrorCode.PePlanilhaInvalida, "A planilha do passo só sai em xlsx, com uma aba por seção.");
         // O motor confere quem chama, o passo na trilha do órgão, as seções e o ciclo
         var passo = await _registros.ExportarPassoAsync(pdticId, passoChave, cicloId, ctx);
         var pdtic = await PdticDaPlanilhaAsync(pdticId);
@@ -122,22 +125,6 @@ public class PePlanilhaService : IPePlanilhaService
         var nome = $"PDTIC_{NomeSeguro(orgao.Sigla)}_passo-{numero}"
                    + (passo.Ciclo == null ? string.Empty : "_" + PeCiclos.RotuloCurto(passo.Ciclo))
                    + $"_{Hoje()}";
-
-        if (tipo == Csv)
-        {
-            if (passo.Secoes.Count == 1) return new PePlanilhaArquivo(GerarCsv(passo.Secoes[0]), MimeCsv, $"{nome}.{Csv}");
-            // Mais de uma seção: um CSV por seção, num ZIP (numero-do-passo-chave-da-secao.csv)
-            using var memoria = new MemoryStream();
-            using (var zip = new ZipArchive(memoria, ZipArchiveMode.Create, leaveOpen: true))
-                foreach (var secao in passo.Secoes)
-                {
-                    var entrada = zip.CreateEntry($"{numero}-{secao.Modelo.Secao.Chave}.{Csv}", CompressionLevel.Optimal);
-                    using var saida = entrada.Open();
-                    var bytes = GerarCsv(secao);
-                    saida.Write(bytes, 0, bytes.Length);
-                }
-            return new PePlanilhaArquivo(memoria.ToArray(), MimeZip, $"{nome}.zip");
-        }
 
         var nivel = await NivelDaLeiaMeAsync(pdtic);
         var leiaMe = new List<(string, string)>

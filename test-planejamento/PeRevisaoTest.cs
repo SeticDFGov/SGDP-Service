@@ -54,7 +54,7 @@ public class PeRevisaoTest : PeAprovacaoTestBase
         // A revisão recém-aberta recomenda o primeiro passo da etapa 2; depois de mexer, o fluxo normal
         var situacao = await SituacaoAsync(nova.Id);
         Assert.Equal(situacao.Passos.Single(p => p.Chave == "diagnostico.ambiente-tecnologico").Numero, situacao.ProximoPasso);
-        await IncluirNoPdticAsync(nova.Id, "ativos", new { nome = "Rede nova", tipo = "rede", situacao = "em_implantacao" });
+        await IncluirNoPdticAsync(nova.Id, "ativos", new { nome = "Portal novo", tipo = "servico", situacao = "em_implantacao" });
         Assert.Equal(situacao.Passos.Single(p => p.Chave == "planejamento.documento").Numero, (await SituacaoAsync(nova.Id)).ProximoPasso);
 
         // Uma versão em elaboração por vez: outra revisão e um PDTIC novo são recusados
@@ -79,8 +79,7 @@ public class PeRevisaoTest : PeAprovacaoTestBase
         var apagado = await IncluirNoPdticAsync(pdtic.Id, "ativos", new { nome = "Temporário", tipo = "outro", situacao = "em_desativacao" });
         await Registros.ExcluirAsync(dono, "ativos", apagado.Id, orgao);
         var fluxos = new service.Planejamento.PeFluxoService(Context, Registros, Permissoes);
-        var definicao = await fluxos.ObterAsync(pdtic.Id, "preparacao", orgao);
-        await fluxos.SalvarAsync(pdtic.Id, "preparacao", PeFluxoSalvarDTO.Ler(JsonSerializer.SerializeToElement(new { Nome = "Preparação da Saúde", definicao.Definicao })), orgao);
+        await fluxos.EnviarImagemAsync(pdtic.Id, "preparacao", Upload(PngDeVerdade()), orgao);
         var introducao = BlocoDoModelo("introducao").Id;
         await Documentos.SalvarTextoAsync(pdtic.Id, introducao, Json(Rico("Introdução da Saúde.")), orgao);
         await Documentos.AtualizarCapituloAsync(pdtic.Id, CapituloDoModelo("termos").Id,
@@ -115,7 +114,8 @@ public class PeRevisaoTest : PeAprovacaoTestBase
         // Fluxo, texto, capítulo e "não se aplica" copiados
         var fluxo = await fluxos.ObterAsync(nova.Id, "preparacao", orgao);
         Assert.True(fluxo.Personalizado);
-        Assert.Equal("Preparação da Saúde", fluxo.Nome);
+        Assert.Equal("image/png", fluxo.Imagem!.TipoMime);
+        Assert.Equal(PngDeVerdade(), (await fluxos.ImagemAsync(nova.Id, "preparacao", orgao)).Conteudo);
         var documento = await Documentos.ObterAsync(nova.Id, orgao);
         var texto = Texto(documento, "introducao");
         Assert.True(texto.EditadoPeloOrgao);

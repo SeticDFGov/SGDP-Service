@@ -199,6 +199,22 @@ public class PePdticController : ControllerBase
     public Task<IActionResult> DesfazerValidacao(long id, long passoId) =>
         Executar(async ctx => Ok(await _pdtics.DesfazerValidacaoAsync(id, passoId, ctx)));
 
+    /// <summary>
+    /// Segunda rodada da SBGP: a priorização das necessidades no passo dela (3.2): as necessidades do 2.6
+    /// (descrição só leitura) com as notas, na ordem da prioridade, os campos da priorização e o PodeEditar.
+    /// </summary>
+    [HttpGet("pdtic/{id:long}/priorizacao")]
+    public Task<IActionResult> Priorizacao(long id) =>
+        Executar(async ctx => Ok(await _pdtics.PriorizacaoAsync(id, ctx)));
+
+    /// <summary>
+    /// Segunda rodada da SBGP: grava a priorização de uma necessidade ({ Dados } só com os campos da
+    /// priorização; a chave ausente esvazia o campo); devolve o item. Os outros campos da necessidade não mudam.
+    /// </summary>
+    [HttpPut("pdtic/{id:long}/priorizacao/{registroId:long}")]
+    public Task<IActionResult> Priorizar(long id, long registroId, [FromBody] JsonElement corpo) =>
+        Executar(async ctx => Ok(await _pdtics.PriorizarAsync(id, registroId, PeRegistroSalvarDTO.Ler(corpo), ctx)));
+
     /// <summary>Os três temas do decreto (incisos V, VI e IX) com as ações e a justificativa de tema sem ação.</summary>
     [HttpGet("pdtic/{id:long}/temas")]
     public Task<IActionResult> Temas(long id) =>
@@ -217,9 +233,9 @@ public class PePdticController : ControllerBase
         Executar(async ctx => Arquivo(await _planilhas.PdticSecaoAsync(id, secaoChave, formato, ctx)));
 
     /// <summary>
-    /// Planilha de um passo do PDTIC (E8; ?formato=csv ou xlsx, padrão xlsx; ?cicloId= obrigatório
-    /// no passo com seção por ciclo): em xlsx, uma aba por seção do passo e a Leia-me; em csv, o
-    /// arquivo da seção quando o passo tem uma só, ou um zip com um csv por seção.
+    /// Planilha de um passo do PDTIC (E8; ?cicloId= obrigatório no passo com seção por ciclo): uma aba
+    /// por seção do passo e a Leia-me. Desde a segunda rodada da SBGP, só xlsx (?formato= ausente ou
+    /// xlsx; csv volta 400 PePlanilhaInvalida).
     /// </summary>
     [HttpGet("pdtic/{id:long}/planilha/passo/{passoChave}")]
     public Task<IActionResult> PlanilhaDoPasso(long id, string passoChave, [FromQuery] string? formato, [FromQuery] long? cicloId) =>

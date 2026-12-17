@@ -177,7 +177,7 @@
         {
           "chave": "documentos_referencia",
           "titulo": "Documentos de referência",
-          "passo": "preparacao.estrategias",
+          "passo": "preparacao.metodologia",
           "blocos": [
             {"tipo": "texto", "texto": ["Documentos usados como base para este plano:"]},
             {"tipo": "tabela_secao", "secao": "documentos_referencia"}
@@ -220,7 +220,9 @@
               "passo": "diagnostico.ambiente-tecnologico",
               "blocos": [
                 {"tipo": "tabela_secao", "secao": "diagnostico_ambiente"},
-                {"tipo": "tabela_secao", "secao": "quadro_pessoal_tic"}
+                {"tipo": "tabela_secao", "secao": "quadro_pessoal_tic"},
+                {"tipo": "tabela_secao", "secao": "quadro_pessoal_unidades"},
+                {"tipo": "tabela_secao", "secao": "checklist_organizacao"}
               ]
             },
             {
@@ -259,26 +261,12 @@
                 },
                 {"tipo": "matriz_swot"}
               ]
-            },
-            {
-              "chave": "diagnostico_capacidade",
-              "titulo": "Capacidade estimada de execução",
-              "passo": "diagnostico.ambiente-tecnologico",
-              "blocos": [
-                {
-                  "tipo": "texto",
-                  "texto": [
-                    "A capacidade de execução mostra quanto a TIC do órgão consegue assumir de novos projetos e atividades, descontado o que já está em andamento."
-                  ]
-                },
-                {"tipo": "tabela_secao", "secao": "capacidade_execucao"}
-              ]
             }
           ]
         },
         {
           "chave": "ativos",
-          "titulo": "Soluções e ativos de TIC",
+          "titulo": "Infraestrutura, sistemas e serviços de TIC",
           "travado": true,
           "inciso": "II",
           "passo": "diagnostico.ativos",
@@ -286,9 +274,15 @@
             {
               "tipo": "texto",
               "texto": [
-                "O inventário abaixo lista as soluções e os ativos de TIC do órgão (sistemas, infraestrutura, serviços, contratos, rede e licenças), com a situação de cada um."
+                "O inventário abaixo lista a infraestrutura de TIC do órgão (servidores, armazenamento, datacenter, microcomputadores e ativos de rede) e os sistemas e os serviços de TIC, com a situação de cada um."
+              ],
+              "antes": [
+                [
+                  "O inventário abaixo lista as soluções e os ativos de TIC do órgão (sistemas, infraestrutura, serviços, contratos, rede e licenças), com a situação de cada um."
+                ]
               ]
             },
+            {"tipo": "tabela_secao", "secao": "infraestrutura", "paginaDeitada": true},
             {"tipo": "tabela_secao", "secao": "ativos", "paginaDeitada": true}
           ]
         },
@@ -296,7 +290,7 @@
           "chave": "alinhamento",
           "titulo": "Alinhamento estratégico",
           "obrigatorio": true,
-          "passo": "preparacao.estrategias",
+          "passo": "planejamento.estrategias",
           "blocos": [
             {
               "tipo": "texto",
@@ -305,8 +299,7 @@
               ]
             },
             {"tipo": "tabela_secao", "secao": "alinhamento_petic"},
-            {"tipo": "tabela_secao", "secao": "estrategias"},
-            {"tipo": "tabela_secao", "secao": "instrumentos_ausentes"}
+            {"tipo": "tabela_secao", "secao": "estrategias"}
           ]
         },
         {
@@ -330,13 +323,16 @@
               "passo": "diagnostico.necessidades-tic",
               "blocos": [
                 {"tipo": "tabela_secao", "secao": "plano_levantamento"},
+                {"tipo": "tabela_secao", "secao": "areas_demandantes"},
+                {"tipo": "tabela_secao", "secao": "programas"},
+                {"tipo": "tabela_secao", "secao": "projetos"},
                 {"tipo": "tabela_secao", "secao": "necessidades_informacao"}
               ]
             },
             {
               "chave": "necessidades_criterios",
-              "titulo": "Critérios de priorização",
-              "passo": "planejamento.criterios-priorizacao",
+              "titulo": "Priorização das necessidades",
+              "passo": "planejamento.priorizacao",
               "blocos": [
                 {
                   "tipo": "texto",
@@ -344,7 +340,6 @@
                     "Cada necessidade recebeu uma nota de 1 a 5 em gravidade, urgência e tendência (matriz GUT), e a prioridade foi calculada a partir dessas notas."
                   ]
                 },
-                {"tipo": "tabela_secao", "secao": "criterios_priorizacao"},
                 {"tipo": "tabela_secao", "secao": "priorizacao"}
               ]
             },
@@ -352,7 +347,7 @@
               "chave": "necessidades_priorizadas",
               "titulo": "Necessidades priorizadas",
               "obrigatorio": true,
-              "passo": "diagnostico.necessidades-tic",
+              "passo": "planejamento.priorizacao",
               "blocos": [
                 {
                   "tipo": "texto",
@@ -363,7 +358,7 @@
                 {
                   "tipo": "tabela_secao",
                   "secao": "necessidades",
-                  "colunas": ["descricao", "tipo", "areas", "objetivo_petic", "prioridade_simples", "prioridade", "valor_estimado"],
+                  "colunas": ["descricao", "tipo", "area_demandante", "objetivo_petic", "prioridade_simples", "prioridade", "valor_estimado"],
                   "filtro": {"Campo": "priorizada", "Valor": false, "Excluir": true},
                   "paginaDeitada": true
                 }
@@ -456,11 +451,21 @@
             {
               "tipo": "texto",
               "texto": [
-                "Os sistemas de inteligência artificial (IA) que o órgão usa, desenvolve ou adquire estão no inventário da Política de Governança de Inteligência Artificial do Distrito Federal (PGIA/DF), com a classificação de risco de cada um. Este capítulo também mostra as aquisições de IA planejadas para a vigência."
+                "Os sistemas de inteligência artificial (IA) que o órgão usa, desenvolve ou adquire estão no inventário da Política de Governança de Inteligência Artificial do Distrito Federal (PGIA/DF), com a classificação de risco de cada um. Este capítulo também mostra as contratações planejadas para a vigência que envolvem IA."
+              ],
+              "antes": [
+                [
+                  "Os sistemas de inteligência artificial (IA) que o órgão usa, desenvolve ou adquire estão no inventário da Política de Governança de Inteligência Artificial do Distrito Federal (PGIA/DF), com a classificação de risco de cada um. Este capítulo também mostra as aquisições de IA planejadas para a vigência."
+                ]
               ]
             },
             {"tipo": "tabela_secao", "secao": "pgia_sistemas"},
-            {"tipo": "tabela_secao", "secao": "aquisicoes_ia"}
+            {
+              "tipo": "tabela_secao",
+              "secao": "contratacoes",
+              "colunas": ["objeto", "classificacao_ia", "valor_estimado", "ano_previsto"],
+              "filtro": {"Campo": "envolve_ia", "Valor": true}
+            }
           ]
         },
         {
@@ -512,7 +517,7 @@
         {
           "chave": "riscos",
           "titulo": "Plano de gestão de riscos",
-          "passo": "planejamento.riscos",
+          "passo": "diagnostico.necessidades-tic",
           "blocos": [
             {
               "tipo": "texto",
@@ -583,7 +588,7 @@
               "chave": "anexo_nao_priorizadas",
               "titulo": "Necessidades não priorizadas",
               "numerado": false,
-              "passo": "planejamento.criterios-priorizacao",
+              "passo": "planejamento.priorizacao",
               "blocos": [
                 {
                   "tipo": "texto",
@@ -594,7 +599,7 @@
                 {
                   "tipo": "tabela_secao",
                   "secao": "necessidades",
-                  "colunas": ["descricao", "tipo", "areas", "prioridade", "valor_estimado"],
+                  "colunas": ["descricao", "tipo", "area_demandante", "prioridade", "valor_estimado"],
                   "filtro": {"Campo": "priorizada", "Valor": false}
                 }
               ]
@@ -762,7 +767,7 @@
         {
           "chave": "riscos",
           "titulo": "Avaliação do plano de gestão de riscos",
-          "passo": "planejamento.riscos",
+          "passo": "diagnostico.necessidades-tic",
           "blocos": [
             {"tipo": "texto", "texto": ["Os riscos que ocorreram no período, o que foi feito e o resultado."]},
             {"tipo": "riscos_ocorridos", "paginaDeitada": true},
@@ -936,7 +941,7 @@
         {
           "chave": "nao_priorizadas",
           "titulo": "Lista atualizada de necessidades não priorizadas",
-          "passo": "planejamento.criterios-priorizacao",
+          "passo": "planejamento.priorizacao",
           "blocos": [
             {
               "tipo": "texto",
@@ -947,7 +952,7 @@
             {
               "tipo": "tabela_secao",
               "secao": "necessidades",
-              "colunas": ["descricao", "tipo", "areas", "prioridade", "valor_estimado"],
+              "colunas": ["descricao", "tipo", "area_demandante", "prioridade", "valor_estimado"],
               "filtro": {"Campo": "priorizada", "Valor": false}
             },
             {"tipo": "tabela_secao", "secao": "avaliacao_final", "colunas": ["nao_priorizadas"]}

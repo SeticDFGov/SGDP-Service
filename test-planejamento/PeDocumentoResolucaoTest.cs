@@ -35,8 +35,8 @@ public class PeDocumentoResolucaoTest : PeDocumentoTestBase
 
         // Passo desligado no Básico: o capítulo (e o subcapítulo) não vem
         foreach (var fora in new[] { "documentos_referencia", "diagnostico_pdtic_anterior", "diagnostico_referencial", "diagnostico_swot",
-                     "diagnostico_capacidade", "necessidades_levantamento", "necessidades_criterios", "pessoas", "orcamento", "riscos",
-                     "fatores_criticos", "anexo_nao_priorizadas" })
+                     "necessidades_levantamento", "necessidades_criterios", "pessoas", "orcamento", "riscos", "fatores_criticos",
+                     "anexo_nao_priorizadas" })
             Assert.Null(CapOuNulo(documento, fora));
 
         Assert.All(Numeros(documento, "capa", "folha_rosto", "historico_versoes", "sumario", "apresentacao"), Assert.Null);
@@ -61,13 +61,16 @@ public class PeDocumentoResolucaoTest : PeDocumentoTestBase
     {
         await DefinirNivelDoOrgaoAsync(OrgaoSes, "avancado");
         var pdtic = await AbrirSesAsync();
+        // Versão 11: o capítulo da priorização é do passo 3.2, com a seção opcional do resumo (sem registro, não aparece)
+        await IncluirNoPdticAsync(pdtic.Id, "priorizacao", new { resumo = "O comitê aplicou a matriz GUT." });
         var documento = await DocumentoAsync(pdtic.Id);
 
         Assert.Equal(Enumerable.Range(1, 21).Select(n => n.ToString()),
             documento.Capitulos.Where(c => c.Nivel == 1 && c.Numero != null).Select(c => c.Numero));
-        Assert.Equal(new[] { "6", "6.1", "6.2", "6.3", "6.4", "6.5", "9", "9.1", "9.2", "9.3", "14", "21" },
+        // Versão 11: a capacidade de execução (era o 6.5) saiu
+        Assert.Equal(new[] { "6", "6.1", "6.2", "6.3", "6.4", "9", "9.1", "9.2", "9.3", "14", "21" },
             Numeros(documento, "diagnostico", "diagnostico_organizacao", "diagnostico_pdtic_anterior", "diagnostico_referencial",
-                "diagnostico_swot", "diagnostico_capacidade", "necessidades", "necessidades_levantamento", "necessidades_criterios",
+                "diagnostico_swot", "necessidades", "necessidades_levantamento", "necessidades_criterios",
                 "necessidades_priorizadas", "sistemas_ia", "conclusao"));
         Assert.Equal("2.4", Cap(documento, "ativos").PassoNumero);
         // Desde 2026-12-03, o anexo do plano de trabalho e do cronograma saiu do modelo
@@ -129,13 +132,13 @@ public class PeDocumentoResolucaoTest : PeDocumentoTestBase
             new PeDocCapituloOrgaoDTO { TituloProprio = "  Inventário de TIC  ", Informados = new HashSet<string> { "TituloProprio" } }, ctx);
         Assert.Equal("Inventário de TIC", renomeado.Titulo);
         Assert.Equal("Inventário de TIC", renomeado.TituloProprio);
-        Assert.Equal("Soluções e ativos de TIC", renomeado.TituloModelo);
+        Assert.Equal("Infraestrutura, sistemas e serviços de TIC", renomeado.TituloModelo);
         Assert.True(renomeado.Travado);
 
         var devolvido = await Documentos.AtualizarCapituloAsync(pdtic.Id, ativos.Id,
             new PeDocCapituloOrgaoDTO { TituloProprio = "", Informados = new HashSet<string> { "TituloProprio" } }, ctx);
         Assert.Null(devolvido.TituloProprio);
-        Assert.Equal("Soluções e ativos de TIC", devolvido.Titulo);
+        Assert.Equal("Infraestrutura, sistemas e serviços de TIC", devolvido.Titulo);
 
         var longo = await Assert.ThrowsAsync<ApiException>(() => Documentos.AtualizarCapituloAsync(pdtic.Id, ativos.Id,
             new PeDocCapituloOrgaoDTO { TituloProprio = new string('x', 201), Informados = new HashSet<string> { "TituloProprio" } }, ctx));
@@ -262,10 +265,11 @@ public class PeDocumentoResolucaoTest : PeDocumentoTestBase
         var pdtic = await AbrirSesAsync();
         object Necessidade(string descricao, bool priorizada) => new
         {
-            descricao, tipo = "servico", origem = "swot", areas = "Regulação", gravidade = 5, urgencia = 5, tendencia = 4, priorizada
+            descricao, tipo = "servico", origem = "swot", gravidade = 5, urgencia = 5, tendencia = 4, priorizada
         };
-        await IncluirNoPdticAsync(pdtic.Id, "necessidades", Necessidade("Novo sistema de regulação.", true));
-        await IncluirNoPdticAsync(pdtic.Id, "necessidades", Necessidade("Monitores novos.", false));
+        var area = new { area_demandante = new[] { await AreaDemandanteAsync(pdtic.Id) } };
+        await IncluirNoPdticAsync(pdtic.Id, "necessidades", Necessidade("Novo sistema de regulação.", true), area);
+        await IncluirNoPdticAsync(pdtic.Id, "necessidades", Necessidade("Monitores novos.", false), area);
 
         var documento = await DocumentoAsync(pdtic.Id);
         var priorizadas = TabelaDe(documento, "necessidades_priorizadas", "necessidades");
@@ -275,7 +279,8 @@ public class PeDocumentoResolucaoTest : PeDocumentoTestBase
         Assert.Equal("Necessidades de TIC", tabela.SecaoTitulo);
         Assert.Equal("tabela", tabela.SecaoTipo);
         // A prioridade simples é só do Básico: some; as outras colunas seguem a ordem do bloco
-        Assert.Equal(new[] { "descricao", "tipo", "areas", "objetivo_petic", "prioridade", "valor_estimado" }, tabela.Colunas.Select(c => c.Chave));
+        // Versão 11: a área demandante no lugar das áreas
+        Assert.Equal(new[] { "descricao", "tipo", "area_demandante", "objetivo_petic", "prioridade", "valor_estimado" }, tabela.Colunas.Select(c => c.Chave));
         Assert.Equal("Necessidade", tabela.Colunas[0].Rotulo);
         var linha = Assert.Single(tabela.Linhas);
         Assert.Equal("N01", linha.Codigo);
@@ -295,7 +300,9 @@ public class PeDocumentoResolucaoTest : PeDocumentoTestBase
         documento = await DocumentoAsync(pdtic.Id);
         tabela = TabelaDe(documento, "necessidades_priorizadas", "necessidades").Tabela!;
         Assert.Equal(new[] { "N01", "N02" }, tabela.Linhas.Select(l => l.Codigo));
-        Assert.Equal(new[] { "descricao", "tipo", "objetivo_petic", "prioridade_simples" }, tabela.Colunas.Select(c => c.Chave));
+        Assert.Equal(new[] { "descricao", "tipo", "area_demandante", "objetivo_petic", "prioridade_simples" }, tabela.Colunas.Select(c => c.Chave));
+        // Versão 11: o anexo é do passo da priorização, que o Básico tem; sem o "Priorizada?", a tabela dele ficaria
+        // sempre vazia, e o capítulo não vem
         Assert.Null(CapOuNulo(documento, "anexo_nao_priorizadas"));
     }
 

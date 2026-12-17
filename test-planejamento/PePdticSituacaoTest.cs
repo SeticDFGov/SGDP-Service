@@ -92,7 +92,7 @@ public class PePdticSituacaoTest : PePdticTestBase
 
         // Tabela obrigatória: pelo menos um registro (e todos completos)
         Assert.Equal(PeDominios.SituacaoPasso.Pendente, (await PassoAsync(pdtic.Id, "diagnostico.ativos")).Situacao);
-        await IncluirNoPdticAsync(pdtic.Id, "ativos", new { nome = "Rede", tipo = "rede", situacao = "em_operacao" });
+        await IncluirNoPdticAsync(pdtic.Id, "ativos", new { nome = "Portal", tipo = "servico", situacao = "em_operacao" });
         Assert.Equal(PeDominios.SituacaoPasso.Feito, (await PassoAsync(pdtic.Id, "diagnostico.ativos")).Situacao);
     }
 
@@ -228,7 +228,7 @@ public class PePdticSituacaoTest : PePdticTestBase
         Assert.Equal(2, swot.Avisos.Count);
         Assert.Equal("As fraquezas D01 e D02 ainda não têm necessidade de TIC ligada. O guia recomenda que cada fraqueza vire pelo menos "
                      + "uma necessidade: faça a ligação no passo 2.6.", swot.Avisos[0]);
-        Assert.Equal("A ameaça AM01 ainda não tem risco ligado. O guia recomenda tratar cada ameaça no plano de riscos: faça a ligação no passo 3.7.",
+        Assert.Equal("A ameaça AM01 ainda não tem risco ligado. O guia recomenda tratar cada ameaça no plano de riscos: faça a ligação no passo 2.6.",
             swot.Avisos[1]);
         // O aviso não bloqueia: as seções da SWOT estão feitas, só faltam as forças e as oportunidades
         Assert.Equal(PeDominios.SituacaoPasso.Pendente, swot.Situacao);
@@ -239,8 +239,8 @@ public class PePdticSituacaoTest : PePdticTestBase
         // Ligar a fraqueza D01 a uma necessidade, a ameaça a um risco e pôr alguém da área finalística
         await IncluirNoPdticAsync(pdtic.Id, "necessidades", new
         {
-            descricao = "Trocar a rede", tipo = "infraestrutura", origem = "swot", areas = "Todas", gravidade = 5, urgencia = 5, tendencia = 5, priorizada = true
-        }, new { fraqueza = new[] { d1.Id } });
+            descricao = "Trocar a rede", tipo = "infraestrutura", origem = "swot", gravidade = 5, urgencia = 5, tendencia = 5, priorizada = true
+        }, new { fraqueza = new[] { d1.Id }, area_demandante = new[] { await AreaDemandanteAsync(pdtic.Id) } });
         await IncluirNoPdticAsync(pdtic.Id, "riscos", new
         {
             descricao = "Faltar dinheiro para a rede", probabilidade = "media", impacto = "alto", estrategia = "mitigar",

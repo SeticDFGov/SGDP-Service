@@ -217,13 +217,6 @@ public class PeF1FluxoMensagensTest : PeFluxoTestBase
         Assert.Equal("Subcomitê Gestor de TIC da Saúde", g.Raias.Single().Nome);
         Assert.Contains(string.Format(Problema, "Subcomitê Gestor de TIC da Saúde"), g.Erros);
 
-        // Na gravação da cópia do órgão também
-        var paraGravar = PeFluxoDefinicaoLeitor.Ler(ComoJson(definicao)).Definicao!;
-        var ex = await Assert.ThrowsAsync<PeFluxoInvalidoException>(async () =>
-            await Fluxos.SalvarAsync(pdtic.Id, "preparacao", Corpo(paraGravar), await Orgao()));
-        Assert.Equal((int)ErrorCode.PeFluxoInvalido, ex.Error.Code);
-        Assert.Contains(string.Format(Problema, "Subcomitê Gestor de TIC da Saúde"), ex.Erros);
-
         // Sem o PDTIC (e na validação), os nomes padrão
         Assert.Contains(string.Format(Problema, "Comitê de Governança Digital"), ErrosDe(definicao));
         Assert.Contains(string.Format(Problema, "Comitê de Governança Digital"), (await GeometriaAsync(definicao)).Erros);

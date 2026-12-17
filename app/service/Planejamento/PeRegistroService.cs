@@ -64,8 +64,12 @@ public sealed class PeSecaoAnalisada
     // Na ordem da seção
     public required List<PeRegistro> Registros { get; init; }
 
-    // Registros com campo obrigatório vazio e os campos que faltam
+    // Registros com campo obrigatório vazio e os campos que faltam (só os preenchidos no passo da seção)
     public required List<(PeRegistro Registro, List<PeCampo> Faltando)> Incompletos { get; init; }
+
+    // Segunda rodada da SBGP: os obrigatórios vazios dos campos preenchidos em outro passo, pela chave do
+    // passo (a priorização das necessidades, no 3.2); não contam para a seção estar completa
+    public Dictionary<string, List<(PeRegistro Registro, List<PeCampo> Faltando)>> IncompletosEmOutroPasso { get; init; } = new();
 
     // Seção obrigatória ainda sem registro
     public bool FaltaRegistro => Secao.Obrigatoria && Registros.Count == 0;
@@ -251,11 +255,17 @@ public class PeRegistroService : IPeRegistroService
         var analisadas = secoes.Select(secao =>
         {
             var doSecao = porSecao[secao.Secao.Id].ToList();
-            var incompletos = doSecao
-                .Select(r => (Registro: r, Faltando: Faltando(secao, r, ligacoes, semVigente)))
+            var faltando = doSecao.Select(r => (Registro: r, Faltando: Faltando(secao, r, ligacoes, semVigente))).ToList();
+            var outroPasso = secao.Visiveis.Where(v => v.PassoEdicao != null).ToDictionary(v => v.Campo.Id, v => v.PassoEdicao!);
+            var incompletos = faltando
+                .Select(x => (x.Registro, Faltando: x.Faltando.Where(c => !outroPasso.ContainsKey(c.Id)).ToList()))
                 .Where(x => x.Faltando.Count > 0)
                 .ToList();
-            return new PeSecaoAnalisada { Secao = secao, Registros = doSecao, Incompletos = incompletos };
+            var emOutroPasso = outroPasso.Values.Distinct().ToDictionary(passo => passo, passo => faltando
+                .Select(x => (x.Registro, Faltando: x.Faltando.Where(c => outroPasso.GetValueOrDefault(c.Id) == passo).ToList()))
+                .Where(x => x.Faltando.Count > 0)
+                .ToList());
+            return new PeSecaoAnalisada { Secao = secao, Registros = doSecao, Incompletos = incompletos, IncompletosEmOutroPasso = emOutroPasso };
         }).ToList();
         return new PeAnaliseDono { Secoes = analisadas, Vinculos = vinculos };
     }
@@ -507,6 +517,30 @@ public class PeRegistroService : IPeRegistroService
         IniciarAcompanhamento(aberto, secao, gravacao.Dados);
         await _context.SaveChangesAsync();
         if (mudou) await MudouDepoisDaValidacaoAsync(aberto, secao, agora);
+
+        return await UmaRespostaAsync(secao, registro.Id);
+    }
+
+    public async Task<PeRegistroResponse> AtualizarCamposAsync(PeDono dono, string secaoChave, long id, PeRegistroSalvarDTO dto,
+        IReadOnlySet<string> campos, long passoId, PeUserContext ctx)
+    {
+        var aberto = await AbrirAsync(dono, ctx, escrita: true);
+        var secao = await SecaoParaEscritaAsync(aberto, secaoChave);
+        var registro = await RegistroParaEscritaAsync(dono, secao, id);
+
+        var gravacao = await ValidarAsync(aberto, secao, registro, dto, ctx, campos);
+
+        var agora = DateTime.UtcNow;
+        var antes = registro.Dados;
+        Aplicar(registro, gravacao);
+        var mudou = PeDocMarcadores.Canonico(PeRegistroDados.Ler(antes)) != PeDocMarcadores.Canonico(PeRegistroDados.Ler(registro.Dados));
+        registro.AlteradoEm = agora;
+        registro.AlteradoPor = ctx.Email;
+        Tocar(aberto, ctx, agora);
+        await _context.SaveChangesAsync();
+        // A mudança é do passo em que os campos são preenchidos (a validação da equipe dele)
+        if (mudou && aberto.Pdtic != null && aberto.Trilha != null)
+            await PeValidacaoDaEquipe.MarcarMudancaAsync(_context, aberto.Pdtic, aberto.Trilha, new[] { passoId }, agora);
 
         return await UmaRespostaAsync(secao, registro.Id);
     }
@@ -785,7 +819,7 @@ public class PeRegistroService : IPeRegistroService
     // ── Validação de uma gravação ───────────────────────────────────────────
 
     private async Task<PeGravacao> ValidarAsync(PeDonoAberto aberto, PeSecaoDoDono secao, PeRegistro? atual,
-        PeRegistroSalvarDTO dto, PeUserContext ctx)
+        PeRegistroSalvarDTO dto, PeUserContext ctx, IReadOnlySet<string>? soOsCampos = null)
     {
         var novo = atual == null;
         var erros = new Dictionary<string, string>();
@@ -817,8 +851,12 @@ public class PeRegistroService : IPeRegistroService
             var campo = visivel.Campo;
             if (PeRegistroDados.EhLigacao(campo) || campo.Tipo == PeDominios.TipoCampo.Calculado || erros.ContainsKey(campo.Chave))
                 continue;
+            // Segunda rodada da SBGP: a gravação de só alguns campos (a priorização no 3.2) não toca nos outros
+            if (soOsCampos != null && !soOsCampos.Contains(campo.Chave)) continue;
+            // O campo preenchido em outro passo: pelas rotas da seção, a chave ausente mantém o valor
+            var mantem = soOsCampos == null && visivel.PassoEdicao != null && !novo && dto.Dados != null && !dto.Dados.ContainsKey(campo.Chave);
 
-            if (dto.Dados != null || novo)
+            if ((dto.Dados != null || novo) && !mantem)
             {
                 var entrada = dto.Dados != null && dto.Dados.TryGetValue(campo.Chave, out var e) ? e : default;
                 var resultado = PeValores.Normalizar(campo, secao.OpcoesDe(campo), entrada, guardados[campo.Chave]);
@@ -845,7 +883,9 @@ public class PeRegistroService : IPeRegistroService
                 if (resultado.Imagens is { Count: > 0 } ids) imagens.Add((campo, ids));
             }
 
-            if (visivel.Obrigatorio && PeRegistroDados.EhVazio(dados[campo.Chave]))
+            // O campo preenchido em outro passo (e a gravação de só alguns campos) não é exigido ao gravar: quem
+            // cobra é a situação do passo em que ele é preenchido
+            if (visivel.Obrigatorio && soOsCampos == null && visivel.PassoEdicao == null && PeRegistroDados.EhVazio(dados[campo.Chave]))
                 erros[campo.Chave] = PeValores.MensagemObrigatorio(campo);
         }
         ValidarVigencia(dados, visiveis, erros);
@@ -914,16 +954,19 @@ public class PeRegistroService : IPeRegistroService
         var guardadas = novo
             ? new List<PeVinculo>()
             : await _context.PeVinculos.Where(v => v.RegistroOrigemId == atual!.Id).ToListAsync();
-        foreach (var visivel in secao.Visiveis.Where(v => PeRegistroDados.EhLigacao(v.Campo)))
+        foreach (var visivel in secao.Visiveis.Where(v => PeRegistroDados.EhLigacao(v.Campo) && (soOsCampos == null || soOsCampos.Contains(v.Campo.Chave))))
         {
             var campo = visivel.Campo;
             if (erros.ContainsKey(campo.Chave)) continue;
+            // O campo preenchido em outro passo: pelas rotas da seção, a chave ausente mantém as ligações
+            var outroPasso = soOsCampos == null && visivel.PassoEdicao != null;
+            var manter = !novo && (dto.Vinculos == null || (outroPasso && !dto.Vinculos.ContainsKey(campo.Chave)));
 
             // Sistemas de IA do PGIA: os ids ficam no jsonb do registro
             if (PeRegistroDados.EhLigacaoPgia(campo))
             {
                 var atuaisPgia = PeRegistroDados.Ids(guardados[campo.Chave]);
-                var desejadosPgia = dto.Vinculos == null && !novo
+                var desejadosPgia = manter
                     ? atuaisPgia
                     : (dto.Vinculos != null && dto.Vinculos.TryGetValue(campo.Chave, out var idsPgia) ? idsPgia : new List<long>()).Distinct().ToList();
                 var erroPgia = await ValidarLigacaoPgiaAsync(aberto, campo, desejadosPgia);
@@ -932,7 +975,7 @@ public class PeRegistroService : IPeRegistroService
                     erros[campo.Chave] = erroPgia;
                     continue;
                 }
-                if (visivel.Obrigatorio && desejadosPgia.Count == 0)
+                if (visivel.Obrigatorio && !outroPasso && soOsCampos == null && desejadosPgia.Count == 0)
                 {
                     erros[campo.Chave] = PeValores.MensagemObrigatorio(campo);
                     continue;
@@ -943,7 +986,7 @@ public class PeRegistroService : IPeRegistroService
             }
 
             var atuais = guardadas.Where(v => v.CampoId == campo.Id).ToList();
-            var desejados = dto.Vinculos == null && !novo
+            var desejados = manter
                 ? atuais.Select(v => v.RegistroDestinoId).ToList()
                 : (dto.Vinculos != null && dto.Vinculos.TryGetValue(campo.Chave, out var ids) ? ids : new List<long>()).Distinct().ToList();
 
@@ -953,7 +996,7 @@ public class PeRegistroService : IPeRegistroService
                 erros[campo.Chave] = erro;
                 continue;
             }
-            if (ObrigatorioEfetivo(visivel, semVigente) && desejados.Count == 0)
+            if (ObrigatorioEfetivo(visivel, semVigente) && !outroPasso && soOsCampos == null && desejados.Count == 0)
             {
                 erros[campo.Chave] = PeValores.MensagemObrigatorio(campo);
                 continue;
@@ -1191,6 +1234,9 @@ public class PeRegistroService : IPeRegistroService
     private async Task<PeSecaoDoDono> SecaoParaEscritaAsync(PeDonoAberto aberto, string chave)
     {
         var secao = await SecaoAsync(aberto, chave);
+        // Segunda rodada da SBGP: a seção interna das figuras dos fluxos só se grava pelas rotas das figuras
+        if (secao.Secao.Chave == PeDominios.FluxosDoOrgao.Secao && secao.Secao.Sistema)
+            throw PeEdicaoPdtic.Fechado("As imagens dos fluxos se enviam na tela dos fluxos (PUT pdtic/{id}/fluxos/{chave}/imagem).");
         if (RecusaDaSecao(aberto, secao) is string recusa) throw PeEdicaoPdtic.Fechado(recusa);
         return secao;
     }
@@ -1201,7 +1247,8 @@ public class PeRegistroService : IPeRegistroService
         if (aberto.Pdtic == null || aberto.Trilha == null) return null;
         var passo = aberto.Trilha.Secao(secao.Secao.Id)?.Passo;
         if (passo == null) return "Esta seção não aparece para o órgão.";
-        return PeEdicaoPdtic.Recusa(aberto.Pdtic, PeEdicaoPdtic.GrupoDoPasso(aberto.Trilha, passo), passo.Chave);
+        // Segunda rodada da SBGP: os riscos e os projetos (agora no 2.6) com as exceções de PeEdicaoPdtic.RecusaDaSecao
+        return PeEdicaoPdtic.RecusaDaSecao(aberto.Pdtic, PeEdicaoPdtic.GrupoDoPasso(aberto.Trilha, passo), passo.Chave, secao.Secao.Chave);
     }
 
     /// <summary>Versão do PETIC-DF fora do rascunho: 409 com a mensagem da situação.</summary>
@@ -1500,6 +1547,8 @@ public class PeRegistroService : IPeRegistroService
                     DoPdtic = doPdtic,
                     NaoSeAplica = marcas.Campos.Contains(v.Campo.Id),
                     Largura = v.Campo.Largura,
+                    // Segunda rodada da SBGP: o passo em que o campo é preenchido, quando não é o da seção
+                    PassoEdicao = v.PassoEdicao,
                     Opcoes = secao.OpcoesDe(v.Campo).Where(o => o.Ativa)
                         .Select(o => new PeTrilhaOpcao { Valor = o.Valor, Rotulo = o.Rotulo, Cor = o.Cor })
                         .ToList()

@@ -41,6 +41,10 @@ public sealed class PeModeloDados
     // Considerações da SBGP (2026-12-03): a versão 10 carregada liga o "não se aplica" de seção e de campo
     public bool NaoSeAplicaItensAtivo { get; private init; }
 
+    // Segunda rodada da SBGP (versão 11): o passo em que o campo é preenchido quando não é o da seção
+    // (id do campo → id do passo; vazio antes da versão 11). Ver PePassoEdicao
+    public Dictionary<long, long> PassoEdicao { get; private init; } = new();
+
     // A régua do nível alcançado (F3), montada uma vez por leitura do modelo: a trilha de cada nível
     // ativo sem os ajustes de órgão (com e sem PETIC-DF vigente)
     private readonly Dictionary<bool, List<PeReguaNivel>> _reguas = new();
@@ -65,17 +69,22 @@ public sealed class PeModeloDados
             ? await context.PeSecoesCiclo.AsNoTracking().ToDictionaryAsync(s => s.Id, s => s.PorCiclo)
             : new Dictionary<long, string>();
 
+        var passos = await context.PePassos.AsNoTracking().OrderBy(p => p.Ordem).ThenBy(p => p.Id).ToListAsync();
+        var secoes = await context.PeSecoes.AsNoTracking().OrderBy(s => s.Ordem).ThenBy(s => s.Id).ToListAsync();
+        var campos = await context.PeCampos.AsNoTracking().OrderBy(c => c.Ordem).ThenBy(c => c.Id).ToListAsync();
+
         return new PeModeloDados
         {
+            PassoEdicao = PePassoEdicao.Resolver(PePassoEdicao.Ler(configuracoes), secoes, campos, passos),
             PorCiclo = porCiclo,
             Acompanhamento = acompanhamento,
             ModoNiveis = PeModoNiveis.De(configuracoes),
             NaoSeAplicaItensAtivo = PeNaoSeAplicaItens.Ativo(configuracoes),
             Niveis = await context.PeNiveis.AsNoTracking().OrderBy(n => n.Ordem).ThenBy(n => n.Id).ToListAsync(),
             Etapas = await context.PeEtapas.AsNoTracking().OrderBy(e => e.Ordem).ThenBy(e => e.Id).ToListAsync(),
-            Passos = await context.PePassos.AsNoTracking().OrderBy(p => p.Ordem).ThenBy(p => p.Id).ToListAsync(),
-            Secoes = await context.PeSecoes.AsNoTracking().OrderBy(s => s.Ordem).ThenBy(s => s.Id).ToListAsync(),
-            Campos = await context.PeCampos.AsNoTracking().OrderBy(c => c.Ordem).ThenBy(c => c.Id).ToListAsync(),
+            Passos = passos,
+            Secoes = secoes,
+            Campos = campos,
             Opcoes = await context.PeOpcoes.AsNoTracking().OrderBy(o => o.Ordem).ThenBy(o => o.Id).ToListAsync(),
             SituacaoPasso = Agrupar(passoNivel.Select(n => (n.PassoId, n.NivelId, n.Situacao))),
             SituacaoSecao = Agrupar(secaoNivel.Select(n => (n.SecaoId, n.NivelId, n.Situacao))),
@@ -416,7 +425,7 @@ public static class PeTrilhaResolver
                     AjustadoParaOrgao = ajustes.ContainsKey((PeDominios.AlvoAjuste.Passo, passo.Id)),
                     Secoes = SecoesDoPdtic(dados, passo.Id)
                         .Where(s => secoesVisiveis.ContainsKey(s.Id))
-                        .Select(s => Secao(dados, ajustes, s, secoesVisiveis[s.Id], chavesVisiveis, resolvido))
+                        .Select(s => Secao(dados, ajustes, s, secoesVisiveis[s.Id], chavesVisiveis, resolvido, passos))
                         .ToList()
                 });
             }
@@ -435,6 +444,22 @@ public static class PeTrilhaResolver
                 Passos = lista
             });
         }
+
+        // Segunda rodada da SBGP: a vista de cada seção que outro passo preenche em parte
+        var todos = etapas.SelectMany(e => e.Passos).ToList();
+        foreach (var dono in todos)
+            foreach (var secao in dono.Secoes)
+                foreach (var grupo in secao.Campos.Where(c => c.PassoEdicao != null).GroupBy(c => c.PassoEdicao!))
+                    if (todos.FirstOrDefault(p => p.Chave == grupo.Key) is { } destino)
+                        destino.Vistas.Add(new PeTrilhaVista
+                        {
+                            SecaoId = secao.Id,
+                            SecaoChave = secao.Chave,
+                            SecaoTitulo = secao.Titulo,
+                            PassoChave = dono.Chave,
+                            PassoNumero = dono.Numero,
+                            Campos = grupo.Select(c => c.Chave).ToList()
+                        });
         return etapas;
     }
 
@@ -459,7 +484,7 @@ public static class PeTrilhaResolver
     }
 
     private static PeTrilhaSecao Secao(PeModeloDados dados, IReadOnlyDictionary<(string Tipo, long Id), string> ajustes, PeSecao secao,
-        string situacao, ISet<string> chavesVisiveis, PassoResolvido passo)
+        string situacao, ISet<string> chavesVisiveis, PassoResolvido passo, IReadOnlyDictionary<long, PassoResolvido> passosVisiveis)
     {
         var campos = new List<PeTrilhaCampo>();
         foreach (var campo in dados.CamposDaSecao(secao.Id, false))
@@ -480,6 +505,10 @@ public static class PeTrilhaResolver
                 Travado = campo.Travado || (campo.Principal && secao.Travada),
                 DoPdtic = true,
                 Largura = campo.Largura,
+                // O passo em que o campo é preenchido, quando é outro e aparece para o órgão
+                PassoEdicao = dados.PassoEdicao.TryGetValue(campo.Id, out var passoEdicao) && passosVisiveis.ContainsKey(passoEdicao)
+                    ? dados.Passos.First(p => p.Id == passoEdicao).Chave
+                    : null,
                 Opcoes = dados.OpcoesDoCampo(campo.Id).Where(o => o.Ativa)
                     .Select(o => new PeTrilhaOpcao { Valor = o.Valor, Rotulo = o.Rotulo, Cor = o.Cor })
                     .ToList()

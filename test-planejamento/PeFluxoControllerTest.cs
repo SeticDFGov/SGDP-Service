@@ -76,18 +76,15 @@ public class PeFluxoControllerTest : PeFluxoTestBase
         var fluxo = Assert.IsType<PeFluxoResponse>(corpo);
         Assert.False(fluxo.Personalizado);
 
-        fluxo.Definicao.Elementos.Single(e => e.Numero == "3.6").Nome = "Listar os fatores críticos de sucesso";
-        (status, corpo) = Resultado(await orgao.Salvar(pdtic.Id, "planejamento", CorpoDoFluxo(fluxo.Definicao)));
-        Assert.Equal(StatusCodes.Status200OK, status);
-        Assert.True(Assert.IsType<PeFluxoResponse>(corpo).Personalizado);
         Svg(await ControladorFluxos(UserConsultaSes).SvgDoPdtic(pdtic.Id, "planejamento"));
 
-        (status, corpo) = Resultado(await orgao.Restaurar(pdtic.Id, "planejamento"));
+        // Tirar a imagem sem imagem não faz nada (segunda rodada da SBGP: o órgão não edita o fluxo)
+        (status, corpo) = Resultado(await orgao.ApagarImagem(pdtic.Id, "planejamento"));
         Assert.Equal(StatusCodes.Status200OK, status);
-        Assert.False(Assert.IsType<PeFluxoResponse>(corpo).Personalizado);
+        Assert.False(Assert.IsType<PeFluxoResumoResponse>(corpo).Personalizado);
 
         // A consulta não grava; outro órgão não lê; chave que não existe: 404
-        (status, corpo) = Resultado(await ControladorFluxos(UserConsultaSes).Salvar(pdtic.Id, "planejamento", CorpoDoFluxo(fluxo.Definicao)));
+        (status, corpo) = Resultado(await ControladorFluxos(UserConsultaSes).ApagarImagem(pdtic.Id, "planejamento"));
         Assert.Equal((StatusCodes.Status403Forbidden, (int)ErrorCode.PeSemPermissao), (status, CodigoDe(corpo)));
         (status, corpo) = Resultado(await ControladorFluxos(UserOrgaoSeec).Obter(pdtic.Id, "planejamento"));
         Assert.Equal((StatusCodes.Status403Forbidden, (int)ErrorCode.PeSemPermissao), (status, CodigoDe(corpo)));

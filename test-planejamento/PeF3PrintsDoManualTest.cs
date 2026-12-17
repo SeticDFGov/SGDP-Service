@@ -129,19 +129,20 @@ public class PeF3PrintsDoManualTest : PePaineisTestBase
         await DefinirNivelDoOrgaoAsync(OrgaoSes, "basico");
         var pdtic = await ProntoParaEnviarAsync();
         // As estratégias opcionais para a SES (ajuste), com os objetivos do PETIC-DF preenchidos: um opcional
-        // feito (desde a versão 10, a etapa 1 tem 4 passos no Básico)
-        await AjustarPassosAsync(OrgaoSes, ("preparacao.estrategias", "opcional"));
+        // feito. Desde a versão 11, o passo da estratégia é o 3.1 (etapa 3)
+        var antes = (await ResumoAsync(OrgaoSes)).Andamento[2];
+        await AjustarPassosAsync(OrgaoSes, ("planejamento.estrategias", "opcional"));
 
-        var etapa1 = (await ResumoAsync(OrgaoSes)).Andamento[0];
-        Assert.Equal(("Preparar o PDTIC", 3, 3, 1), (etapa1.Titulo, etapa1.Feitos, etapa1.Total, etapa1.OpcionaisFeitos));
+        var etapa3 = (await ResumoAsync(OrgaoSes)).Andamento[2];
+        Assert.Equal(("Planejar", antes.Feitos - 1, antes.Total - 1, antes.OpcionaisFeitos + 1),
+            (etapa3.Titulo, etapa3.Feitos, etapa3.Total, etapa3.OpcionaisFeitos));
 
-        // Sem o registro, o passo opcional fica sem conteúdo: os obrigatórios continuam todos resolvidos
-        // (antes a etapa dizia "3 de 4")
+        // Sem o registro, o passo opcional fica sem conteúdo: o total dos obrigatórios não muda
         var alinhamento = (await Registros.ListarAsync(PeDono.DoPdtic(pdtic.Id), "alinhamento_petic", await Orgao())).Registros.Single();
         await Registros.ExcluirAsync(PeDono.DoPdtic(pdtic.Id), "alinhamento_petic", alinhamento.Id, await Orgao());
-        Assert.Equal(PeDominios.SituacaoPasso.Opcional, (await PassoAsync(pdtic.Id, "preparacao.estrategias")).Situacao);
-        etapa1 = (await ResumoAsync(OrgaoSes)).Andamento[0];
-        Assert.Equal((3, 3, 0), (etapa1.Feitos, etapa1.Total, etapa1.OpcionaisFeitos));
+        Assert.Equal(PeDominios.SituacaoPasso.Opcional, (await PassoAsync(pdtic.Id, "planejamento.estrategias")).Situacao);
+        etapa3 = (await ResumoAsync(OrgaoSes)).Andamento[2];
+        Assert.Equal((antes.Feitos - 1, antes.Total - 1, antes.OpcionaisFeitos), (etapa3.Feitos, etapa3.Total, etapa3.OpcionaisFeitos));
     }
 
     [Fact]
@@ -156,9 +157,10 @@ public class PeF3PrintsDoManualTest : PePaineisTestBase
         var trilha = await TrilhaAsync(OrgaoSes);
         var situacao = await SituacaoAsync(pdtic.Id);
         var daEtapa1 = trilha.Etapas[0].Passos.Select(p => situacao.Passos.Single(s => s.PassoId == p.Id)).ToList();
-        Assert.Equal((4, 4), (daEtapa1.Count, daEtapa1.Count(p => p.Obrigatorio)));
+        // Versão 11: 3 passos (a estratégia foi para a etapa 3)
+        Assert.Equal((3, 3), (daEtapa1.Count, daEtapa1.Count(p => p.Obrigatorio)));
         var etapa1 = (await ResumoAsync(OrgaoSes)).Andamento[0];
-        Assert.Equal((4, 4, 0), (etapa1.Feitos, etapa1.Total, etapa1.OpcionaisFeitos));
+        Assert.Equal((3, 3, 0), (etapa1.Feitos, etapa1.Total, etapa1.OpcionaisFeitos));
 
         // Um passo opcional (o PDTIC anterior, da etapa 2, que o Básico não pede) preenchido conta nos opcionais feitos
         var antesDoOpcional = (await ResumoAsync(OrgaoSes)).Andamento[1];
@@ -173,7 +175,7 @@ public class PeF3PrintsDoManualTest : PePaineisTestBase
         foreach (var principio in principios)
             await Registros.ExcluirAsync(PeDono.DoPdtic(pdtic.Id), "principios_diretrizes", principio.Id, await Orgao());
         etapa1 = (await ResumoAsync(OrgaoSes)).Andamento[0];
-        Assert.Equal((3, 4, 0), (etapa1.Feitos, etapa1.Total, etapa1.OpcionaisFeitos));
+        Assert.Equal((2, 3, 0), (etapa1.Feitos, etapa1.Total, etapa1.OpcionaisFeitos));
     }
 
     // ── 3. O que falta nas linhas sem código ─────────────────────────────────────
@@ -267,7 +269,8 @@ public class PeF3PrintsDoManualTest : PePaineisTestBase
         // nível pede continua nas situações dos campos): nenhum texto cita o nível pelo nome, e a ajuda do objetivo do
         // PETIC-DF fala da vigência do PETIC-DF, não do nível
         Assert.DoesNotContain(textos, t => t!.Contains("Básico") || t.Contains("Intermediário") || t.Contains("Avançado"));
-        Assert.Null(Secao("ativos").Ajuda);
+        // Versão 11: a ajuda dos ativos diz o que entra (sem citar nível)
+        Assert.StartsWith("Sistemas, bancos de dados e serviços de TIC", Secao("ativos").Ajuda);
         Assert.Null(Campo("necessidades", "prioridade_simples").Ajuda);
         Assert.Equal("Preencha quando há PETIC-DF vigente.", Campo("necessidades", "objetivo_petic").Ajuda);
         Assert.Equal("", Passo("monitoramento.ciclo-monitoramento").OQueFazer);

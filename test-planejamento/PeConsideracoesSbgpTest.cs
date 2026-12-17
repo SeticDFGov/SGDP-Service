@@ -116,7 +116,7 @@ public class PeConsideracoesSbgpTest : PePaineisTestBase
         var obrigatorio = await RecusaAsync(pdtic.Id, "abrangencia", "vigencia_inicio");
         Assert.Equal(((int)ErrorCode.PeNaoSeAplicaRecusado, "Este campo é obrigatório e não pode ficar como \"não se aplica\"."),
             (obrigatorio.Error.Code, obrigatorio.Error.Message));
-        Assert.StartsWith("O campo principal da seção", (await RecusaAsync(pdtic.Id, "consolidacao_inventario", "resumo")).Error.Message);
+        Assert.StartsWith("O campo principal da seção", (await RecusaAsync(pdtic.Id, "checklist_organizacao", "consideracoes_organograma")).Error.Message);
         Assert.StartsWith("Este campo é calculado", (await RecusaAsync(pdtic.Id, "necessidades", "prioridade")).Error.Message);
         Assert.Contains("nove conteúdos mínimos", (await RecusaAsync(pdtic.Id, "acoes", "tema")).Error.Message);
         // A seção obrigatória e a travada também não
@@ -157,16 +157,19 @@ public class PeConsideracoesSbgpTest : PePaineisTestBase
         var necessidades = Passo("diagnostico.necessidades-tic").Id;
         var nivel = (await SituacaoAsync(pdtic.Id)).Nivel;
         Assert.Equal(("Básico", "Intermediário"), (nivel.AlcancadoNome, nivel.ProximoNome));
-        Assert.Contains("Necessidades de informação", Assert.Single(nivel.Faltam, f => f.PassoId == necessidades).Motivo);
+        Assert.Contains("Áreas demandantes", Assert.Single(nivel.Faltam, f => f.PassoId == necessidades).Motivo);
 
-        // O que o Intermediário pede a mais no 2.6, marcado "não se aplica" (a seção e os campos): atende
+        // O que o Intermediário pede a mais no 2.3, marcado "não se aplica" (as seções e os campos): atende. Desde a
+        // versão 11, as notas GUT são do passo da priorização (3.2) e a área demandante liga a seção do mesmo passo
         await MarcarAsync(pdtic.Id, "necessidades_informacao");
-        foreach (var campo in new[] { "origem", "areas", "gravidade", "urgencia", "tendencia", "priorizada" })
+        await MarcarAsync(pdtic.Id, "areas_demandantes");
+        await MarcarAsync(pdtic.Id, "riscos");
+        foreach (var campo in new[] { "origem", "area_demandante" })
             await MarcarAsync(pdtic.Id, "necessidades", campo);
         var situacao = await SituacaoAsync(pdtic.Id);
         Assert.DoesNotContain(situacao.Nivel.Faltam, f => f.PassoId == necessidades);
         Assert.Equal(PeDominios.SituacaoPasso.Feito, situacao.Passos.Single(p => p.PassoId == necessidades).Situacao);
-        Assert.Equal(7, situacao.Passos.Single(p => p.PassoId == necessidades).NaoSeAplicaItens.Count);
+        Assert.Equal(5, situacao.Passos.Single(p => p.PassoId == necessidades).NaoSeAplicaItens.Count);
         // O mesmo nível na lista dos PDTICs (que confere as marcas na trilha de referência)
         var lista = (await Pdtics.ListarAsync(new PePdticConsulta { PageSize = 100 }, await Sgdi())).Items;
         Assert.Equal(situacao.Nivel.AlcancadoNome, lista.Single(i => i.Id == pdtic.Id).NivelAlcancadoNome);

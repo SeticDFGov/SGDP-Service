@@ -82,7 +82,7 @@ public sealed class PeTrilhaOrgao
         {
             Secao = secao,
             Campos = campos,
-            Visiveis = visivel.Campos.Select(c => new PeCampoVisivel(porId[c.Id], c.Obrigatorio)).ToList(),
+            Visiveis = visivel.Campos.Select(c => new PeCampoVisivel(porId[c.Id], c.Obrigatorio, c.PassoEdicao)).ToList(),
             Opcoes = Dados.Opcoes.Where(o => ids.Contains(o.CampoId))
                 .GroupBy(o => o.CampoId)
                 .ToDictionary(g => g.Key, g => g.ToList()),
@@ -112,7 +112,8 @@ public sealed class PeTrilhaOrgao
         var externas = new HashSet<string>(StringComparer.Ordinal);
         foreach (var etapa in Etapas)
             foreach (var passo in etapa.Passos.Where(p => PeEdicaoPdtic.Externo(pdtic, PeEdicaoPdtic.GrupoDe(etapa.Chave, p.Tipo), p.Chave)))
-                foreach (var secao in passo.Secoes) externas.Add(secao.Chave);
+                foreach (var secao in passo.Secoes.Where(s => !PeEdicaoPdtic.SecaoPreenchidaNoExterno(s.Chave)
+                                                              && s.Chave != PeDominios.ChaveAcompanhamento.SecaoProjetos)) externas.Add(secao.Chave);
         if (externas.Count == 0) return;
 
         var configs = Dados.Campos.ToDictionary(c => c.Id, c => c.Config);

@@ -21,12 +21,14 @@ public class PePainelTest : PeAcompanhamentoTestBase
     /// </summary>
     private async Task<(long Id, PeCicloResponse T1, PeCicloResponse T2)> DoisTrimestresAsync()
     {
-        var id = await AcompanhadoAsync();
+        // Versão 11: os projetos estão no 2.6 (etapa 2), que não muda depois do envio: entram antes da publicação
+        var id = (await PdticCompletoAsync()).Id;
         var (a1, a2, a3) = (IdDe(id, "A01"), IdDe(id, "A02"), IdDe(id, "A03"));
         await IncluirNoPdticAsync(id, "projetos", new { nome = "Implantação", peso_na_acao = 100, peso_da_acao_na_meta = 60, inicio = "2026-03-01", conclusao = "2027-06-30" },
             new { acao = new[] { a1 } });
         await IncluirNoPdticAsync(id, "projetos", new { nome = "Política de backup", peso_na_acao = 100, peso_da_acao_na_meta = 40, inicio = "2026-03-01", conclusao = "2027-06-30" },
             new { acao = new[] { a2 } });
+        PublicarEm(id, Publicacao);
         var t1 = await CicloAsync(id, Trimestre1);
         var t2 = await CicloAsync(id, Trimestre2);
         await GravarAcoesAsync(t1.Id, Linha(a1, "em_andamento", 30, 25), Linha(a2, "nao_iniciada", 0), Linha(a3, "cancelada", 0));

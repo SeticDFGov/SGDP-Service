@@ -4,6 +4,7 @@ using DocumentFormat.OpenXml.Spreadsheet;
 using Models.Planejamento;
 using QuestPDF.Fluent;
 using QuestPDF.Infrastructure;
+using service;
 using service.Planejamento;
 using Xunit;
 
@@ -74,8 +75,10 @@ public class PeF3PlanilhaDoOrgaoTest : PePaineisTestBase
         var csv = await Planilhas.PdticSecaoAsync(ses.Id, "necessidades", "csv", await Sgdi());
         Assert.Equal("text/csv; charset=utf-8", csv.TipoMime);
         Assert.EndsWith(".csv", csv.NomeArquivo);
-        var passoCsv = await Planilhas.PdticPassoAsync(ses.Id, "diagnostico.necessidades-tic", "csv", null, await Sgdi());
-        Assert.NotEmpty(passoCsv.Conteudo);
+        // Versão 11: a planilha do passo só sai em xlsx
+        var sgdi = await Sgdi();
+        Assert.Equal(Codigo(ErrorCode.PePlanilhaInvalida),
+            await ErroAsync(() => Planilhas.PdticPassoAsync(ses.Id, "diagnostico.necessidades-tic", "csv", null, sgdi)));
 
         // O mesmo nível da situação do PDTIC (a régua da conformidade)
         Assert.Equal("Básico", (await SituacaoAsync(ses.Id)).Nivel.AlcancadoNome);

@@ -14,6 +14,18 @@ namespace service.Interface;
 public interface IPePdticService
 {
     /// <summary>
+    /// Segunda rodada da SBGP: a priorização das necessidades no passo dela (3.2), com as necessidades do
+    /// 2.6 na ordem da prioridade. 404 PePassoIndisponivel quando o passo ou a seção não aparece para o órgão.
+    /// </summary>
+    Task<PePriorizacaoResponse> PriorizacaoAsync(long id, PeUserContext ctx);
+
+    /// <summary>
+    /// Segunda rodada da SBGP: grava só os campos da priorização de uma necessidade (o mesmo registro do
+    /// 2.6); a equipe do PDTIC e o admin geral, com o passo da priorização editável.
+    /// </summary>
+    Task<PePriorizacaoItemResponse> PriorizarAsync(long id, long registroId, PeRegistroSalvarDTO dto, PeUserContext ctx);
+
+    /// <summary>
     /// O PDTIC atual do órgão (sem orgaoId, o da própria pessoa): a versão em elaboração (a
     /// revisão, quando há), senão a vigente; nulo quando não há nenhuma.
     /// </summary>

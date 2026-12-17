@@ -55,6 +55,14 @@ public class PeReestruturacaoTest : PeModeloTestBase
     /// <summary>As seções que saíram do modelo na versão 10 (com os registros guardados, fora de qualquer tela).</summary>
     public static readonly string[] SecoesQueSairam = { "plano_trabalho", "partes_interessadas", "cronograma_elaboracao", "aprovacao_plano_trabalho" };
 
+    /// <summary>Versão 11 (segunda rodada da SBGP): as seções que saíram, as que entraram e os passos que saíram.</summary>
+    public static readonly string[] SecoesQueSairamV11 =
+        { "instrumentos_ausentes", "checklist_referencial", "capacidade_execucao", "consolidacao_inventario", "aquisicoes_ia", "criterios_priorizacao" };
+
+    public static readonly string[] SecoesNovasV11 = { "fluxos_orgao", "quadro_pessoal_unidades", "infraestrutura", "areas_demandantes", "programas" };
+
+    public static readonly string[] PassosQueSairamV11 = { "preparacao.estrategias", "planejamento.criterios-priorizacao", "planejamento.riscos" };
+
     private static string Fixture(string arquivo) => File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", arquivo));
 
     /// <summary>O modelo inicial da versão 8 (o JSON de antes da revisão), guardado nos testes.</summary>
@@ -81,7 +89,8 @@ public class PeReestruturacaoTest : PeModeloTestBase
             [("ra", "execucao_orcamentaria")] = "avaliacao-intermediaria.comparacao-metas",
             [("ra", "pessoas")] = "avaliacao-intermediaria.comparacao-metas"
         };
-        var documentos = PeDocSeed.Ler();
+        // O documento da versão 10 (o de hoje cita o passo da estratégia na etapa 3, que a versão 8 não tem)
+        var documentos = PeDocSeed.Ler(Fixture("documento-inicial-v10.json"));
         void Trocar(string tipo, IEnumerable<PeSeedDocCapitulo> capitulos)
         {
             foreach (var capitulo in capitulos)
@@ -99,7 +108,7 @@ public class PeReestruturacaoTest : PeModeloTestBase
     /// campos e opções com os textos, a situação em cada nível, a ordem e o tipo, e o passo de cada
     /// capítulo do documento.
     /// </summary>
-    private static List<string> Retrato(AppDbContext context)
+    internal static List<string> Retrato(AppDbContext context)
     {
         var niveis = context.PeNiveis.AsNoTracking().ToDictionary(n => n.Id, n => n.Codigo);
         string Sit(IEnumerable<IPeSituacaoNivel> linhas) =>
@@ -122,7 +131,9 @@ public class PeReestruturacaoTest : PeModeloTestBase
         saida.AddRange(campos.OrderBy(c => chaveDaSecao[c.SecaoId]).ThenBy(c => c.Ordem).Select(c =>
             $"campo {chaveDaSecao[c.SecaoId]}.{c.Chave} {c.Ordem} {c.Tipo} {c.Principal} [{Sit(c.Niveis)}] {c.Rotulo} | {c.Ajuda} | {c.Config} | {c.Largura}"));
         var chaveDoCampo = campos.ToDictionary(c => c.Id, c => $"{chaveDaSecao[c.SecaoId]}.{c.Chave}");
-        saida.AddRange(context.PeOpcoes.AsNoTracking().Where(o => o.Sistema).ToList().Where(o => chaveDoCampo.ContainsKey(o.CampoId))
+        // Desde a versão 11, só as opções ativas: a opção que saiu do modelo fica desativada no banco que já tinha o
+        // modelo (os registros que a usam continuam legíveis) e não existe no banco novo
+        saida.AddRange(context.PeOpcoes.AsNoTracking().Where(o => o.Sistema && o.Ativa).ToList().Where(o => chaveDoCampo.ContainsKey(o.CampoId))
             .OrderBy(o => chaveDoCampo[o.CampoId]).ThenBy(o => o.Ordem).Select(o => $"opcao {chaveDoCampo[o.CampoId]}.{o.Valor} {o.Rotulo} {o.Ativa}"));
         var modelos = context.PeDocModelos.AsNoTracking().ToDictionary(m => m.Id, m => m.Tipo);
         var capitulos = context.PeDocCapitulos.AsNoTracking().Where(c => c.ExcluidoEm == null).ToList();
@@ -155,15 +166,16 @@ public class PeReestruturacaoTest : PeModeloTestBase
         Assert.Equal(PeCarregadorModelo.VersaoDoModoLivre, v8.Versao);
         Assert.Equal(50, v8.Etapas.Sum(e => e.Passos.Count));
         var hoje = PeCarregadorModelo.LerSeed();
-        Assert.Equal(PeCarregadorModelo.VersaoDasConsideracoes, hoje.Versao);
-        Assert.Equal(30, hoje.Etapas.Sum(e => e.Passos.Count));
+        Assert.Equal(PeCarregadorModelo.VersaoDaRodada2, hoje.Versao);
+        Assert.Equal(28, hoje.Etapas.Sum(e => e.Passos.Count));
         // Toda chave de passo da versão 8 continua no JSON ou está na lista dos juntados
         var novas = hoje.Etapas.SelectMany(e => e.Passos).Select(p => p.Chave).ToHashSet();
         var antigas = v8.Etapas.SelectMany(e => e.Passos).Select(p => p.Chave).ToList();
-        Assert.All(antigas.Where(c => !novas.Contains(c)), c => Assert.Contains(PassosJuntados, j => j.Antigo == c));
-        Assert.All(PassosJuntados, j => Assert.Contains(j.Novo, novas));
-        // As seções não mudam de chave: as mesmas nas duas versões, menos as que saíram na versão 10
-        Assert.Equal(v8.Etapas.SelectMany(e => e.Passos).SelectMany(p => p.Secoes).Select(s => s.Chave).Except(SecoesQueSairam).OrderBy(c => c),
+        Assert.All(antigas.Where(c => !novas.Contains(c)), c => Assert.True(PassosJuntados.Any(j => j.Antigo == c) || PassosQueSairamV11.Contains(c), c));
+        Assert.All(PassosJuntados, j => Assert.True(novas.Contains(j.Novo) || PassosQueSairamV11.Contains(j.Novo), j.Novo));
+        // As seções não mudam de chave: as mesmas nas duas versões, menos as que saíram nas versões 10 e 11, mais as novas da 11
+        Assert.Equal(v8.Etapas.SelectMany(e => e.Passos).SelectMany(p => p.Secoes).Select(s => s.Chave).Except(SecoesQueSairam).Except(SecoesQueSairamV11)
+                .Concat(SecoesNovasV11).OrderBy(c => c),
             hoje.Etapas.SelectMany(e => e.Passos).SelectMany(p => p.Secoes).Select(s => s.Chave).OrderBy(c => c));
         // A versão 9 (o main): 31 passos, com as quatro seções que saíram
         var v9 = SeedV9();
@@ -182,8 +194,9 @@ public class PeReestruturacaoTest : PeModeloTestBase
 
         var resultado = await new PeCarregadorModelo(Context).CarregarAsync();
         Assert.True(resultado.Executou);
-        Assert.Equal((PeCarregadorModelo.VersaoDoModoLivre, PeCarregadorModelo.VersaoDasConsideracoes), (resultado.VersaoAnterior, resultado.Versao));
-        Assert.Equal(0, resultado.Passos + resultado.Secoes + resultado.Campos + resultado.Opcoes + resultado.Etapas + resultado.Niveis);
+        Assert.Equal((PeCarregadorModelo.VersaoDoModoLivre, PeCarregadorModelo.VersaoDaRodada2), (resultado.VersaoAnterior, resultado.Versao));
+        // Versão 11: a segunda rodada da SBGP traz estrutura nova (o passo da estratégia, as seções, os campos e as opções)
+        Assert.Equal(0, resultado.Etapas + resultado.Niveis);
         Assert.True(resultado.Reestruturados > 0);
         Assert.True(resultado.Textos > 0);
         Context.ChangeTracker.Clear();
@@ -195,8 +208,9 @@ public class PeReestruturacaoTest : PeModeloTestBase
         // Os passos que sumiram: apagados (exclusão lógica), com a chave guardada
         foreach (var (antigo, _) in PassosJuntados)
             Assert.NotNull(Passo(antigo).ExcluidoEm);
-        Assert.Equal(30, Context.PePassos.Count(p => p.ExcluidoEm == null));
-        Assert.Equal(50, Context.PePassos.Count());
+        Assert.Equal(28, Context.PePassos.Count(p => p.ExcluidoEm == null));
+        // Os 50 da versão 8 e o passo da estratégia na etapa 3, que a versão 11 criou
+        Assert.Equal(51, Context.PePassos.Count());
         // As seções que saíram: apagadas (exclusão lógica), com a chave guardada
         Assert.All(SecoesQueSairam, chave => Assert.NotNull(Secao(chave).ExcluidoEm));
         Assert.Equal(PeCarregadorModelo.LerSeed().Versao.ToString(),
@@ -273,15 +287,17 @@ public class PeReestruturacaoTest : PeModeloTestBase
         // O passo do administrador fica, depois dos do sistema; a seção dele vai para o passo que recebeu as do passo que sumiu
         var doAdmin = Passo(criado.Chave);
         Assert.Null(doAdmin.ExcluidoEm);
-        Assert.Equal(5, doAdmin.Ordem);
+        Assert.Equal(4, doAdmin.Ordem);
         var contatos = Secao(secaoCriada.Chave);
         Assert.Equal(P("preparacao.abrangencia"), contatos.PassoId);
         Assert.Equal(7, contatos.Ordem);
         // Os capítulos do documento apontam para os passos novos
-        Assert.Equal("preparacao.estrategias", Context.PeDocCapitulos.AsNoTracking().Single(c => c.Chave == "documentos_referencia").PassoChave);
+        Assert.Equal("preparacao.metodologia", Context.PeDocCapitulos.AsNoTracking().Single(c => c.Chave == "documentos_referencia").PassoChave);
         Assert.Equal("planejamento.pessoas", Context.PeDocCapitulos.AsNoTracking().Single(c => c.Chave == "orcamento").PassoChave);
-        Assert.DoesNotContain(Context.PeDocCapitulos.AsNoTracking().Select(c => c.PassoChave).ToList(),
-            c => c != null && PassosJuntados.Any(j => j.Antigo == c));
+        // Versão 11: o capítulo da capacidade de execução sai (exclusão lógica); os que ficam apontam para passos que existem
+        Assert.NotNull(Context.PeDocCapitulos.AsNoTracking().Single(c => c.Chave == "diagnostico_capacidade").ExcluidoEm);
+        Assert.DoesNotContain(Context.PeDocCapitulos.AsNoTracking().Where(c => c.ExcluidoEm == null).Select(c => c.PassoChave).ToList(),
+            c => c != null && (PassosJuntados.Any(j => j.Antigo == c) || PassosQueSairamV11.Contains(c)));
     }
 
     [Fact]
@@ -321,8 +337,9 @@ public class PeReestruturacaoTest : PeModeloTestBase
 
         var resultado = await new PeCarregadorModelo(Context).CarregarAsync();
         Assert.True(resultado.Executou);
-        Assert.Equal((PeCarregadorModelo.VersaoDaReestruturacao, PeCarregadorModelo.VersaoDasConsideracoes), (resultado.VersaoAnterior, resultado.Versao));
-        Assert.Equal(0, resultado.Passos + resultado.Secoes + resultado.Campos + resultado.Opcoes + resultado.Etapas + resultado.Niveis);
+        Assert.Equal((PeCarregadorModelo.VersaoDaReestruturacao, PeCarregadorModelo.VersaoDaRodada2), (resultado.VersaoAnterior, resultado.Versao));
+        // Versão 11: a segunda rodada da SBGP traz estrutura nova (o passo da estratégia, as seções, os campos e as opções)
+        Assert.Equal(0, resultado.Etapas + resultado.Niveis);
         Assert.True(resultado.Reestruturados > 0);
         // O fluxo da preparação (que ninguém mudou) e o texto da metodologia no documento passam aos de hoje
         Assert.True(resultado.Correcoes >= 2);
@@ -399,7 +416,7 @@ public class PeReestruturacaoTest : PeModeloTestBase
 
         var resultado = await new PeCarregadorModelo(Context).CarregarAsync(seed);
         Assert.True(resultado.Executou);
-        Assert.Equal((PeCarregadorModelo.VersaoDasConsideracoes, PeCarregadorModelo.VersaoDasConsideracoes), (resultado.VersaoAnterior, resultado.Versao));
+        Assert.Equal((PeCarregadorModelo.VersaoDaRodada2, PeCarregadorModelo.VersaoDaRodada2), (resultado.VersaoAnterior, resultado.Versao));
         Assert.Equal(6, resultado.Textos);
         Assert.Equal(0, resultado.Campos);
         Context.ChangeTracker.Clear();

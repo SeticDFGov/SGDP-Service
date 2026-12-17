@@ -102,6 +102,10 @@ public abstract class PeDocumentoTestBase : PePdticTestBase
     /// <summary>Um PNG válido (RGB, 8 bits) com um degradê, montado à mão.</summary>
     protected static byte[] PngDeVerdade(int largura = 120, int altura = 60) => PeImagensDeTeste.Png(largura, altura);
 
+    /// <summary>O arquivo do multipart para as rotas que recebem upload (a imagem de um fluxo, por exemplo).</summary>
+    protected static PeArquivoUpload Upload(byte[] conteudo, string nome = "figura.png") =>
+        new() { NomeOriginal = nome, Tamanho = conteudo.Length, Conteudo = new MemoryStream(conteudo) };
+
     /// <summary>Um JPEG válido (o marcador de imagem do QuestPDF).</summary>
     protected static byte[] JpegDeVerdade(int largura = 300, int altura = 120) => QuestPDF.Helpers.Placeholders.Image(largura, altura);
 
@@ -200,7 +204,6 @@ public abstract class PeDocumentoTestBase : PePdticTestBase
         await IncluirNoPdticAsync(id, "principios_diretrizes", new { principio = "Toda nova solução precisa de plano de sustentação.", origem = "orgao" });
 
         var estrategia = await IncluirNoPdticAsync(id, "estrategias", new { descricao = "Ampliar o atendimento digital ao cidadão.", fonte = "pei" });
-        await IncluirNoPdticAsync(id, "instrumentos_ausentes", new { instrumento = "Plano de continuidade", substituto = "Procedimentos de contingência da rede" });
 
         await IncluirNoPdticAsync(id, "diagnostico_ambiente", new Dictionary<string, object> { ["diagnostico"] = DiagnosticoRico(organograma.Id) });
         await IncluirNoPdticAsync(id, "quadro_pessoal_tic", new { efetivos = 21, comissionados = 5, terceirizados = 19, temporarios = 2 });
@@ -212,26 +215,30 @@ public abstract class PeDocumentoTestBase : PePdticTestBase
         var fraqueza = await IncluirNoPdticAsync(id, "swot_fraquezas", new { descricao = "Sistemas legados sem suporte." });
         await IncluirNoPdticAsync(id, "swot_oportunidades", new { descricao = "Soluções corporativas do CeTIC-DF." });
         var ameaca = await IncluirNoPdticAsync(id, "swot_ameacas", new { descricao = "Ataques de ransomware ao setor de saúde." });
-        await IncluirNoPdticAsync(id, "capacidade_execucao", new { capacidade_total = 12000, esforco_alocado = 9000, unidade = "horas", como_estimou = "Horas das equipes no último ano." });
+        await IncluirNoPdticAsync(id, "quadro_pessoal_unidades", new { unidade = "Coordenação de Sistemas", efetivos = 12, comissionados = 3, terceirizados = 10 });
+        await IncluirNoPdticAsync(id, "checklist_organizacao", new { consideracoes_capacidade = "A equipe assume cerca de 3.000 horas de projetos novos por ano." });
         await IncluirNoPdticAsync(id, "plano_levantamento", new { areas = "Todas as subsecretarias.", abordagem = "Oficinas e questionário on-line.", instrumentos = new[] { "questionario", "reuniao" } });
         await IncluirNoPdticAsync(id, "necessidades_informacao", new { descricao = "Painel de filas por unidade.", areas = "Regulação" },
             new { estrategia = new[] { estrategia.Id } });
         await IncluirNoPdticAsync(id, "ativos", new { nome = "Prontuário Eletrônico", tipo = "sistema", situacao = "em_operacao", hospedagem = "cetic", usa_gdfnet = true, criticidade = "alta", responsavel = "Coordenação de Sistemas" });
-        await IncluirNoPdticAsync(id, "ativos", new { nome = "Rede das unidades", tipo = "rede", situacao = "em_operacao", hospedagem = "outro", usa_gdfnet = true, criticidade = "alta", contrato = "Contrato 45/2024", contrato_vigencia = "2027-06-30" });
+        await IncluirNoPdticAsync(id, "infraestrutura", new { nome = "Rede das unidades", tipo = "ativos_rede", quantidade = 120, situacao = "em_operacao", criticidade = "alta", contrato = "Contrato 45/2024", contrato_vigencia = "2027-06-30" });
         await IncluirNoPdticAsync(id, "ativos", new { nome = "Sistema de Regulação antigo", tipo = "sistema", situacao = "em_desativacao", hospedagem = "datacenter_proprio", usa_gdfnet = false, criticidade = "media" });
 
+        var area = await IncluirNoPdticAsync(id, "areas_demandantes", new { nome = "Atenção Primária", sigla = "SAPS", responsavel = "Subsecretário de Atenção Primária" });
         object Necessidade(string descricao, string tipo, int g, int u, int t, bool priorizada) => new
         {
-            descricao, tipo, origem = "swot", areas = "Atenção Primária", gravidade = g, urgencia = u, tendencia = t, priorizada, valor_estimado = 250000.5m
+            descricao, tipo, origem = "swot", gravidade = g, urgencia = u, tendencia = t, priorizada, valor_estimado = 250000.5m
         };
         var n1 = await IncluirNoPdticAsync(id, "necessidades", Necessidade("Substituir o sistema de regulação legado.", "servico", 5, 5, 4, true),
-            new { fraqueza = new[] { fraqueza.Id } });
-        var n2 = await IncluirNoPdticAsync(id, "necessidades", Necessidade("Ampliar a cobertura de backup dos servidores.", "infraestrutura", 5, 4, 5, true));
-        var n3 = await IncluirNoPdticAsync(id, "necessidades", Necessidade("Integrar os dados de vacinação com o Ministério da Saúde.", "servico", 4, 3, 3, true));
-        await IncluirNoPdticAsync(id, "necessidades", Necessidade("Trocar os monitores das recepções.", "infraestrutura", 2, 2, 2, false));
-        await IncluirNoPdticAsync(id, "aquisicoes_ia", new { objeto = "Triagem de exames de imagem com IA.", finalidade = "Apoiar a priorização de laudos.", classificacao_prevista = "alto", previsao = "2027-06-30" },
-            new { necessidade = new[] { n1.Id } });
-        await IncluirNoPdticAsync(id, "criterios_priorizacao", new { confirmados = true, data_confirmacao = "2026-03-15" });
+            new { fraqueza = new[] { fraqueza.Id }, area_demandante = new[] { area.Id } });
+        var n2 = await IncluirNoPdticAsync(id, "necessidades", Necessidade("Ampliar a cobertura de backup dos servidores.", "infraestrutura", 5, 4, 5, true),
+            new { area_demandante = new[] { area.Id } });
+        var n3 = await IncluirNoPdticAsync(id, "necessidades", Necessidade("Integrar os dados de vacinação com o Ministério da Saúde.", "servico", 4, 3, 3, true),
+            new { area_demandante = new[] { area.Id } });
+        await IncluirNoPdticAsync(id, "necessidades", Necessidade("Trocar os monitores das recepções.", "infraestrutura", 2, 2, 2, false),
+            new { area_demandante = new[] { area.Id } });
+        await IncluirNoPdticAsync(id, "contratacoes", new { objeto = "Triagem de exames de imagem com IA.", tipo = "solucao", envolve_ia = true, classificacao_ia = "alto", valor_estimado = 900000m, ano_previsto = 2027, trimestre_previsto = "t2", no_pca = false },
+            new { necessidades = new[] { n1.Id } });
         await IncluirNoPdticAsync(id, "priorizacao", new { resumo = "O comitê aplicou a matriz GUT e confirmou as notas em reunião." });
 
         var m1 = await IncluirNoPdticAsync(id, "metas", new { descricao = "Implantar o novo sistema de regulação.", indicador = "Unidades usando o sistema", formula = "Unidades com o sistema / total de unidades", valor = "100%", prazo = "2027-12-31", situacao = "em_andamento" },

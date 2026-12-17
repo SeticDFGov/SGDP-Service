@@ -39,16 +39,18 @@ public class PeTrilhaTest : PeModeloTestBase
         Assert.Equal(new[] { "preparacao", "diagnostico", "planejamento", "plano-acompanhamento", "monitoramento", "fechamento" },
             trilha.Etapas.Select(e => e.Chave));
         Assert.Equal(new[] { 1, 2, 3, 4, 5, 6 }, trilha.Etapas.Select(e => e.Numero));
-        Assert.Equal(new[] { 4, 4, 8, 1, 1, 2 }, trilha.Etapas.Select(e => e.Passos.Count));
+        // Versão 11 (segunda rodada da SBGP): a estratégia do órgão vai para a etapa 3 (3.1), antes da priorização
+        Assert.Equal(new[] { 3, 4, 9, 1, 1, 2 }, trilha.Etapas.Select(e => e.Passos.Count));
 
-        // Desde a versão 9, os documentos de referência são uma seção das estratégias (desde a versão 10, o 1.3 em todos os níveis)
-        Assert.Equal("1.3", NaTrilha(trilha, "preparacao.estrategias")!.Numero);
         Assert.Equal("2.1", NaTrilha(trilha, "diagnostico.ambiente-tecnologico")!.Numero);
         Assert.Equal("2.3", NaTrilha(trilha, "diagnostico.necessidades-tic")!.Numero);
-        Assert.Equal("3.1", NaTrilha(trilha, "planejamento.priorizacao")!.Numero);
+        Assert.Equal("3.1", NaTrilha(trilha, "planejamento.estrategias")!.Numero);
+        Assert.Equal("3.2", NaTrilha(trilha, "planejamento.priorizacao")!.Numero);
         Assert.Equal("6.2", NaTrilha(trilha, "fechamento.aprovacao-autoridade")!.Numero);
         Assert.Null(NaTrilha(trilha, "diagnostico.swot"));
-        Assert.DoesNotContain(NaTrilha(trilha, "preparacao.estrategias")!.Secoes, s => s.Chave == "documentos_referencia");
+        // Os documentos de referência (no 1.2 desde a versão 11) e as estratégias seguem desligados no Básico
+        Assert.DoesNotContain(NaTrilha(trilha, "preparacao.metodologia")!.Secoes, s => s.Chave == "documentos_referencia");
+        Assert.DoesNotContain(NaTrilha(trilha, "planejamento.estrategias")!.Secoes, s => s.Chave == "estrategias");
     }
 
     [Fact]
@@ -60,8 +62,8 @@ public class PeTrilhaTest : PeModeloTestBase
 
         Assert.Equal("Intermediário", trilha.NivelNome);
         Assert.False(trilha.NivelPadrao);
-        Assert.Equal(new[] { 4, 7, 11, 2, 2, 1, 2 }, trilha.Etapas.Select(e => e.Passos.Count));
-        Assert.Equal(29, PassosDa(trilha).Count);
+        Assert.Equal(new[] { 3, 7, 10, 2, 2, 1, 2 }, trilha.Etapas.Select(e => e.Passos.Count));
+        Assert.Equal(27, PassosDa(trilha).Count);
     }
 
     [Fact]
@@ -77,8 +79,8 @@ public class PeTrilhaTest : PeModeloTestBase
             .GroupBy(t => t.Chave.Split('.')[0])
             .SelectMany((g, e) => g.Select((t, p) => $"{e + 1}.{p + 1}"));
         Assert.Equal(esperada, passos.Select(p => p.Numero));
-        Assert.Equal("1.3", passos.Single(p => p.Chave == "preparacao.estrategias").Numero);
-        Assert.Equal("3.12", passos.Single(p => p.Chave == "planejamento.publicacao").Numero);
+        Assert.Equal("3.1", passos.Single(p => p.Chave == "planejamento.estrategias").Numero);
+        Assert.Equal("3.11", passos.Single(p => p.Chave == "planejamento.publicacao").Numero);
     }
 
     [Fact]
@@ -86,7 +88,7 @@ public class PeTrilhaTest : PeModeloTestBase
     {
         var passo = NaTrilha(await TrilhaAsync(OrgaoSes), "diagnostico.ativos")!;
 
-        Assert.Equal("Listar as soluções e os ativos de TIC", passo.Titulo);
+        Assert.Equal("Listar a infraestrutura, os sistemas e os serviços de TIC", passo.Titulo);
         Assert.Equal("art. 12, § 2º, II", passo.BaseLegal);
         Assert.Equal("Anexo X, item 19", passo.ReferenciaGuia);
         Assert.Equal("dados", passo.Tipo);
@@ -110,7 +112,7 @@ public class PeTrilhaTest : PeModeloTestBase
         Assert.Equal("Intermediário", trilha.NivelNome);
         Assert.False(trilha.NivelAtivo);
         Assert.False(trilha.NivelPadrao);
-        Assert.Equal(29, PassosDa(trilha).Count);
+        Assert.Equal(27, PassosDa(trilha).Count);
 
         // Quem não tem nível escolhido segue no padrão (o primeiro ativo)
         Assert.Equal("Básico", (await TrilhaAsync(OrgaoSeec)).NivelNome);
@@ -130,7 +132,7 @@ public class PeTrilhaTest : PeModeloTestBase
         var trilha = await TrilhaAsync(OrgaoSes);
         var passo = NaTrilha(trilha, "planejamento.fatores-criticos")!;
 
-        Assert.Equal("3.5", passo.Numero);
+        Assert.Equal("3.6", passo.Numero);
         Assert.Equal("opcional", passo.Situacao);
         Assert.True(passo.AjustadoParaOrgao);
         // O ajuste é só deste órgão
@@ -208,7 +210,8 @@ public class PeTrilhaTest : PeModeloTestBase
 
         var passo = NaTrilha(await TrilhaAsync(OrgaoSes), "diagnostico.ambiente-tecnologico")!;
 
-        Assert.Equal(new[] { "diagnostico_ambiente" }, passo.Secoes.Select(s => s.Chave));
+        // Versão 11: o quadro por unidade e as considerações (opcionais) continuam
+        Assert.Equal(new[] { "diagnostico_ambiente", "quadro_pessoal_unidades", "checklist_organizacao" }, passo.Secoes.Select(s => s.Chave));
     }
 
     [Fact]
@@ -282,7 +285,7 @@ public class PeTrilhaTest : PeModeloTestBase
 
         var comNovo = await TrilhaAsync(OrgaoSes);
         var novo = NaTrilha(comNovo, criado.Chave)!;
-        Assert.Equal("1.5", novo.Numero);
+        Assert.Equal("1.4", novo.Numero);
         Assert.Equal("opcional", novo.Situacao);
 
         await Modelo.ExcluirPassoAsync(criado.Id, EmailAdmin);

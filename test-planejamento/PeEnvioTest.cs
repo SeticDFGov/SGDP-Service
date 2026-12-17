@@ -33,9 +33,10 @@ public class PeEnvioTest : PeAprovacaoTestBase
         Assert.Equal(new[]
         {
             Numero("preparacao.abrangencia"),
-            Numero("preparacao.metodologia"), Numero("preparacao.estrategias"),
+            Numero("preparacao.metodologia"),
             Numero("diagnostico.ambiente-tecnologico"), Numero("diagnostico.ativos"), Numero("diagnostico.necessidades-tic"),
-            Numero("planejamento.metas-acoes"), Numero("planejamento.acoes-tematicas"), Numero("planejamento.contratacoes"),
+            // Versão 11: o alinhamento ao PETIC-DF no 3.1, obrigatório em todos os níveis
+            Numero("planejamento.estrategias"), Numero("planejamento.metas-acoes"), Numero("planejamento.acoes-tematicas"), Numero("planejamento.contratacoes"),
             Numero("planejamento.documento"), Numero("planejamento.aprovacao-sgtic")
         }, envio.Pendencias.Select(p => p.PassoNumero));
         var abrangencia = envio.Pendencias[0];
@@ -43,7 +44,7 @@ public class PeEnvioTest : PeAprovacaoTestBase
         Assert.Equal(Passo("preparacao.abrangencia").Titulo, abrangencia.PassoTitulo);
         // Versão 10: a abrangência, as nomenclaturas, o SGTIC e a equipe no mesmo passo (duas frases e o resto contado)
         Assert.Equal("Preencha \"Abrangência e vigência\". Preencha \"Nomenclaturas\". E mais 3 pendências neste passo.", abrangencia.Motivo);
-        Assert.Equal("Inclua pelo menos um item em \"Soluções e ativos de TIC\".",
+        Assert.Equal("Inclua pelo menos um item em \"Sistemas e serviços\".",
             envio.Pendencias.Single(p => p.PassoId == Passo("diagnostico.ativos").Id).Motivo);
         Assert.StartsWith("Inclua uma ação com o tema ou justifique o tema sem ação:",
             envio.Pendencias.Single(p => p.PassoId == Passo("planejamento.acoes-tematicas").Id).Motivo);
@@ -51,7 +52,7 @@ public class PeEnvioTest : PeAprovacaoTestBase
             envio.Pendencias.Single(p => p.PassoId == Passo("planejamento.documento").Id).Motivo);
         Assert.Equal("Registre a aprovação do SGTIC: a decisão \"Aprovado\" e a data.", envio.Pendencias[^1].Motivo);
 
-        // Os passos que o nível não pede e os opcionais não entram (a seção opcional das aquisições de IA)
+        // Os passos que o nível não pede e os opcionais não entram (o passo dos sistemas de IA, sem nada obrigatório)
         Assert.DoesNotContain(envio.Pendencias, p => p.PassoId == Passo("diagnostico.sistemas-ia").Id);
     }
 

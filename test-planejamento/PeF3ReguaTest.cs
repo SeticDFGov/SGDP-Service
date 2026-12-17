@@ -27,7 +27,7 @@ public class PeF3ReguaTest : PePaineisTestBase
 
     private static readonly object NecessidadeComGut = new
     {
-        descricao = "Substituir o sistema de regulação.", tipo = "servico", origem = "swot", areas = "Regulação", priorizada = true,
+        descricao = "Substituir o sistema de regulação.", tipo = "servico", origem = "swot", priorizada = true,
         gravidade = 5, urgencia = 5, tendencia = 4, prioridade_simples = "alta"
     };
 
@@ -57,7 +57,7 @@ public class PeF3ReguaTest : PePaineisTestBase
         var antiga = (await Registros.ListarAsync(dono, "necessidades", ctx)).Registros.Single();
         // Desde a versão 9, as necessidades de informação (obrigatórias no Intermediário) estão no mesmo passo
         await IncluirNoPdticAsync(pdticId, "necessidades_informacao", new { descricao = "Ocupação dos leitos", areas = "Regulação" });
-        var nova = await IncluirNoPdticAsync(pdticId, "necessidades", NecessidadeComGut);
+        var nova = await IncluirNoPdticAsync(pdticId, "necessidades", NecessidadeComGut, new { area_demandante = new[] { await AreaDemandanteAsync(pdticId) } });
         TirarDoBanco(nova.Id, "prioridade_simples");
         var meta = (await Registros.ListarAsync(dono, "metas", ctx)).Registros.Single();
         await Registros.AtualizarAsync(dono, "metas", meta.Id, Salvar(vinculos: new { necessidades = new[] { nova.Id } }), ctx);
@@ -88,7 +88,8 @@ public class PeF3ReguaTest : PePaineisTestBase
         Livre();
         var pdtic = await ProntoParaEnviarAsync();
         await SoComGutAsync(pdtic.Id);
-        var nove = Passo("diagnostico.necessidades-tic").Id;
+        // Versão 11: a prioridade simples e as notas GUT são do passo da priorização (3.2)
+        var nove = Passo("planejamento.priorizacao").Id;
 
         // Campo a campo, o passo pede a prioridade simples (o mínimo do Básico) e fica pendente; na régua, a
         // forma do Intermediário (completa) substitui a do Básico
@@ -117,9 +118,10 @@ public class PeF3ReguaTest : PePaineisTestBase
     public async Task AFormaDoBasico_ComAPrioridadeSimples_ContinuaChegandoAoBasico()
     {
         var pdtic = await ProntoParaEnviarAsync();
-        var nove = Passo("diagnostico.necessidades-tic").Id;
+        // Versão 11: as notas GUT são do passo da priorização (3.2)
+        var nove = Passo("planejamento.priorizacao").Id;
 
-        // Modo definido (o órgão no Básico): o 2.9 aparece no que falta do Intermediário pela forma dele (as notas GUT)
+        // Modo definido (o órgão no Básico): o 3.2 aparece no que falta do Intermediário pela forma dele (as notas GUT)
         var nivel = await NivelAsync(pdtic.Id);
         Assert.Equal(("Básico", "Intermediário"), (nivel.AlcancadoNome, nivel.ProximoNome));
         var falta = Assert.Single(nivel.Faltam, f => f.PassoId == nove);
@@ -166,7 +168,7 @@ public class PeF3ReguaTest : PePaineisTestBase
         Livre();
         var pdtic = await AbrirSesAsync();
         await IncluirNoPdticAsync(pdtic.Id, "necessidades_informacao", new { descricao = "Ocupação dos leitos", areas = "Regulação" });
-        TirarDoBanco((await IncluirNoPdticAsync(pdtic.Id, "necessidades", NecessidadeComGut)).Id, "prioridade_simples");
+        TirarDoBanco((await IncluirNoPdticAsync(pdtic.Id, "necessidades", NecessidadeComGut, new { area_demandante = new[] { await AreaDemandanteAsync(pdtic.Id) } })).Id, "prioridade_simples");
 
         var nivel = await NivelAsync(pdtic.Id);
         Assert.Null(nivel.AlcancadoId);

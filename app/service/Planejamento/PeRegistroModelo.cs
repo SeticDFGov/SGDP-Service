@@ -32,8 +32,13 @@ public sealed record PeDono(string Tipo, long? PeticId, long? PdticId = null)
     public string Chave => (PeticId ?? PdticId) is long id ? $"{Tipo}:{id}" : Tipo;
 }
 
-/// <summary>Um campo que o dono vê, com a obrigatoriedade já resolvida.</summary>
-public sealed record PeCampoVisivel(PeCampo Campo, bool Obrigatorio);
+/// <summary>
+/// Um campo que o dono vê, com a obrigatoriedade já resolvida. Desde a segunda rodada da SBGP, o passo
+/// em que ele é preenchido quando não é o da seção (PassoEdicao, a chave; ver PePassoEdicao): o passo
+/// da seção não o cobra, e a gravação pelas rotas da seção não o exige e mantém o valor quando a chave
+/// não vem.
+/// </summary>
+public sealed record PeCampoVisivel(PeCampo Campo, bool Obrigatorio, string? PassoEdicao = null);
 
 /// <summary>
 /// Uma seção como o dono a vê: todos os campos (inclusive os apagados e os desligados, que

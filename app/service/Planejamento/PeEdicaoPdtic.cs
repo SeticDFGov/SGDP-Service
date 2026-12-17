@@ -18,7 +18,8 @@ namespace service.Planejamento;
 /// <item>a deliberação (3.12) não tem o que editar: quem registra é a Secretaria do CGTIC;</item>
 /// <item>em aprovação, encerrado e substituído: nada se edita;</item>
 /// <item>PDTIC registrado fora do sistema: as etapas 1 a 3 são "externas" (feitas fora), menos
-/// as metas e ações (3.3) e os riscos (3.9), que a equipe preenche para acompanhar, depois da
+/// as metas e ações e a seção dos riscos (desde a segunda rodada da SBGP, no 2.6: ver
+/// <see cref="SecaoPreenchidaNoExterno"/>), que a equipe preenche para acompanhar, depois da
 /// publicação.</item>
 /// </list>
 /// Os passos são achados pelo tipo (deliberação e publicação) e pela chave da etapa
@@ -57,6 +58,33 @@ public static class PeEdicaoPdtic
     /// <summary>Passo que o PDTIC registrado fora do sistema preenche para acompanhar (3.3 e 3.9).</summary>
     public static bool PreenchidoNoExterno(string passoChave) =>
         passoChave is PeDominios.ChavePdtic.PassoMetasAcoes or PeDominios.ChavePdtic.PassoRiscos;
+
+    /// <summary>
+    /// Segunda rodada da SBGP: a seção que o PDTIC registrado fora do sistema preenche para acompanhar
+    /// mesmo quando o passo dela é "externo". Os riscos saíram do passo próprio (planejamento.riscos) e
+    /// foram para o levantamento das necessidades (2.6); a seção continua editável como antes, pela regra
+    /// do passo de antes. O passo 2.6 continua externo na situação (limitação registrada).
+    /// </summary>
+    public static bool SecaoPreenchidaNoExterno(string secaoChave) => secaoChave == PeDominios.ChavePdtic.SecaoRiscos;
+
+    /// <summary>
+    /// Por que a seção não aceita edição agora, pelo passo dela (ou nulo quando aceita). Segunda rodada da
+    /// SBGP: os riscos seguem a regra do passo de antes no PDTIC registrado fora do sistema; os projetos
+    /// (antes no 4.1, agora no 2.6) aceitam edição também pela regra do 4.1 (publicado ou em acompanhamento),
+    /// para a equipe continuar acrescentando projetos e pesos no acompanhamento, em qualquer PDTIC.
+    /// </summary>
+    public static string? RecusaDaSecao(PePdtic pdtic, Grupo grupo, string passoChave, string secaoChave)
+    {
+        var recusa = Recusa(pdtic, grupo, pdtic.RegistradoExternamente ? PassoDaEdicao(secaoChave, passoChave) : passoChave);
+        if (recusa != null && secaoChave == PeDominios.ChaveAcompanhamento.SecaoProjetos
+            && Recusa(pdtic, Grupo.Acompanhamento, PeDominios.ChaveAcompanhamento.PassoQuemAcompanha) == null)
+            return null;
+        return recusa;
+    }
+
+    /// <summary>A chave do passo pela qual a edição de uma seção é decidida (a de antes, para a seção preenchida no externo).</summary>
+    public static string PassoDaEdicao(string secaoChave, string passoChave) =>
+        SecaoPreenchidaNoExterno(secaoChave) && !PreenchidoNoExterno(passoChave) ? PeDominios.ChavePdtic.PassoRiscos : passoChave;
 
     /// <summary>Passo feito fora do sistema: no PDTIC registrado externamente, as etapas 1 a 3, menos 3.3 e 3.9.</summary>
     public static bool Externo(PePdtic pdtic, Grupo grupo, string passoChave) =>

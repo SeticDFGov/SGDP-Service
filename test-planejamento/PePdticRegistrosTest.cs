@@ -34,7 +34,8 @@ public class PePdticRegistrosTest : PePdticTestBase
 
         var basico = await Registros.ListarAsync(dono, "necessidades", await Orgao());
         Assert.Equal("N", basico.Secao.PrefixoCodigo);
-        Assert.Equal(new[] { "descricao", "tipo", "objetivo_petic", "prioridade_simples" }, basico.Secao.Campos.Select(c => c.Chave));
+        // Versão 11: a área demandante e os projetos, opcionais no Básico
+        Assert.Equal(new[] { "descricao", "tipo", "area_demandante", "projetos", "objetivo_petic", "prioridade_simples" }, basico.Secao.Campos.Select(c => c.Chave));
         Assert.True(basico.Secao.Campos.Single(c => c.Chave == "prioridade_simples").Obrigatorio);
 
         await DefinirNivelDoOrgaoAsync(OrgaoSes, "intermediario");
@@ -143,15 +144,23 @@ public class PePdticRegistrosTest : PePdticTestBase
         var dono = PeDono.DoPdtic(pdtic.Id);
         var necessidade = new
         {
-            descricao = "Ampliar a rede", tipo = "infraestrutura", origem = "infraestrutura", areas = "Todas",
+            descricao = "Ampliar a rede", tipo = "infraestrutura", origem = "infraestrutura",
             gravidade = 5, urgencia = 4, tendencia = 3, priorizada = true
         };
 
         // Desde a versão 9, as necessidades de informação estão no mesmo passo (obrigatórias no Intermediário)
         await IncluirNoPdticAsync(pdtic.Id, "necessidades_informacao", new { descricao = "Ocupação dos leitos", areas = "Regulação" });
 
+        // Versão 11: a área demandante e os riscos (obrigatórios no Intermediário) no mesmo passo
+        var area = await AreaDemandanteAsync(pdtic.Id);
+        await IncluirNoPdticAsync(pdtic.Id, "riscos", new
+        {
+            descricao = "Faltar dinheiro", probabilidade = "media", impacto = "alto", estrategia = "mitigar",
+            acao_preventiva = "Buscar emenda", resposta = "Adiar a segunda fase", responsavel = "Ana"
+        });
+
         // Sem vigente: opcional no motor, no GET e na trilha
-        var semLigacao = await IncluirNoPdticAsync(pdtic.Id, "necessidades", necessidade);
+        var semLigacao = await IncluirNoPdticAsync(pdtic.Id, "necessidades", necessidade, new { area_demandante = new[] { area } });
         Assert.Equal("60", Valor(semLigacao, "prioridade"));
         Assert.False((await Registros.ListarAsync(dono, "necessidades", await Orgao())).Secao.Campos.Single(c => c.Chave == "objetivo_petic").Obrigatorio);
         Assert.False(CampoNaTrilha(await TrilhaAsync(OrgaoSes), "necessidades", "objetivo_petic").Obrigatorio);
@@ -161,13 +170,14 @@ public class PePdticRegistrosTest : PePdticTestBase
         var (_, objetivo) = await VigenteAsync();
         Assert.True(CampoNaTrilha(await TrilhaAsync(OrgaoSes), "necessidades", "objetivo_petic").Obrigatorio);
         Assert.True((await Registros.ListarAsync(dono, "necessidades", await Orgao())).Secao.Campos.Single(c => c.Chave == "objetivo_petic").Obrigatorio);
-        var campos = await CamposComErroAsync(() => IncluirNoPdticAsync(pdtic.Id, "necessidades", necessidade));
+        var campos = await CamposComErroAsync(() => IncluirNoPdticAsync(pdtic.Id, "necessidades", necessidade, new { area_demandante = new[] { area } }));
         Assert.Equal("Escolha um item.", campos["objetivo_petic"]);
         Assert.Equal(PeDominios.SituacaoPasso.Pendente, (await PassoAsync(pdtic.Id, "diagnostico.necessidades-tic")).Situacao);
 
-        var ligada = await IncluirNoPdticAsync(pdtic.Id, "necessidades", necessidade, new { objetivo_petic = new[] { objetivo.Id } });
+        var ligada = await IncluirNoPdticAsync(pdtic.Id, "necessidades", necessidade, new { objetivo_petic = new[] { objetivo.Id }, area_demandante = new[] { area } });
         Assert.Equal("OE01", Assert.Single(ligada.Vinculos["objetivo_petic"]).Codigo);
-        await Registros.AtualizarAsync(dono, "necessidades", semLigacao.Id, Salvar(vinculos: new { objetivo_petic = new[] { objetivo.Id } }), await Orgao());
+        await Registros.AtualizarAsync(dono, "necessidades", semLigacao.Id,
+            Salvar(vinculos: new { objetivo_petic = new[] { objetivo.Id }, area_demandante = new[] { area } }), await Orgao());
         Assert.Equal(PeDominios.SituacaoPasso.Feito, (await PassoAsync(pdtic.Id, "diagnostico.necessidades-tic")).Situacao);
     }
 
@@ -187,10 +197,11 @@ public class PePdticRegistrosTest : PePdticTestBase
         Assert.Equal(Codigo(ErrorCode.PeSemPermissao),
             await ErroAsync(async () => await Registros.CatalogoAsync("pgia_sistema", await ContextoDe(UserOrgaoSeec), pdtic.Id)));
 
-        // Um campo de ligação com o PGIA criado pelo administrador nas aquisições de IA
+        // Um campo de ligação com o PGIA criado pelo administrador nas contratações (versão 11: as aquisições de IA
+        // viraram as contratações que envolvem IA)
         var campo = await Modelo.CriarCampoAsync(new PeCampoCriarDTO
         {
-            SecaoId = Secao("aquisicoes_ia").Id,
+            SecaoId = Secao("contratacoes").Id,
             Chave = "sistemas_pgia",
             Rotulo = "Sistemas do PGIA relacionados",
             Tipo = "ligacao_catalogo",
@@ -198,14 +209,18 @@ public class PePdticRegistrosTest : PePdticTestBase
         }, EmailAdmin);
         await Modelo.DefinirSituacaoCampoAsync(campo.Id, Todos("opcional"), EmailAdmin);
 
-        var aquisicao = new { objeto = "Assistente de atendimento", classificacao_prevista = "moderado" };
-        var campos = await CamposComErroAsync(() => IncluirNoPdticAsync(pdtic.Id, "aquisicoes_ia", aquisicao,
+        var aquisicao = new
+        {
+            objeto = "Assistente de atendimento", tipo = "solucao", envolve_ia = true, classificacao_ia = "moderado",
+            valor_estimado = 100000m, ano_previsto = 2027, trimestre_previsto = "t1", no_pca = false
+        };
+        var campos = await CamposComErroAsync(() => IncluirNoPdticAsync(pdtic.Id, "contratacoes", aquisicao,
             new { sistemas_pgia = new[] { fiscal.Id } }));
         Assert.Contains("inventário do PGIA", campos["sistemas_pgia"]);
-        Assert.Contains("sistemas_pgia", (await CamposComErroAsync(() => IncluirNoPdticAsync(pdtic.Id, "aquisicoes_ia",
-            new { objeto = "X", classificacao_prevista = "moderado", sistemas_pgia = new[] { triagem.Id } }))).Keys);
+        Assert.Contains("sistemas_pgia", (await CamposComErroAsync(() => IncluirNoPdticAsync(pdtic.Id, "contratacoes",
+            new { objeto = "X", tipo = "solucao", valor_estimado = 1m, ano_previsto = 2027, trimestre_previsto = "t1", no_pca = false, sistemas_pgia = new[] { triagem.Id } }))).Keys);
 
-        var registro = await IncluirNoPdticAsync(pdtic.Id, "aquisicoes_ia", aquisicao, new { sistemas_pgia = new[] { triagem.Id, agenda.Id } });
+        var registro = await IncluirNoPdticAsync(pdtic.Id, "contratacoes", aquisicao, new { sistemas_pgia = new[] { triagem.Id, agenda.Id } });
         Assert.Equal(new[] { "Triagem inteligente", "Agenda assistida" }, registro.Vinculos["sistemas_pgia"].Select(v => v.Resumo));
         Assert.Equal(new[] { triagem.Id, agenda.Id }, registro.Vinculos["sistemas_pgia"].Select(v => v.RegistroId));
         Assert.Equal("Triagem inteligente, Agenda assistida", registro.Rotulos["sistemas_pgia"]);
@@ -214,9 +229,9 @@ public class PePdticRegistrosTest : PePdticTestBase
         Assert.Empty(Context.PeVinculos.Where(v => v.RegistroOrigemId == registro.Id));
 
         // PUT sem Vinculos mantém; com a lista, troca
-        var mantido = await Registros.AtualizarAsync(dono, "aquisicoes_ia", registro.Id, Salvar(aquisicao), await Orgao());
+        var mantido = await Registros.AtualizarAsync(dono, "contratacoes", registro.Id, Salvar(aquisicao), await Orgao());
         Assert.Equal(2, mantido.Vinculos["sistemas_pgia"].Count);
-        var trocado = await Registros.AtualizarAsync(dono, "aquisicoes_ia", registro.Id, Salvar(vinculos: new { sistemas_pgia = new[] { agenda.Id } }), await Orgao());
+        var trocado = await Registros.AtualizarAsync(dono, "contratacoes", registro.Id, Salvar(vinculos: new { sistemas_pgia = new[] { agenda.Id } }), await Orgao());
         Assert.Equal("Agenda assistida", Assert.Single(trocado.Vinculos["sistemas_pgia"]).Resumo);
 
         // Com dados gravados, o campo não troca de catálogo

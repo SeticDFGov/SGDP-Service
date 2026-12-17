@@ -55,7 +55,8 @@ public class PeDocSeedTest : PeDocumentoTestBase
         Assert.Equal(Topo, capitulos.Where(c => c.PaiId == null).OrderBy(c => c.Ordem).Select(c => c.Chave));
 
         string[] Filhos(string pai) => capitulos.Where(c => c.PaiId == CapituloDoModelo(pai).Id).OrderBy(c => c.Ordem).Select(c => c.Chave).ToArray();
-        Assert.Equal(new[] { "diagnostico_organizacao", "diagnostico_pdtic_anterior", "diagnostico_referencial", "diagnostico_swot", "diagnostico_capacidade" },
+        // Versão 11: a capacidade de execução saiu (o quadro por unidade e as considerações estão na organização da TIC)
+        Assert.Equal(new[] { "diagnostico_organizacao", "diagnostico_pdtic_anterior", "diagnostico_referencial", "diagnostico_swot" },
             Filhos("diagnostico"));
         Assert.Equal(new[] { "necessidades_levantamento", "necessidades_criterios", "necessidades_priorizadas" }, Filhos("necessidades"));
         // Desde 2026-12-03, sem o anexo do plano de trabalho e do cronograma
@@ -93,8 +94,10 @@ public class PeDocSeedTest : PeDocumentoTestBase
         Assert.Equal(new[] { "acompanhamento", "planejamento_acompanhamento", "monitoramento", "avaliacao_intermediaria", "avaliacao_final" },
             BlocosDe("revisao_acompanhamento").Where(b => b.Tipo == "fluxo").Select(b => PeDocConfig.Fluxo(PeDocConfig.Ler(b.Config))));
         Assert.Equal("matriz_swot", Assert.Single(BlocosDe("diagnostico_swot"), b => b.Tipo != "texto").Tipo);
-        Assert.Equal("ativos", PeDocConfig.Secao(PeDocConfig.Ler(BlocoDoModelo("ativos", "tabela_secao").Config)));
-        Assert.True(PeDocConfig.PaginaDeitada(PeDocConfig.Ler(BlocoDoModelo("ativos", "tabela_secao").Config)));
+        // Versão 11: a infraestrutura e depois os sistemas e os serviços, os dois na página deitada
+        var dosAtivos = BlocosDe("ativos").Where(b => b.Tipo == "tabela_secao").Select(b => PeDocConfig.Ler(b.Config)).ToList();
+        Assert.Equal(new[] { "infraestrutura", "ativos" }, dosAtivos.Select(PeDocConfig.Secao));
+        Assert.All(dosAtivos, c => Assert.True(PeDocConfig.PaginaDeitada(c)));
 
         // Capítulos 11, 12 e 15: as ações de cada tema do decreto
         Assert.Equal("seguranca", PeDocConfig.Tema(PeDocConfig.Ler(BlocoDoModelo("seguranca", "lista_tema").Config)));
@@ -111,8 +114,11 @@ public class PeDocSeedTest : PeDocumentoTestBase
         Assert.False(PeDocConfig.Filtro(anexo)!.Excluir);
         Assert.False(PeDocConfig.Filtro(anexo)!.Valor!.GetValue<bool>());
 
-        // Capítulo 14: o inventário do PGIA e as aquisições planejadas
-        Assert.Equal(new[] { PeDocConfig.SecaoPgia, "aquisicoes_ia" },
+        // Capítulo 14: o inventário do PGIA e as contratações que envolvem IA (versão 11)
+        var contratacoesIa = PeDocConfig.Ler(BlocosDe("sistemas_ia").Last().Config);
+        Assert.Equal("envolve_ia", PeDocConfig.Filtro(contratacoesIa)!.Campo);
+        Assert.True(PeDocConfig.Filtro(contratacoesIa)!.Valor!.GetValue<bool>());
+        Assert.Equal(new[] { PeDocConfig.SecaoPgia, "contratacoes" },
             BlocosDe("sistemas_ia").Where(b => b.Tipo == "tabela_secao").Select(b => PeDocConfig.Secao(PeDocConfig.Ler(b.Config))));
 
         // As páginas especiais sem dados: histórico e sumário não têm bloco

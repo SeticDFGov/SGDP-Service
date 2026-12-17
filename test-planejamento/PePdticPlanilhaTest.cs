@@ -45,13 +45,14 @@ public class PePdticPlanilhaTest : PePdticTestBase
         Assert.Equal(PePlanilhaService.MimeCsv, basico.TipoMime);
         Assert.Matches(@"^PDTIC_SES_necessidades_\d{4}-\d{2}-\d{2}\.csv$", basico.NomeArquivo);
         var linhas = TextoCsv(basico).Split("\r\n");
-        Assert.Equal("Código;Necessidade;Tipo;Objetivo do PETIC-DF;Prioridade", linhas[0]);
-        Assert.Equal("N01;'=Trocar a rede;Infraestrutura de TIC;;Alta", linhas[1]);
+        // Versão 11: a área demandante e os projetos, opcionais no Básico
+        Assert.Equal("Código;Necessidade;Tipo;Áreas demandantes;Projetos ligados;Objetivo do PETIC-DF;Prioridade", linhas[0]);
+        Assert.Equal("N01;'=Trocar a rede;Infraestrutura de TIC;;;;Alta", linhas[1]);
 
         // No Intermediário a seção ganha as colunas do nível
         await DefinirNivelDoOrgaoAsync(OrgaoSes, "intermediario");
         var intermediario = TextoCsv(await Planilhas.PdticSecaoAsync(pdtic.Id, "necessidades", "csv", await Orgao())).Split("\r\n")[0];
-        Assert.StartsWith("Código;Necessidade;Tipo;Origem;Áreas que pedem;", intermediario);
+        Assert.StartsWith("Código;Necessidade;Tipo;Origem;Áreas demandantes;", intermediario);
         Assert.Contains(";Gravidade;Urgência;Tendência;Prioridade calculada;Priorizada?", intermediario);
         Assert.DoesNotContain(";Prioridade;", intermediario + ";");
 
@@ -106,8 +107,8 @@ public class PePdticPlanilhaTest : PePdticTestBase
         await IncluirNoPdticAsync(ses.Id, "necessidades", new { descricao = "Trocar a rede", tipo = "infraestrutura", prioridade_simples = "alta" });
         await IncluirNoPdticAsync(seec.Id, "necessidades", new
         {
-            descricao = "Painel fiscal", tipo = "servico", origem = "informacao", areas = "Receita", gravidade = 4, urgencia = 3, tendencia = 2, priorizada = false
-        }, user: UserOrgaoSeec);
+            descricao = "Painel fiscal", tipo = "servico", origem = "informacao", gravidade = 4, urgencia = 3, tendencia = 2, priorizada = false
+        }, new { area_demandante = new[] { await AreaDemandanteAsync(seec.Id, UserOrgaoSeec) } }, user: UserOrgaoSeec);
 
         var csv = await Planilhas.ConsolidadoSecaoAsync("necessidades", "csv", await ContextoDe(UserPeSgdi));
         Assert.Matches(@"^PDTIC_consolidado_necessidades_\d{4}-\d{2}-\d{2}\.csv$", csv.NomeArquivo);

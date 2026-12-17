@@ -83,7 +83,7 @@ public class PeEdicaoPorSituacaoTest : PeAprovacaoTestBase
         Assert.Equal((int)ErrorCode.PePdticFechado, ex.Error.Code);
         Assert.Equal(mensagem, ex.Error.Message);
         Assert.Equal(Codigo(ErrorCode.PePdticFechado), await ErroAsync(() => Documentos.GerarPdfAsync(pdtic.Id, orgao)));
-        Assert.Equal(Codigo(ErrorCode.PePdticFechado), await ErroAsync(() => Fluxos().RestaurarAsync(pdtic.Id, "preparacao", orgao)));
+        Assert.Equal(Codigo(ErrorCode.PePdticFechado), await ErroAsync(() => Fluxos().ApagarImagemAsync(pdtic.Id, "preparacao", orgao)));
     }
 
     [Fact]

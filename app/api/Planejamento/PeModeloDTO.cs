@@ -288,6 +288,33 @@ public class PeTrilhaPasso
     public bool AjustadoParaOrgao { get; set; }
 
     public List<PeTrilhaSecao> Secoes { get; set; } = new();
+
+    // Desde a segunda rodada da SBGP (2026-12-17): as seções de outro passo que este passo preenche em
+    // parte (no modelo inicial, o 3.2 com as notas da priorização das necessidades do 2.6), com os
+    // campos preenchidos aqui; vazia nos outros passos
+    public List<PeTrilhaVista> Vistas { get; set; } = new();
+}
+
+/// <summary>
+/// A vista de uma seção de outro passo (segunda rodada da SBGP): os registros são os da seção (o mesmo
+/// registro), e este passo preenche só os campos listados (o PassoEdicao deles é este passo). As
+/// definições dos campos vêm na seção, no passo dela.
+/// </summary>
+public class PeTrilhaVista
+{
+    public long SecaoId { get; set; }
+
+    public string SecaoChave { get; set; } = string.Empty;
+
+    public string SecaoTitulo { get; set; } = string.Empty;
+
+    // O passo em que a seção é cadastrada (chave e número no passo a passo do órgão)
+    public string PassoChave { get; set; } = string.Empty;
+
+    public string PassoNumero { get; set; } = string.Empty;
+
+    // As chaves dos campos preenchidos neste passo, na ordem da seção
+    public List<string> Campos { get; set; } = new();
 }
 
 public class PeTrilhaSecao
@@ -359,6 +386,11 @@ public class PeTrilhaCampo
 
     // Desde 2026-12-03, só com o pdticId: o campo está marcado "não se aplica" no PDTIC
     public bool NaoSeAplica { get; set; }
+
+    // Desde a segunda rodada da SBGP (2026-12-17): a chave do passo em que o campo é preenchido, quando
+    // não é o passo da seção (as notas da priorização, no 3.2); nulo = o passo da seção. O passo da
+    // seção não cobra o campo, e a tela dele não o mostra
+    public string? PassoEdicao { get; set; }
 
     // Só as opções ativas, na ordem
     public List<PeTrilhaOpcao> Opcoes { get; set; } = new();
