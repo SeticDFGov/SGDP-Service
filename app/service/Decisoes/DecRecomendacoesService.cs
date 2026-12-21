@@ -9,7 +9,7 @@ using Models.Decisoes;
 namespace service.Decisoes;
 
 /// <summary>
-/// Dicionário das recomendações: junta as determinações e as lições das decisões publicadas que
+/// Dicionário das recomendações: junta as determinações e as lições dos documentos publicados que
 /// dizem a mesma coisa numa redação só. Cada texto original é levado à IA uma vez, em lotes, com o
 /// dicionário que já existe: ela liga o texto a uma recomendação existente, cria uma nova ou o
 /// marca como providência do processo (fica de fora da lista). Só entra texto já publicado e
@@ -92,7 +92,7 @@ public class DecRecomendacoesService
         return true;
     }
 
-    /// <summary>A lista da página pública: só recomendações com origem em decisão publicada agora.</summary>
+    /// <summary>A lista da página pública: só recomendações com origem em documento publicado agora.</summary>
     public async Task<DecRecomendacoesPublicas> PublicasAsync(CancellationToken ct = default)
     {
         var origens = (await _context.DecRecomendacaoOrigens.AsNoTracking()
@@ -126,7 +126,7 @@ public class DecRecomendacoesService
         var documentos = await _context.DecDocumentos.AsNoTracking().Include(d => d.Tipo)
             .Where(d => d.Situacao == DecDominios.Situacao.Publicado && d.ProcessoId != null && d.Detalhe != null)
             .OrderBy(d => d.Id).ToListAsync(ct);
-        return documentos.Where(DecPublicoService.EhDecisao).SelectMany(d =>
+        return documentos.SelectMany(d =>
         {
             var detalhe = DecTextoPublico.Sanear(DecDetalheRegras.Ler(d.Detalhe)) ?? new DecDetalhe();
             return detalhe.Determinacoes.Concat(detalhe.Licoes)

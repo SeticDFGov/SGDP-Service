@@ -13,7 +13,7 @@ using service.Decisoes;
 namespace test.decisoes;
 
 /// <summary>
-/// Página pública: uma linha por decisão publicada, só os campos abertos, vocabulário ativo,
+/// Página pública: uma linha por documento publicado, só os campos abertos, vocabulário ativo,
 /// sem o número do processo, sem o valor e sem o PDF (pedido de 2026-12-07).
 /// </summary>
 public class DecPublicoTest : DecTestBase
@@ -64,15 +64,22 @@ public class DecPublicoTest : DecTestBase
     }
 
     [Fact]
-    public async Task DocumentosQueFundamentam_FicamDeFora()
+    public async Task TodosOsTiposPublicados_Aparecem()
     {
         var p = await ProcessoAsync();
         var decisao = await PublicarAsync(p, "decisao.pdf", new DateOnly(2026, 9, 16));
-        await PublicarAsync(p, "informacao.pdf", new DateOnly(2026, 9, 1), tipoId: TipoInformacao);
+        var informacao = await PublicarAsync(p, "informacao.pdf", new DateOnly(2026, 9, 1), tipoId: TipoInformacao);
         var voto = Termo(DecDominios.Lista.Tipos, "Relatório/Voto");
-        await PublicarAsync(p, "voto.pdf", new DateOnly(2026, 9, 16), tipoId: voto);
+        var relatorio = await PublicarAsync(p, "voto.pdf", new DateOnly(2026, 9, 16), tipoId: voto);
+        var oficio = Termo(DecDominios.Lista.Tipos, "Ofício");
+        await PublicarAsync(p, "oficio.pdf", new DateOnly(2026, 8, 20), tipoId: oficio);
 
-        Assert.Equal(new[] { decisao }, (await Publico().AcervoAsync()).Decisoes.Select(d => d.Id));
+        var acervo = await Publico().AcervoAsync();
+        Assert.Equal(4, acervo.Decisoes.Count);
+        Assert.Contains(acervo.Decisoes, d => d.Id == decisao);
+        Assert.Contains(acervo.Decisoes, d => d.Id == informacao && d.Tipo == "Informação técnica");
+        Assert.Contains(acervo.Decisoes, d => d.Id == relatorio && d.Tipo == "Relatório/Voto");
+        Assert.Contains(acervo.Decisoes, d => d.Tipo == "Ofício");
     }
 
     [Fact]

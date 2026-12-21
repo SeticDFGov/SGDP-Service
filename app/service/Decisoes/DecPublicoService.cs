@@ -11,10 +11,9 @@ namespace service.Decisoes;
 /// publicado ainda usa). Nada de quem enviou, quem conferiu, texto extraído, resposta da IA ou
 /// trecho de sigilo.
 ///
-/// Desde 2026-12-07 a página lista as decisões (uma linha por documento de decisão), sem o
-/// número do processo, sem o valor estimado e sem o PDF; os documentos que fundamentam a
-/// decisão (relatório e voto, informação técnica, ofício) ficam de fora, e o número de processo
-/// e o valor em reais escritos nos textos saem trocados (DecTextoPublico).
+/// Desde 2026-12-07 a página lista uma linha por documento publicado, sem o número do
+/// processo, sem o valor estimado e sem o PDF; o número de processo e o valor em reais
+/// escritos nos textos saem trocados (DecTextoPublico).
 /// </summary>
 public class DecPublicoService
 {
@@ -36,7 +35,6 @@ public class DecPublicoService
             .Include(d => d.Desfechos).ThenInclude(x => x.Termo)
             .Where(d => d.Situacao == DecDominios.Situacao.Publicado && d.ProcessoId != null)
             .ToListAsync();
-        documentos = documentos.Where(EhDecisao).ToList();
 
         // Desfecho desativado que algum documento publicado ainda usa entra no fim da lista:
         // a página acha a categoria pelo nome
@@ -78,10 +76,6 @@ public class DecPublicoService
             Decisoes = decisoes
         };
     }
-
-    /// <summary>Documento de decisão: tipo fora dos que fundamentam (sem tipo também conta).</summary>
-    public static bool EhDecisao(DecDocumento d) =>
-        d.Tipo == null || !DecDominios.TiposFundamento.Contains(DecTexto.Normalizar(d.Tipo.Nome));
 
     private static DecDecisaoPublica Decisao(DecDocumento d, DecProcesso p)
     {
