@@ -54,7 +54,7 @@ public static class DecLeituraIa
         sb.AppendLine("- Seja fiel ao texto. Não invente nada: o que o documento não diz fica nulo (null) ou com a lista vazia.");
         sb.AppendLine("- resumo: de 2 a 4 frases, com o que o documento analisa ou decide.");
         sb.AppendLine("- pontos: até 6 itens concretos (achados, determinações, exigências), cada um com uma frase.");
-        sb.AppendLine("- detalhe: para todo tipo de documento, menos relatório/voto, informação técnica e ofício (nestes, null). contexto, analise_tecnica (null se não houver), relatorio_voto e decisao_final: um parágrafo curto cada; determinacoes: até 8 itens de uma frase, com o que o documento manda ou recomenda; licoes: de 2 a 4 orientações práticas para quem planeja contratações de TIC, tiradas do documento. Sem valores em reais e sem número de processo.");
+        sb.AppendLine("- detalhe: para todo tipo de documento. contexto, analise_tecnica (null se não houver), relatorio_voto e decisao_final: um parágrafo curto cada; determinacoes: até 8 itens de uma frase, com o que o documento manda ou recomenda; licoes: de 2 a 4 orientações práticas para quem planeja contratações de TIC, tiradas do documento. Sem valores em reais e sem número de processo.");
         sb.AppendLine("- situacao_sugerida: o estado atual do processo em 1 ou 2 frases, a partir deste documento.");
         sb.AppendLine("- Não use travessão; use vírgula, ponto ou dois pontos.");
         sb.AppendLine("- valor_estimado: número em reais (ex.: 1234567.89), ou null se o valor for sigiloso ou não aparecer.");

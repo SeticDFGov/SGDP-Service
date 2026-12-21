@@ -39,16 +39,16 @@ public class DecRecomendacoesTest : DecTestBase
     {
         var p = await ProcessoAsync();
         var a = Publicar(p, new[] { "Refazer a pesquisa de preços.", "Arquivar os autos." }, new[] { "Pesquise preços em fontes diversas." });
-        Publicar(p, new[] { "Da área técnica." }, tipo: TipoInformacao);
-        Ia.Respostas.Enqueue("""{ "recomendacoes": [ { "texto": "Pesquisar preços em fontes diversas.", "tema": "Pesquisa de preços", "origens": [1, 3, 99] } ], "providencias": [2] }""");
+        var info = Publicar(p, new[] { "Da área técnica." }, tipo: TipoInformacao);
+        Ia.Respostas.Enqueue("""{ "recomendacoes": [ { "texto": "Pesquisar preços em fontes diversas.", "tema": "Pesquisa de preços", "origens": [1, 3, 4, 99] } ], "providencias": [2] }""");
 
         Assert.True(await TratarAsync());
         Assert.False(await TratarAsync());
         Assert.Single(Ia.Pedidos);
-        Assert.DoesNotContain("Da área técnica", Ia.Pedidos[0].Usuario);
+        Assert.Contains("Da área técnica", Ia.Pedidos[0].Usuario);
         var item = Assert.Single((await ListaAsync()).Itens);
         Assert.Equal("Pesquisa de preços", item.Tema);
-        Assert.Equal(new[] { a }, item.Decisoes);
+        Assert.Equal(new[] { a, info }, item.Decisoes.Order());
 
         // Decisão nova: vai só o texto novo, com o dicionário; o texto igual (sem acento, sem ponto) já é conhecido
         var b = Publicar(p, new[] { "refazer a PESQUISA de precos", "Ampliar as fontes de preço." });
@@ -59,7 +59,7 @@ public class DecRecomendacoesTest : DecTestBase
         Assert.Contains("Pesquisar preços em fontes diversas.", Ia.Pedidos[1].Usuario);
         Assert.DoesNotContain("PESQUISA de precos", Ia.Pedidos[1].Usuario);
         var lista = await ListaAsync();
-        Assert.Equal(new[] { a, b }, Assert.Single(lista.Itens).Decisoes.Order());
+        Assert.Equal(new[] { a, info, b }, Assert.Single(lista.Itens).Decisoes.Order());
         Assert.Equal(0, lista.Pendentes);
     }
 
