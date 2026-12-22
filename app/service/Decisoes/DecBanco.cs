@@ -27,7 +27,6 @@ public static class DecBanco
     public const string IndiceProcessoNome = "ux_dec_documento_processo_nome";
     public const string IndiceProcessoNumero = "ux_dec_processo_numero";
     public const string IndiceVocabularioNome = "ux_dec_vocabulario_nome";
-    public const string ChaveEnvioDiario = "pk_dec_envio_diario";
 
     /// <summary>O erro do PostgreSQL por trás da exceção (nulo em outro banco).</summary>
     public static PostgresException? Postgres(Exception? ex)
@@ -66,7 +65,6 @@ public sealed record DecErroBanco(int Status, ErrorCode Codigo, string Mensagem)
                 DecBanco.IndiceProcessoNumero => new(400, ErrorCode.DecNomeRepetido, "Já existe um processo com este número."),
                 DecBanco.IndiceVocabularioNome => new(400, ErrorCode.DecNomeRepetido, "Já existe um item com este nome nesta lista."),
                 DecBanco.IndiceProcessoNome => new(409, ErrorCode.DecConflito, "Este processo já tem um documento com o mesmo nome de arquivo."),
-                DecBanco.ChaveEnvioDiario => new(409, ErrorCode.DecConflito, "Outro envio seu estava em andamento. Tente de novo."),
                 _ => new(409, ErrorCode.DecConflito, "Outra pessoa gravou o mesmo item ao mesmo tempo. Atualize a tela e tente de novo.")
             },
             PostgresErrorCodes.CheckViolation or PostgresErrorCodes.NumericValueOutOfRange or PostgresErrorCodes.StringDataRightTruncation =>

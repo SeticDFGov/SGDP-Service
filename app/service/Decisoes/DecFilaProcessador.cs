@@ -136,7 +136,7 @@ public class DecFilaProcessador
         try
         {
             await using var comando = conexao.CreateCommand();
-            comando.CommandText = "SELECT to_regclass('dec_documento') IS NOT NULL AND to_regclass('dec_envio_diario') IS NOT NULL";
+            comando.CommandText = "SELECT to_regclass('dec_documento') IS NOT NULL";
             if (await comando.ExecuteScalarAsync(ct) is not true) throw new DecTabelaAusenteException();
             _tabelasConfirmadas = true;
         }

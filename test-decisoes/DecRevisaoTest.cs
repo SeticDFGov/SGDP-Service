@@ -12,8 +12,6 @@ using Microsoft.AspNetCore.Mvc.Filters;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Options;
 using Models.Decisoes;
 using Npgsql;
 using service;
@@ -23,9 +21,9 @@ namespace test.decisoes;
 
 /// <summary>
 /// Correções da revisão do back-end (2026-12-03): ajuste do processo só ao publicar, PDF por
-/// stream (o público saiu em 2026-12-07), envio lendo um arquivo por vez e só com vaga,
-/// tetos da extração, barreira normalizada e no nome do arquivo, desfecho desativado na
-/// página pública, importado sem tipo e data, erros de banco e de modelo com corpo.
+/// stream (o público saiu em 2026-12-07), envio lendo um arquivo por vez, tetos da extração,
+/// barreira normalizada e no nome do arquivo, desfecho desativado na página pública,
+/// importado sem tipo e data, erros de banco e de modelo com corpo.
 /// </summary>
 public class DecRevisaoTest : DecTestBase
 {
@@ -92,7 +90,7 @@ public class DecRevisaoTest : DecTestBase
         Assert.True(http.Response.Body.Length > 0);
     }
 
-    // ── 3. Envio: limite antes de ler, um arquivo por vez, teto do corpo ──
+    // ── 3. Envio: um arquivo por vez, teto do corpo ──
 
     private static DecArquivoEnviado Preguicoso(string nome, List<string> leituras, Func<int>? noBanco = null, List<int>? contagens = null)
     {
@@ -106,20 +104,7 @@ public class DecRevisaoTest : DecTestBase
     }
 
     [Fact]
-    public async Task Envio_SemVaga_NaoLeNenhumArquivo_NemParaConferirDuplicata()
-    {
-        await Documentos().EnviarAsync(Enumerable.Range(1, 3).Select(i => Arquivo($"a{i}.pdf")).ToList(), Confirmado, Email);
-        var leituras = new List<string>();
-
-        var r = await Documentos().EnviarAsync(new[] { Preguicoso("a1.pdf", leituras), Preguicoso("novo.pdf", leituras) }, Confirmado, Email);
-
-        Assert.Empty(leituras);
-        Assert.All(r, x => Assert.Equal(DecEnvioResultado.Recusado, x.Resultado));
-        Assert.All(r, x => Assert.Equal(DecDocumentoService.MensagemLimite(3), x.Mensagem));
-    }
-
-    [Fact]
-    public async Task Envio_LeUmArquivoPorVez_DepoisDeGravarOAnterior_EParaQuandoAcabaAVaga()
+    public async Task Envio_LeUmArquivoPorVez_DepoisDeGravarOAnterior()
     {
         var leituras = new List<string>();
         var contagens = new List<int>();
@@ -128,10 +113,10 @@ public class DecRevisaoTest : DecTestBase
 
         var r = await Documentos().EnviarAsync(lote, Confirmado, Email);
 
-        Assert.Equal(new[] { "aceito", "aceito", "aceito", "recusado" }, r.Select(x => x.Resultado));
-        Assert.Equal(new[] { "a.pdf", "b.pdf", "c.pdf" }, leituras);
+        Assert.Equal(new[] { "aceito", "aceito", "aceito", "aceito" }, r.Select(x => x.Resultado));
+        Assert.Equal(new[] { "a.pdf", "b.pdf", "c.pdf", "d.pdf" }, leituras);
         // Cada leitura acontece com o arquivo anterior já gravado
-        Assert.Equal(new[] { 0, 1, 2 }, contagens);
+        Assert.Equal(new[] { 0, 1, 2, 3 }, contagens);
         // Nenhum binário fica preso no contexto
         Assert.Empty(Context.ChangeTracker.Entries<DecDocumentoArquivo>());
     }
@@ -148,15 +133,11 @@ public class DecRevisaoTest : DecTestBase
         Assert.Equal("O arquivo passa de 25 MB.", r[1].Mensagem);
     }
 
-    [Theory]
-    [InlineData(3, 3)]
-    [InlineData(0, 1)]
-    [InlineData(1, 1)]
-    [InlineData(50, 10)]
-    public void TetoDoCorpo_MinimoEntreDezEOLimiteDiario(int limiteDiario, int arquivos)
+    [Fact]
+    public void TetoDoCorpo_DezArquivosDe25MBMaisAFolga()
     {
-        Assert.Equal(arquivos * DecDocumentoService.LimiteArquivoBytes + DecDocumentoService.FolgaRequisicaoBytes,
-            DecDocumentoService.LimiteRequisicaoBytes(limiteDiario));
+        Assert.Equal(DecDocumentoService.MaxArquivosPorEnvio * DecDocumentoService.LimiteArquivoBytes + DecDocumentoService.FolgaRequisicaoBytes,
+            DecDocumentoService.LimiteRequisicaoBytes);
     }
 
     private sealed class CorpoMaximo : IHttpMaxRequestBodySizeFeature
@@ -166,13 +147,9 @@ public class DecRevisaoTest : DecTestBase
     }
 
     [Fact]
-    public void FiltroDoEnvio_AplicaOTetoDoLimiteConfigurado_NoCorpoENoMultipart()
+    public void FiltroDoEnvio_AplicaOTetoDeDezArquivos_NoCorpoENoMultipart()
     {
-        Opcoes.CurrentValue.Envio.LimiteDiarioPorPessoa = 2;
-        var http = new DefaultHttpContext
-        {
-            RequestServices = new ServiceCollection().AddSingleton<IOptionsMonitor<DecOpcoes>>(Opcoes).BuildServiceProvider()
-        };
+        var http = new DefaultHttpContext();
         var corpo = new CorpoMaximo();
         http.Features.Set<IHttpMaxRequestBodySizeFeature>(corpo);
         var contexto = new ResourceExecutingContext(new ActionContext(http, new RouteData(), new ActionDescriptor()),
@@ -180,7 +157,7 @@ public class DecRevisaoTest : DecTestBase
 
         new DecLimiteEnvioAttribute().OnResourceExecuting(contexto);
 
-        var esperado = 2 * DecDocumentoService.LimiteArquivoBytes + DecDocumentoService.FolgaRequisicaoBytes;
+        var esperado = DecDocumentoService.LimiteRequisicaoBytes;
         Assert.Equal(esperado, corpo.MaxRequestBodySize);
         var form = Assert.IsType<FormFeature>(http.Features.Get<IFormFeature>());
         var opcoes = (FormOptions)typeof(FormFeature).GetField("_options", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(form)!;
@@ -357,7 +334,6 @@ public class DecRevisaoTest : DecTestBase
     [InlineData(PostgresErrorCodes.UniqueViolation, "ux_dec_processo_numero", 400, ErrorCode.DecNomeRepetido, "processo com este número")]
     [InlineData(PostgresErrorCodes.UniqueViolation, "ux_dec_vocabulario_nome", 400, ErrorCode.DecNomeRepetido, "nesta lista")]
     [InlineData(PostgresErrorCodes.UniqueViolation, "ux_dec_documento_processo_nome", 409, ErrorCode.DecConflito, "mesmo nome de arquivo")]
-    [InlineData(PostgresErrorCodes.UniqueViolation, "pk_dec_envio_diario", 409, ErrorCode.DecConflito, "Outro envio")]
     [InlineData(PostgresErrorCodes.UniqueViolation, "outra", 409, ErrorCode.DecConflito, "ao mesmo tempo")]
     [InlineData(PostgresErrorCodes.CheckViolation, "ck_dec_documento_situacao", 400, ErrorCode.DecDadosInvalidos, "formato esperado")]
     [InlineData(PostgresErrorCodes.NumericValueOutOfRange, null, 400, ErrorCode.DecDadosInvalidos, "formato esperado")]
@@ -447,21 +423,19 @@ public class DecRevisaoTest : DecTestBase
         Assert.IsType<BadRequestObjectResult>(opcoes.InvalidModelStateResponseFactory(Contexto(typeof(DecPublicoController))));
 
         // Corpo acima do teto do envio: a mensagem diz quantos arquivos cabem
-        Opcoes.CurrentValue.Envio.LimiteDiarioPorPessoa = 3;
         var grande = Contexto(typeof(DecDocumentosController));
-        grande.HttpContext.RequestServices = new ServiceCollection().AddSingleton<IOptionsMonitor<DecOpcoes>>(Opcoes).BuildServiceProvider();
         // O que o MVC grava quando o FormValueProviderFactory não consegue ler o formulário
         grande.ModelState.TryAddModelException(string.Empty, new ValueProviderException(
-            "Failed to read the request form. Multipart body length limit 79691776 exceeded.",
-            new InvalidDataException("Multipart body length limit 79691776 exceeded.")));
+            "Failed to read the request form. Multipart body length limit 263192576 exceeded.",
+            new InvalidDataException("Multipart body length limit 263192576 exceeded.")));
         var corpo = JsonSerializer.Serialize(Assert.IsType<BadRequestObjectResult>(opcoes.InvalidModelStateResponseFactory(grande)).Value);
         Assert.Contains("\"Code\":" + (int)ErrorCode.DecArquivoInvalido, corpo);
-        Assert.Contains("até 3 arquivos de 25 MB", JsonSerializer.Deserialize<JsonElement>(corpo).GetProperty("Message").GetString());
+        Assert.Contains("até 10 arquivos de 25 MB", JsonSerializer.Deserialize<JsonElement>(corpo).GetProperty("Message").GetString());
 
         // O teto do corpo da requisição (Kestrel) também; outro erro de leitura não
         var kestrel = new ModelStateDictionary();
         kestrel.TryAddModelException(string.Empty, new ValueProviderException(
-            "Failed to read the request form. Request body too large. The max request body size is 79691776 bytes."));
+            "Failed to read the request form. Request body too large. The max request body size is 263192576 bytes."));
         Assert.True(DecErrosModelo.CorpoGrandeDemais(kestrel));
         var outro = new ModelStateDictionary();
         outro.TryAddModelException(string.Empty, new ValueProviderException("Failed to read the request form. Unexpected end of Stream."));

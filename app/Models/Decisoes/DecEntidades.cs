@@ -207,10 +207,9 @@ public class DecRecomendacaoOrigem
 }
 
 /// <summary>
-/// Envios aceitos de uma pessoa num dia de Brasília (dec_envio_diario), para o limite diário.
-/// Contador à parte de propósito: excluir o documento não devolve a vaga, e a importação do
-/// índice antigo não passa por aqui. A linha é travada (FOR UPDATE) durante o envio, o que
-/// serializa envios simultâneos da mesma pessoa.
+/// LEGADO: contador do antigo limite diário de envio (dec_envio_diario), removido em
+/// 2026-12-22. A tabela fica no banco e no modelo para não exigir migration destrutiva;
+/// nada no módulo lê nem grava esta entidade.
 /// </summary>
 public class DecEnvioDiario
 {

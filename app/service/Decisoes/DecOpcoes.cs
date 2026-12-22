@@ -13,8 +13,6 @@ public sealed class DecOpcoes
 
     public DecOpcoesFila Fila { get; set; } = new();
 
-    public DecOpcoesEnvio Envio { get; set; } = new();
-
     public DecOpcoesExtracao Extracao { get; set; } = new();
 }
 
@@ -49,12 +47,6 @@ public sealed class DecOpcoesFila
 {
     // Intervalo entre as consultas à fila quando ela está vazia
     public int IntervaloSegundos { get; set; } = 5;
-}
-
-public sealed class DecOpcoesEnvio
-{
-    // PDFs aceitos por pessoa por dia de Brasília (vale para todos, inclusive o admin)
-    public int LimiteDiarioPorPessoa { get; set; } = 3;
 }
 
 public sealed class DecOpcoesExtracao

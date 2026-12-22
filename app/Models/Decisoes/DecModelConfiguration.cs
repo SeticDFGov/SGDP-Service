@@ -219,6 +219,7 @@ public static class DecModelConfiguration
                 .OnDelete(DeleteBehavior.Cascade).HasConstraintName("fk_dec_recomendacao_origem_recomendacao");
         });
 
+        // LEGADO: contador do antigo limite diário de envio; mantido no modelo para não exigir migration
         modelBuilder.Entity<DecEnvioDiario>(entity =>
         {
             entity.ToTable("dec_envio_diario", t =>
