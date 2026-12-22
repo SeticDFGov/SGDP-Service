@@ -96,6 +96,24 @@ public class DecVocabularioTest : DecTestBase
         Assert.Contains("('desfechos', 'Orientação geral', 'orientacao geral', NULL, 13, TRUE, 'neutro', FALSE)", sql);
     }
 
+    [Fact]
+    public void Migration_NovasTecnologias_AdicionaMicrocomputadoresEEquipamentosDeEscritorio()
+    {
+        var tipo = typeof(Models.AppDbContext).Assembly.GetType("demanda_service.Migrations.DecTecnologiasMicrocomputadoresEquipamentos");
+        Assert.NotNull(tipo);
+        var sql = (string)tipo!.GetField("NovasTecnologias")!.GetRawConstantValue()!;
+        Assert.Contains("'Microcomputadores', 'microcomputadores'", sql);
+        Assert.Contains("'Equipamentos de escritório', 'equipamentos de escritorio'", sql);
+        Assert.Contains("NOT EXISTS", sql);
+        Assert.Contains("ordem >= 12", sql);
+        Assert.Equal("equipamentos de escritorio", DecTexto.Normalizar("Equipamentos de escritório"));
+        Assert.DoesNotContain("\u2014", sql);
+        Assert.DoesNotContain("\u2013", sql);
+
+        var down = (string)tipo.GetField("RemoverNovasTecnologias")!.GetRawConstantValue()!;
+        Assert.Contains("'microcomputadores', 'equipamentos de escritorio'", down);
+    }
+
     /// <summary>
     /// A carga inicial da migration contra o conteúdo REAL do taxonomia.js do índice antigo
     /// (cópia fiel em Fixtures): mesmos nomes, mesma ordem e mesmas descrições em cada lista
