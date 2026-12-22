@@ -27,8 +27,8 @@ public class DecDocumentosController : ControllerBase
 
     /// <summary>
     /// Envia um ou mais PDFs (campo "arquivos") com as três confirmações. Um resultado por
-    /// arquivo, na ordem. O corpo tem teto de min(10, limite diário) x 25 MB mais a folga
-    /// (<see cref="DecLimiteEnvioAttribute"/>); cada arquivo só é lido quando há vaga, um por vez.
+    /// arquivo, na ordem. O corpo tem teto de 10 arquivos de 25 MB mais a folga
+    /// (<see cref="DecLimiteEnvioAttribute"/>); cada arquivo é lido um por vez.
     /// </summary>
     [HttpPost]
     [DecLimiteEnvio]

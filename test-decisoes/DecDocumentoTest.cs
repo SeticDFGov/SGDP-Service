@@ -344,9 +344,9 @@ public class DecDocumentoTest : DecTestBase
     [Fact]
     public async Task Situacao_IaDesligadaSemUrlOuChave()
     {
-        Assert.True((await Documentos().SituacaoAsync(Email)).IaConfigurada);
+        Assert.True((await Documentos().SituacaoAsync()).IaConfigurada);
         Opcoes.CurrentValue.Ia.Chave = "";
-        var s = await Documentos().SituacaoAsync(Email);
+        var s = await Documentos().SituacaoAsync();
         Assert.False(s.IaConfigurada);
         Assert.Null(s.Modelo);
     }

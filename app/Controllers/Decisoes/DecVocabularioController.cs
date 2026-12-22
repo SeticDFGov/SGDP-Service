@@ -21,10 +21,10 @@ public class DecVocabularioController : ControllerBase
         _documentos = documentos;
     }
 
-    /// <summary>IA ligada ou não, o modelo, a data da página pública e o limite diário de quem consulta.</summary>
+    /// <summary>IA ligada ou não, o modelo e a data da página pública.</summary>
     [HttpGet("situacao")]
     public Task<IActionResult> Situacao() =>
-        DecRespostas.ExecutarAsync(async () => Ok(await _documentos.SituacaoAsync(DecRespostas.Email(User))));
+        DecRespostas.ExecutarAsync(async () => Ok(await _documentos.SituacaoAsync()));
 
     /// <summary>As cinco listas, com ativos e inativos, por ordem.</summary>
     [HttpGet("vocabulario")]

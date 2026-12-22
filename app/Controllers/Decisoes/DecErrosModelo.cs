@@ -2,7 +2,6 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Controllers;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
-using Microsoft.Extensions.Options;
 using service;
 using service.Decisoes;
 
@@ -23,7 +22,7 @@ public static class DecErrosModelo
         var original = opcoes.InvalidModelStateResponseFactory;
         opcoes.InvalidModelStateResponseFactory = contexto =>
             !EhDoModulo(contexto.ActionDescriptor) ? original(contexto)
-            : CorpoGrandeDemais(contexto.ModelState) ? RespostaCorpoGrande(contexto.HttpContext)
+            : CorpoGrandeDemais(contexto.ModelState) ? RespostaCorpoGrande()
             : Resposta();
     }
 
@@ -44,17 +43,12 @@ public static class DecErrosModelo
         && (texto.Contains("body length limit", StringComparison.OrdinalIgnoreCase)
             || texto.Contains("request body too large", StringComparison.OrdinalIgnoreCase));
 
-    private static IActionResult RespostaCorpoGrande(HttpContext http)
-    {
-        var limite = http.RequestServices?.GetService<IOptionsMonitor<DecOpcoes>>()?.CurrentValue.Envio.LimiteDiarioPorPessoa
-            ?? DecDocumentoService.MaxArquivosPorEnvio;
-        var arquivos = Math.Clamp(limite, 1, DecDocumentoService.MaxArquivosPorEnvio);
-        return new BadRequestObjectResult(new
+    private static IActionResult RespostaCorpoGrande() =>
+        new BadRequestObjectResult(new
         {
             Code = (int)ErrorCode.DecArquivoInvalido,
-            Message = $"O envio passa do tamanho aceito de cada vez: até {arquivos} arquivo{(arquivos == 1 ? "" : "s")} de 25 MB. Envie menos arquivos por vez."
+            Message = $"O envio passa do tamanho aceito de cada vez: até {DecDocumentoService.MaxArquivosPorEnvio} arquivos de 25 MB. Envie menos arquivos por vez."
         });
-    }
 
     public static bool EhDoModulo(Microsoft.AspNetCore.Mvc.Abstractions.ActionDescriptor acao) =>
         acao is ControllerActionDescriptor c && c.ControllerTypeInfo.Namespace == typeof(DecErrosModelo).Namespace;

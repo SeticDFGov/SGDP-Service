@@ -24,8 +24,9 @@ public sealed record DecPdfInfo(string Nome, string Sha256, long Tamanho);
 
 /// <summary>
 /// Documentos: envio (com as três confirmações de sigilo, só PDF, 25 MB, SHA-256 para
-/// duplicata), lista, conferência, publicação, despublicação, "ler de novo", liberação da
-/// barreira de sigilo e exclusão. A leitura em si é do serviço de fundo (DecFilaProcessador).
+/// duplicata e até 10 arquivos por envio), lista, conferência, publicação, despublicação,
+/// "ler de novo", liberação da barreira de sigilo e exclusão. A leitura em si é do serviço
+/// de fundo (DecFilaProcessador).
 /// </summary>
 public class DecDocumentoService
 {
@@ -35,11 +36,10 @@ public class DecDocumentoService
     public const long FolgaRequisicaoBytes = 1024 * 1024;
 
     /// <summary>
-    /// Teto do corpo do envio: min(10, limite diário) arquivos de 25 MB mais a folga. Ninguém
-    /// grava mais que o limite diário num envio, então não há por que aceitar corpo maior.
+    /// Teto do corpo do envio: até 10 arquivos de 25 MB mais a folga do multipart. O lote
+    /// inteiro é recusado acima desse tamanho.
     /// </summary>
-    public static long LimiteRequisicaoBytes(int limiteDiario) =>
-        Math.Clamp(limiteDiario, 1, MaxArquivosPorEnvio) * LimiteArquivoBytes + FolgaRequisicaoBytes;
+    public const long LimiteRequisicaoBytes = MaxArquivosPorEnvio * LimiteArquivoBytes + FolgaRequisicaoBytes;
 
     public const int TamanhoNumero = 120;
     public const int TamanhoSessao = 120;
@@ -60,36 +60,10 @@ public class DecDocumentoService
 
     // ── Envio ──
 
-    /// <summary>Relógio (trocável nos testes: a virada do dia de Brasília).</summary>
-    public Func<DateTime> Agora { get; set; } = () => DateTime.UtcNow;
-
-    public int LimiteDiario => Math.Max(0, _opcoes.CurrentValue.Envio.LimiteDiarioPorPessoa);
-
-    public static string MensagemLimite(int limite) =>
-        $"Limite de {limite} PDF{(limite == 1 ? "" : "s")} por dia atingido. Envie os demais amanhã.";
-
-    /// <summary>Dia do calendário de Brasília (o limite zera à meia-noite de lá).</summary>
-    public static DateOnly DiaBrasilia(DateTime utc) => DateOnly.FromDateTime(DateTimeHelper.ToBrasilia(utc));
-
-    private static string ChaveUsuario(string email) => email.Trim().ToLowerInvariant();
-
-    /// <summary>Envios aceitos hoje (dia de Brasília) pela pessoa.</summary>
-    public async Task<int> EnviosHojeAsync(string email)
-    {
-        var usuario = ChaveUsuario(email);
-        var dia = DiaBrasilia(Agora());
-        return await _context.DecEnviosDiarios.AsNoTracking()
-            .Where(e => e.Usuario == usuario && e.Dia == dia).Select(e => e.Quantidade).FirstOrDefaultAsync();
-    }
-
     /// <summary>
-    /// Envia o lote. Com as três confirmações; cada arquivo é recusado (formato, tamanho, sem
-    /// vaga no limite), duplicado (mesmo SHA-256) ou aceito, na ordem. Só o aceito gasta vaga
-    /// do limite diário. O limite é consultado antes de ler cada arquivo: sem vaga, o arquivo
-    /// volta recusado com a mensagem do limite sem ser lido (nem para conferir duplicata). Os
-    /// arquivos são lidos, gravados e descartados um por vez. No PostgreSQL o lote roda numa
-    /// transação com a linha do contador da pessoa travada (FOR UPDATE): dois envios simultâneos
-    /// da mesma pessoa esperam um pelo outro e não passam do limite.
+    /// Envia o lote. Com as três confirmações; cada arquivo é recusado (formato, tamanho),
+    /// duplicado (mesmo SHA-256) ou aceito, na ordem. Os arquivos são lidos, gravados e
+    /// descartados um por vez.
     /// </summary>
     public async Task<List<DecEnvioResultado>> EnviarAsync(IReadOnlyList<DecArquivoEnviado> arquivos, DecEnvioForm confirmacoes, string email,
         CancellationToken ct = default)
@@ -102,46 +76,11 @@ public class DecDocumentoService
         if (arquivos.Count > MaxArquivosPorEnvio)
             throw new ApiException(ErrorCode.DecArquivoInvalido, $"Envie até {MaxArquivosPorEnvio} arquivos de cada vez.");
 
-        var agora = Agora();
-        var usuario = ChaveUsuario(email);
-        var dia = DiaBrasilia(agora);
-        var limite = LimiteDiario;
-
-        if (!_context.Database.IsNpgsql())
-            return await EnviarLoteAsync(arquivos, email, await ContadorAsync(usuario, dia, travar: false), limite, agora, ct);
-
-        await using var transacao = await _context.Database.BeginTransactionAsync(ct);
-        var contador = await ContadorAsync(usuario, dia, travar: true);
-        var resultados = await EnviarLoteAsync(arquivos, email, contador, limite, agora, ct);
-        await transacao.CommitAsync(ct);
-        return resultados;
-    }
-
-    /// <summary>A linha do contador (criada com zero quando falta); travada no PostgreSQL.</summary>
-    private async Task<DecEnvioDiario> ContadorAsync(string usuario, DateOnly dia, bool travar)
-    {
-        if (travar)
-        {
-            await _context.Database.ExecuteSqlRawAsync(
-                "INSERT INTO dec_envio_diario (usuario, dia, quantidade) VALUES ({0}, {1}, 0) ON CONFLICT (usuario, dia) DO NOTHING",
-                usuario, dia);
-            var linhas = await _context.DecEnviosDiarios
-                .FromSqlRaw("SELECT * FROM dec_envio_diario WHERE usuario = {0} AND dia = {1} FOR UPDATE", usuario, dia)
-                .ToListAsync();
-            return linhas.Single();
-        }
-
-        var contador = await _context.DecEnviosDiarios.FirstOrDefaultAsync(e => e.Usuario == usuario && e.Dia == dia);
-        if (contador == null)
-        {
-            contador = new DecEnvioDiario { Usuario = usuario, Dia = dia, Quantidade = 0 };
-            _context.DecEnviosDiarios.Add(contador);
-        }
-        return contador;
+        return await EnviarLoteAsync(arquivos, email, DateTime.UtcNow, ct);
     }
 
     private async Task<List<DecEnvioResultado>> EnviarLoteAsync(IReadOnlyList<DecArquivoEnviado> arquivos, string email,
-        DecEnvioDiario contador, int limite, DateTime agora, CancellationToken ct)
+        DateTime agora, CancellationToken ct)
     {
         var resultados = new List<DecEnvioResultado>();
         foreach (var arquivo in arquivos)
@@ -150,9 +89,8 @@ public class DecDocumentoService
             var resultado = new DecEnvioResultado { NomeArquivo = nome };
             resultados.Add(resultado);
 
-            // Sem ler o conteúdo: o formato pelo nome, o tamanho declarado e a vaga no limite
-            var recusa = MotivoRecusa(nome, arquivo.Tamanho)
-                ?? (contador.Quantidade >= limite ? MensagemLimite(limite) : null);
+            // Sem ler o conteúdo: o formato pelo nome e o tamanho declarado
+            var recusa = MotivoRecusa(nome, arquivo.Tamanho);
             if (recusa != null)
             {
                 Recusado(resultado, recusa);
@@ -188,7 +126,6 @@ public class DecDocumentoService
                 AtualizadoEm = agora
             };
             _context.DecDocumentos.Add(documento);
-            contador.Quantidade++;
             try
             {
                 await _context.SaveChangesAsync(ct);
@@ -198,7 +135,6 @@ public class DecDocumentoService
                 // Outra pessoa gravou o mesmo PDF no mesmo instante: duplicado só neste arquivo.
                 // No PostgreSQL o EF desfaz até o ponto de salvamento do SaveChanges, e o lote segue.
                 _context.Entry(documento).State = EntityState.Detached;
-                contador.Quantidade--;
                 var outro = await _context.DecDocumentos.AsNoTracking()
                     .Where(d => d.Sha256 == hash).Select(d => new { d.Id, d.NomeArquivo }).FirstOrDefaultAsync(ct);
                 Duplicado(resultado, outro?.Id ?? 0, outro?.NomeArquivo ?? nome);
@@ -219,8 +155,6 @@ public class DecDocumentoService
             resultado.Resultado = DecEnvioResultado.Aceito;
             resultado.DocumentoId = documento.Id;
         }
-        // Lote sem aceito ainda grava a linha nova do contador (zero), sem efeito
-        await _context.SaveChangesAsync(ct);
         return resultados;
     }
 
@@ -618,24 +552,17 @@ public class DecDocumentoService
 
     // ── Situação do módulo ──
 
-    public async Task<DecSituacaoModulo> SituacaoAsync(string? email)
+    public async Task<DecSituacaoModulo> SituacaoAsync()
     {
         var ia = _opcoes.CurrentValue.Ia;
         var r = new DecSituacaoModulo
         {
             IaConfigurada = ia.Configurada,
-            Modelo = ia.Configurada ? ia.Modelo : null,
-            LimiteDiario = LimiteDiario,
-            EnviosRestantesHoje = LimiteDiario
+            Modelo = ia.Configurada ? ia.Modelo : null
         };
         try
         {
             r.PaginaPublicaAtualizadaEm = await AtualizadoEmAsync(_context);
-            if (email != null)
-            {
-                r.EnviosHoje = await EnviosHojeAsync(email);
-                r.EnviosRestantesHoje = Math.Max(0, r.LimiteDiario - r.EnviosHoje);
-            }
         }
         catch (Exception ex) when (DecBanco.TabelaAusente(ex))
         {

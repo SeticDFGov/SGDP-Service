@@ -42,10 +42,6 @@ public class DecSituacaoModulo
     public string? Modelo { get; set; }
     // Data do documento publicado mais recente (dia de Brasília)
     public DateOnly? PaginaPublicaAtualizadaEm { get; set; }
-    // Limite diário de envio de quem consulta (dia de Brasília)
-    public int LimiteDiario { get; set; }
-    public int EnviosHoje { get; set; }
-    public int EnviosRestantesHoje { get; set; }
 }
 
 /// <summary>Resultado do envio de um arquivo.</summary>

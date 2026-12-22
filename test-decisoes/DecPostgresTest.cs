@@ -26,11 +26,10 @@ public sealed class FactComPostgresAttribute : FactAttribute
 
 /// <summary>
 /// Os caminhos que só o PostgreSQL exercita (o InMemory não tem transação, trava de linha,
-/// índice único nem CHECK): o contador do limite diário (INSERT ON CONFLICT + FOR UPDATE), a
-/// fila (FOR UPDATE SKIP LOCKED), o mesmo PDF gravado por duas pessoas ao mesmo tempo (23505
-/// só naquele arquivo, com o ponto de salvamento do EF), o índice único dos importados, a
-/// classificação dos erros reais do banco e o PDF por stream do bytea. Cada classe cria um
-/// banco novo (dec_teste_...) com o modelo (EnsureCreated) e o apaga no fim.
+/// índice único nem CHECK): a fila (FOR UPDATE SKIP LOCKED), o mesmo PDF gravado por duas
+/// pessoas ao mesmo tempo (23505 só naquele arquivo, com o ponto de salvamento do EF), o índice
+/// único dos importados, a classificação dos erros reais do banco e o PDF por stream do bytea.
+/// Cada classe cria um banco novo (dec_teste_...) com o modelo (EnsureCreated) e o apaga no fim.
 /// </summary>
 public class DecPostgresTest : IAsyncLifetime
 {
@@ -82,7 +81,7 @@ public class DecPostgresTest : IAsyncLifetime
     };
 
     [FactComPostgres]
-    public async Task LimiteDiario_SeisEnviosSimultaneosDaMesmaPessoa_SoTresAceitos()
+    public async Task SemLimiteDiario_SeisEnviosSimultaneosDaMesmaPessoa_TodosAceitos()
     {
         var envios = Enumerable.Range(1, 6).Select(async i =>
         {
@@ -91,11 +90,10 @@ public class DecPostgresTest : IAsyncLifetime
         }).ToList();
         var resultados = await Task.WhenAll(envios);
 
-        Assert.Equal(3, resultados.Count(r => r.Resultado == DecEnvioResultado.Aceito));
-        Assert.Equal(3, resultados.Count(r => r.Resultado == DecEnvioResultado.Recusado));
+        Assert.All(resultados, r => Assert.Equal(DecEnvioResultado.Aceito, r.Resultado));
         await using var v = Contexto();
-        Assert.Equal(3, await v.DecDocumentos.CountAsync());
-        Assert.Equal(3, (await v.DecEnviosDiarios.SingleAsync()).Quantidade);
+        Assert.Equal(6, await v.DecDocumentos.CountAsync());
+        Assert.Empty(await v.DecEnviosDiarios.ToListAsync());
     }
 
     [FactComPostgres]
@@ -172,7 +170,7 @@ public class DecPostgresTest : IAsyncLifetime
         Assert.Contains("da-outra.pdf", r[0].Mensagem);
         Assert.Equal(DecEnvioResultado.Aceito, r[1].Resultado);
         await using var v = Contexto();
-        Assert.Equal(1, (await v.DecEnviosDiarios.SingleAsync()).Quantidade);
+        Assert.Empty(await v.DecEnviosDiarios.ToListAsync());
         Assert.Equal(2, await v.DecDocumentos.CountAsync());
         Assert.True(await v.DecDocumentoArquivos.AnyAsync(a => a.DocumentoId == r[1].DocumentoId));
     }
